@@ -91,6 +91,29 @@ namespace HexFall.UI.Tests
                 Assert.AreEqual(launch.GetFloat(property), teleport.GetFloat(property), 1e-5f, property);
         }
 
+        // The shader distorts UVs and the texture clamps, so any bright border pixel smears outward.
+        // The third-party orange texture is black on its outermost row/column only; the generated one is black within 4px.
+        [TestCase("M_RuneCircle_Launch", 1)]
+        [TestCase("M_RuneCircle_Teleport", 4)]
+        public void CircleTexturesAreBlackAtTheirEdges(string materialName, int border)
+        {
+            var texture = TextureOf(LoadMaterial(materialName), "_MainTextura");
+            var path = AssetDatabase.GetAssetPath(texture);
+            var source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            Assert.IsTrue(source.LoadImage(File.ReadAllBytes(Path.Combine(Directory.GetCurrentDirectory(), path))), path);
+            var pixels = source.GetPixels32();
+            int w = source.width, h = source.height, max = 0;
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    if (x >= border && x < w - border && y >= border && y < h - border) continue;
+                    var p = pixels[y * w + x];
+                    max = Mathf.Max(max, p.r, p.g, p.b);
+                }
+            Object.DestroyImmediate(source);
+            Assert.LessOrEqual(max, 2, $"{path} has a bright pixel (max channel {max}) within {border}px of its border.");
+        }
+
         [TestCase("M_RuneSparks_Launch")]
         [TestCase("M_RuneEmbers_Launch")]
         [TestCase("M_RuneSparks_Teleport")]
