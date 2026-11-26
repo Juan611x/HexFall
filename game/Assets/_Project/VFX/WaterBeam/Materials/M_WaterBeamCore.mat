@@ -30,8 +30,9 @@ Material:
     m_Ints: []
     m_Floats:
     - _AroundTiles: 2
-    - _CoreAlpha: 0.6
-    - _DstBlend: 1
+    - _BodyOpacity: 0.75
+    - _CoreAlpha: 0.85
+    - _DstBlend: 10
     - _FlowSpeed: 2.5
     - _RimBoost: 1.8
     - _RimPower: 2

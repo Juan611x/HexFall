@@ -56,6 +56,19 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(AssetDatabase.LoadAssetAtPath<Texture2D>(StreaksPath), material.GetTexture("_StreakTex"));
         }
 
+        // Play-test feedback: the beam read as too see-through. The core is alpha-blended (it covers what is behind
+        // it) and has a water body between the streaks; the sheath keeps a lighter body.
+        [Test]
+        public void Core_is_mostly_opaque_water_and_the_sheath_has_some_body()
+        {
+            var visual = (Renderer)new SerializedObject(Beam()).FindProperty("visual").objectReferenceValue;
+            var core = visual.sharedMaterial;
+            Assert.AreEqual((float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha, core.GetFloat("_DstBlend"), "covers the background");
+            Assert.GreaterOrEqual(core.GetFloat("_BodyOpacity"), 0.6f);
+            var sheath = PivotChild("Sheath").GetComponent<Renderer>().sharedMaterial;
+            Assert.That(sheath.GetFloat("_BodyOpacity"), Is.InRange(0.1f, core.GetFloat("_BodyOpacity")));
+        }
+
         [Test]
         public void Sheath_wraps_the_core_wider_and_fainter()
         {
