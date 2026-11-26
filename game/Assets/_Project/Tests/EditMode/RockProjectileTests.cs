@@ -123,14 +123,14 @@ namespace HexFall.UI.Tests
             Assert.Less(Mathf.Abs(start.g - start.b), 0.12f, "grey");
         }
 
-        // Play-test feedback: the rocks were too small to notice. With the Earth spell's size scale applied, each
-        // rock is at least 0.45 m across.
+        // Play-test feedback: at 0.24 m the rocks were too small to notice and at 0.51 m too big; the middle ground,
+        // with the Earth spell's size scale applied, is about 0.38 m across.
         [Test]
-        public void Rocks_are_big_enough_to_notice()
+        public void Rocks_are_a_middle_size_that_reads_without_dominating()
         {
             var spell = AssetDatabase.LoadAssetAtPath<SpellDefinition>("Assets/_Project/Spells/Spell_Earth.asset");
             var worldDiameter = Child("Body").localScale.x * spell.Projectile.sizeScale;
-            Assert.GreaterOrEqual(worldDiameter, 0.45f);
+            Assert.That(worldDiameter, Is.InRange(0.34f, 0.42f));
         }
 
         [Test]
