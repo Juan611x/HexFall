@@ -77,7 +77,7 @@ MonoBehaviour:
     windUpTimeoutSeconds: 1
   effects:
     castEffect: {fileID: 0}
-    impactEffect: {fileID: 0}
+    impactEffect: {fileID: 923480210162255065, guid: 222902e4d868d104089df09c1d471ac7, type: 3}
     enemyHitEffect: {fileID: 0}
     surfaceImpactParticles: {fileID: 0}
     surfaceDecal: {fileID: 0}
@@ -85,3 +85,4 @@ MonoBehaviour:
     impactClip: {fileID: 0}
     chargeOrLoopClip: {fileID: 0}
   castAnchor: StaffOrb
+  projectilePrefab: {fileID: 0}
