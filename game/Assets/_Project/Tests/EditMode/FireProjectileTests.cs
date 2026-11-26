@@ -148,6 +148,17 @@ namespace HexFall.UI.Tests
             Assert.Less(gradient.Evaluate(0.75f).a, gradient.Evaluate(0.25f).a * 0.6f, "the yellow part is faint");
         }
 
+        // At full flight speed (42 m/s, x1.4 when fully charged) the trail emits 16 particles per metre for up to
+        // 0.85 s: the cap must hold the whole tail or it is cut short.
+        [Test]
+        public void Trail_can_hold_the_whole_tail_at_full_speed()
+        {
+            var trail = Particles("Trail");
+            var spell = AssetDatabase.LoadAssetAtPath<SpellDefinition>("Assets/_Project/Spells/Spell_Fire.asset");
+            var needed = spell.Projectile.speed * 1.4f * trail.emission.rateOverDistance.constant * trail.main.startLifetime.constantMax;
+            Assert.GreaterOrEqual(trail.main.maxParticles, Mathf.CeilToInt(needed));
+        }
+
         // Play-test feedback: thick at the start, thin at the end, and a bit thicker than before at the start.
         [Test]
         public void Trail_tapers_from_thick_to_thin()

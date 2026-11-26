@@ -104,6 +104,16 @@ namespace HexFall.UI.Tests
             Assert.IsFalse(RendererMaterial(name).IsKeywordEnabled("_SOFTPARTICLES_ON"), "soft particles need the depth texture");
         }
 
+        // The particle cap must hold the whole wind trail at the Base spell's launch speed.
+        [Test]
+        public void Trail_can_hold_the_whole_tail_at_full_speed()
+        {
+            var trail = Particles("Trail");
+            var spell = AssetDatabase.LoadAssetAtPath<SpellDefinition>("Assets/_Project/Spells/Spell_Base.asset");
+            var needed = spell.Projectile.speed * trail.emission.rateOverDistance.constant * trail.main.startLifetime.constantMax;
+            Assert.GreaterOrEqual(trail.main.maxParticles, Mathf.CeilToInt(needed));
+        }
+
         [Test]
         public void Base_spell_fires_the_air_projectile()
         {
