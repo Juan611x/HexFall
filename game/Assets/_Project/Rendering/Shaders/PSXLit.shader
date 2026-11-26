@@ -5,6 +5,8 @@ Shader "HexFall/PSX Lit"
         [MainTexture] _BaseMap("Base Map", 2D) = "white" {}
         [MainColor] _BaseColor("Base Color", Color) = (1, 1, 1, 1)
         [HDR] _EmissionColor("Emission Color", Color) = (0, 0, 0, 1)
+        // Tints the emission per texel (white = flat emission, the previous behaviour). Shares the base map UVs.
+        [NoScaleOffset] _EmissionMap("Emission Map", 2D) = "white" {}
         _SnapResolution("Vertex Snap Resolution", Vector) = (320, 180, 0, 0)
         _AffineStrength("Affine Texture Strength", Range(0, 1)) = 0.6
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
@@ -58,6 +60,7 @@ Shader "HexFall/PSX Lit"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
+            TEXTURE2D(_EmissionMap);
 
             struct Attributes
             {
@@ -129,7 +132,8 @@ Shader "HexFall/PSX Lit"
                 half shadow = MainLightRealtimeShadow(shadowCoord);
 
                 half3 lighting = input.ambientAdd + input.mainDiffuse * shadow;
-                half3 color = albedo.rgb * lighting + _EmissionColor.rgb;
+                half3 emission = _EmissionColor.rgb * SAMPLE_TEXTURE2D(_EmissionMap, sampler_BaseMap, uv).rgb;
+                half3 color = albedo.rgb * lighting + emission;
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1);
             }
