@@ -106,6 +106,38 @@ namespace HexFall.UI.Tests
             AssertDropsFlipbook(splash);
         }
 
+        // Play-test feedback: the beam needs a gush where it leaves the staff. A narrow, fast cone of water mist shoots
+        // forward along the first metre, with droplets spraying out to the sides. The pivot is stretched along the
+        // beam, so these emitters ignore the hierarchy scale (Local) or the cone would be squashed into a line.
+        [Test]
+        public void Source_gushes_forward_from_the_start_of_the_beam()
+        {
+            var source = PivotChild("Source");
+            Assert.AreEqual(0f, source.localPosition.z, 1e-3f, "at the staff");
+            Assert.Greater(Vector3.Dot(source.forward, Pivot().forward), 0.9f, "shoots along the beam");
+            var ps = source.GetComponent<ParticleSystem>();
+            Assert.IsNotNull(ps);
+            Assert.AreEqual(ParticleSystemScalingMode.Local, ps.main.scalingMode);
+            Assert.AreEqual(ParticleSystemShapeType.Cone, ps.shape.shapeType);
+            Assert.Less(ps.shape.angle, 25f, "a narrow jet");
+            Assert.GreaterOrEqual(ps.main.startSpeed.constantMin, 4f, "fast, under pressure");
+            Assert.Greater(ps.emission.rateOverTime.constant, 0f);
+            var material = ps.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            Assert.IsFalse(material.IsKeywordEnabled("_SOFTPARTICLES_ON"));
+        }
+
+        [Test]
+        public void Source_sprays_droplets_to_the_sides()
+        {
+            var spray = PivotChild("Source").Find("Spray");
+            Assert.IsNotNull(spray, "the gush has a side spray");
+            var ps = spray.GetComponent<ParticleSystem>();
+            Assert.AreEqual(ParticleSystemScalingMode.Local, ps.main.scalingMode);
+            Assert.Greater(ps.shape.angle, 35f, "wider than the jet");
+            Assert.Greater(ps.main.gravityModifier.constant, 0f, "drops fall");
+            AssertDropsFlipbook(ps);
+        }
+
         private static void AssertDropsFlipbook(ParticleSystem ps)
         {
             var sheet = ps.textureSheetAnimation;
