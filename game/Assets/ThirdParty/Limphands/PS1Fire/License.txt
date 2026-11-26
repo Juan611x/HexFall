@@ -1,0 +1,5 @@
+PS1 Fire (https://limphands.itch.io/ps1-fire)
+Author: Limphands
+License: CC0 1.0 Universal (public domain dedication), stated on the itch.io page:
+"It's CC0, in the public domain! So you don't need to give credit, though it would be appreciated!"
+Files used here: Fire Spritesheet.png (from Fire Spritesheet.zip, original name, unmodified).
