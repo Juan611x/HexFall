@@ -175,6 +175,8 @@ namespace HexFall.Player
             if (endSplash == null) return;
             var emission = endSplash.emission;
             emission.enabled = emitting;
+            // The emission flag alone sprays nothing on a stopped system (no play on awake, or a re-activated pivot).
+            if (emitting && !endSplash.isPlaying) endSplash.Play(true);
         }
 
         private void Tint()

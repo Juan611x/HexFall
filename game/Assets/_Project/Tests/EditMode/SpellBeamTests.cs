@@ -472,6 +472,8 @@ namespace HexFall.UI.Tests
             _beam.Begin(_owner, _spell);
             _beam.Refresh(Muzzle, Ahead);
             Assert.IsTrue(splash.emission.enabled);
+            // The flag alone sprays nothing on a stopped system (no play on awake, or a pivot re-activated).
+            Assert.IsTrue(splash.isPlaying, "a stopped splash is started so it really sprays");
         }
 
         [Test]
