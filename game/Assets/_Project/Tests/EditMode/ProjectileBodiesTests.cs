@@ -68,6 +68,18 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(AssetDatabase.LoadAssetAtPath<Texture2D>(RockTexture), material.GetTexture("_BaseMap"));
         }
 
+        // Play-test feedback: at night the rock read as a dark brown lump. A lighter base tint plus a faint emission
+        // through its own texture keep the stone detail readable without making it glow like the fireball.
+        [Test]
+        public void Rock_body_reads_light_at_night_without_glowing()
+        {
+            var material = LoadMaterial("M_RockBody");
+            Assert.Greater(material.GetColor("_BaseColor").grayscale, 1.05f, "lighter than the raw texture");
+            Assert.AreEqual(AssetDatabase.LoadAssetAtPath<Texture2D>(RockTexture), material.GetTexture("_EmissionMap"),
+                "the faint emission keeps the stone detail");
+            Assert.That(material.GetColor("_EmissionColor").grayscale, Is.InRange(0.15f, 0.45f), "faint, not a glow");
+        }
+
         [Test]
         public void Fire_body_glows_through_the_fire_core_texture()
         {
