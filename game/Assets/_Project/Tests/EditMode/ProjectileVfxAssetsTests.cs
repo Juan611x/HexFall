@@ -45,9 +45,13 @@ namespace HexFall.UI.Tests
         {
             var importer = ImporterOf(RockColor);
             Assert.AreEqual(64, importer.maxTextureSize);
-            // Every platform the importer knows: an override turned on later must not lift the cap unnoticed.
-            foreach (var platform in new[] { "Standalone", "WebGL", "Android", "iPhone", "tvOS", "WindowsStoreApps", "Windows Store Apps", "Server" })
+            // Every platform override the importer holds: one turned on later must not lift the cap unnoticed.
+            // Names come from the importer's own serialized overrides, so none is a guess it would ignore.
+            var overrides = new SerializedObject(importer).FindProperty("m_PlatformSettings");
+            for (var i = 0; i < overrides.arraySize; i++)
             {
+                var platform = overrides.GetArrayElementAtIndex(i).FindPropertyRelative("m_BuildTarget").stringValue;
+                if (platform == "DefaultTexturePlatform") continue;
                 var settings = importer.GetPlatformTextureSettings(platform);
                 if (settings.overridden) Assert.AreEqual(64, settings.maxTextureSize, platform);
             }
