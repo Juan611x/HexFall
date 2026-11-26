@@ -53,8 +53,12 @@ namespace HexFall.UI.Tests
             var chunks = Particles(Load(ImpactPath), "Chunks");
             var renderer = chunks.GetComponent<ParticleSystemRenderer>();
             Assert.AreEqual(ParticleSystemRenderMode.Mesh, renderer.renderMode, "low-poly pieces, not sprites");
-            var rockMeshes = new[] { "Rock_A", "Rock_B", "Rock_C" }
-                .Select(n => AssetDatabase.LoadAllAssetsAtPath(Models + n + ".fbx").OfType<Mesh>().First()).ToArray();
+            var rockMeshes = new[] { "Rock_A", "Rock_B", "Rock_C" }.Select(n =>
+            {
+                var mesh = AssetDatabase.LoadAllAssetsAtPath(Models + n + ".fbx").OfType<Mesh>().FirstOrDefault();
+                Assert.IsNotNull(mesh, $"{n}.fbx has no mesh.");
+                return mesh;
+            }).ToArray();
             var meshes = new Mesh[renderer.meshCount];
             renderer.GetMeshes(meshes);
             Assert.Greater(meshes.Length, 1, "more than one shape");
