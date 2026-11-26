@@ -261,6 +261,10 @@ namespace HexFall.UI.Tests
             Assert.IsTrue(b.gameObject.activeSelf);
             b.Advance(0.1f);
             b.Advance(0.1f);
+            // The flight is over; the trail it left lingers until it fades, so drain it to see the release.
+            Assert.IsTrue(b.IsLingering, "the trail it left keeps the bolt around");
+            b.GetComponent<TrailRenderer>().Clear();
+            b.Advance(0.01f);
             Assert.IsFalse(b.gameObject.activeSelf);
         }
 
@@ -357,6 +361,8 @@ namespace HexFall.UI.Tests
                 b.Advance(2.8f);
                 b.Advance(0.2f);
                 b.Advance(0.1f); // the step after the last one notices the expiry
+                b.GetComponent<TrailRenderer>().Clear(); // its fading trail would otherwise hold the bolt
+                b.Advance(0.01f);
                 Assert.IsFalse(b.gameObject.activeSelf, $"lifetime {bad} falls back to the prefab's 3 s");
             }
         }
