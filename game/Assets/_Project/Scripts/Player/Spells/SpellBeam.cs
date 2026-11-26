@@ -24,6 +24,8 @@ namespace HexFall.Player
         [Tooltip("The cylinder's renderer, tinted with the spell colour through a property block.")]
         [SerializeField] private Renderer visual;
         [SerializeField] private float width = 0.25f;
+        [Tooltip("Spray at the beam end (a child of the pivot at local z 1); it only emits while the beam hits a surface.")]
+        [SerializeField] private ParticleSystem endSplash;
 
         private GameObject _owner;
         private SpellDefinition _spell;
@@ -78,6 +80,7 @@ namespace HexFall.Player
             IsActive = false;
             Length = 0f;
             _queuedTicks.Clear();
+            SetSplash(false);
             if (pivot != null) pivot.gameObject.SetActive(false);
         }
 
@@ -124,6 +127,7 @@ namespace HexFall.Player
             var direction = BeamTrace.DirectionTo(origin, aimPoint);
             var segment = Trace(origin, direction, out _);
             Length = segment.Length;
+            SetSplash(segment.Hit);
             if (pivot == null || direction == Vector3.zero) return;
             pivot.SetPositionAndRotation(origin, Quaternion.LookRotation(direction));
             var parent = pivot.parent != null ? pivot.parent.lossyScale : Vector3.one;
@@ -164,6 +168,13 @@ namespace HexFall.Player
                 nearest = hit;
             }
             return BeamTrace.Resolve(origin, direction, range, distance);
+        }
+
+        private void SetSplash(bool emitting)
+        {
+            if (endSplash == null) return;
+            var emission = endSplash.emission;
+            emission.enabled = emitting;
         }
 
         private void Tint()
