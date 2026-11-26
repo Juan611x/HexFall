@@ -26,15 +26,14 @@ namespace HexFall.UI.Tests
         [TestCase("Fire")]
         [TestCase("Earth")]
         [TestCase("Water")]
-        public void EachSpellHasItsNameAndEmptyEffectSlots(string name)
+        // The impact effect and surface mark are filled per spell (FireImpactTests and siblings); the rest stay unused.
+        public void EachSpellHasItsNameAndOnlyItsImpactSlotsFilled(string name)
         {
             var spell = Load(name);
             Assert.AreEqual(name, spell.DisplayName);
             Assert.IsNull(spell.Effects.castEffect);
-            Assert.IsNull(spell.Effects.impactEffect);
             Assert.IsNull(spell.Effects.enemyHitEffect);
             Assert.IsNull(spell.Effects.surfaceImpactParticles);
-            Assert.IsNull(spell.Effects.surfaceDecal);
             Assert.IsNull(spell.Effects.castClip);
             Assert.IsNull(spell.Effects.impactClip);
             Assert.IsNull(spell.Effects.chargeOrLoopClip);
