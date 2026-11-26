@@ -22,6 +22,8 @@ Shader "HexFall/Water Beam"
         _RimPower("Fresnel exponent", Float) = 2
         _RimBoost("Rim brightness", Float) = 1.2
         _CoreAlpha("Alpha at the centre facing the camera", Range(0, 1)) = 0.35
+        // Water between the streaks: 0 = only the streaks show (fully see-through elsewhere), 1 = a solid body.
+        _BodyOpacity("Body opacity between streaks", Range(0, 1)) = 0
         _Wobble("Radial wobble (object units)", Float) = 0.06
         _WobbleFrequency("Wobble waves per metre", Float) = 3
         _SnapResolution("Vertex Snap Resolution", Vector) = (320, 180, 0, 0)
@@ -64,6 +66,7 @@ Shader "HexFall/Water Beam"
                 float _RimPower;
                 float _RimBoost;
                 float _CoreAlpha;
+                float _BodyOpacity;
                 float _Wobble;
                 float _WobbleFrequency;
                 float4 _SnapResolution;
@@ -136,8 +139,10 @@ Shader "HexFall/Water Beam"
                 float3 viewDir = normalize(input.viewDirWS);
                 float rim = pow(saturate(1.0 - abs(dot(normal, viewDir))), max(_RimPower, 1e-3));
 
-                float alpha = lerp(_CoreAlpha, 1.0, rim) * streaks * _BaseColor.a;
-                float3 colour = _BaseColor.rgb * (streaks + rim * _RimBoost);
+                // The body fills the water between the streaks; the streaks and the rim stay brighter on top of it.
+                float water = lerp(_BodyOpacity, 1.0, streaks);
+                float alpha = lerp(_CoreAlpha, 1.0, rim) * water * _BaseColor.a;
+                float3 colour = _BaseColor.rgb * (water * 0.6 + streaks + rim * _RimBoost);
                 return half4(colour, alpha);
             }
             ENDHLSL
