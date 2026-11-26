@@ -235,6 +235,26 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void ARendererThePrefabShipsDisabledStaysDisabledAcrossLaunchesAndLingering()
+        {
+            var rig = NewRig();
+            var extra = Track(new GameObject("Hidden")).AddComponent<MeshRenderer>();
+            extra.transform.SetParent(rig.Bolt.transform, false);
+            extra.enabled = false;
+
+            Launch(rig);
+            Assert.IsFalse(extra.enabled, "a renderer disabled on purpose stays off after Launch");
+
+            Seed(rig);
+            EndFlight(rig);
+            Assert.IsTrue(rig.Bolt.IsLingering, "setup");
+            Launch(rig);
+
+            Assert.IsFalse(extra.enabled, "and stays off after a linger and relaunch");
+            Assert.IsTrue(rig.Body.enabled, "while the normal body is back");
+        }
+
+        [Test]
         public void ARelaunchedBoltFliesAgainAfterLingering()
         {
             var rig = NewRig();

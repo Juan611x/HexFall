@@ -113,12 +113,16 @@ namespace HexFall.UI.Tests
         [Test]
         public void OnEnableRerollsTheMeshAndOrientationForAPooledRelaunch()
         {
-            var (tumbling, filter) = NewBody(NewMesh("A"), NewMesh("B"), NewMesh("C"));
-            tumbling.Pick(0, Quaternion.identity, Vector3.up, 0f);
+            var variants = new[] { NewMesh("A"), NewMesh("B"), NewMesh("C") };
+            var (tumbling, filter) = NewBody(variants);
+            var sentinel = NewMesh("Sentinel");
+            filter.sharedMesh = sentinel;
+            tumbling.transform.localRotation = Quaternion.identity;
 
             Invoke(tumbling, "OnEnable");
 
-            Assert.IsNotNull(filter.sharedMesh, "a variant was picked");
+            Assert.Contains(filter.sharedMesh, variants, "a variant was picked");
+            Assert.AreNotSame(sentinel, filter.sharedMesh, "the old mesh was replaced");
             Assert.Greater(Quaternion.Angle(Quaternion.identity, tumbling.transform.localRotation), 0f, "a random orientation was rolled");
         }
 
@@ -127,10 +131,13 @@ namespace HexFall.UI.Tests
         {
             var (tumbling, _) = NewBody(NewMesh("A"));
             tumbling.Pick(0, Quaternion.identity, Vector3.up, 90f);
+            if (Time.deltaTime <= 0f)
+                Assert.Ignore("Time.deltaTime is 0 in EditMode, so Update cannot be observed spinning; Spin(dt) is covered by SpinRotatesBySpeedTimesDeltaAroundTheAxis.");
 
             Invoke(tumbling, "Update");
 
             var expected = Quaternion.AngleAxis(90f * Time.deltaTime, Vector3.up);
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, tumbling.transform.localRotation), 0f, "Update spun the body");
             Assert.AreEqual(0f, Quaternion.Angle(expected, tumbling.transform.localRotation), 0.01f);
         }
 
