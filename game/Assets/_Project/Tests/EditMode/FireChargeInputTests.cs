@@ -47,6 +47,9 @@ namespace HexFall.UI.Tests
         {
             Object.DestroyImmediate(_go);
             Object.DestroyImmediate(_asset);
+            // The Fire spell brings its own projectile prefab, so a released charge spawns a real bolt.
+            foreach (var bolt in Object.FindObjectsByType<Bolt>(FindObjectsInactive.Include)) Object.DestroyImmediate(bolt.gameObject);
+            BoltPool.Clear();
             base.TearDown();
         }
 
