@@ -49,8 +49,8 @@ MonoBehaviour:
   maxPerKind: 24
   lift: 0.01
   randomRoll: 1
-  minSize: 0.85
-  maxSize: 1.2
+  minSize: 0.765
+  maxSize: 1.08
   holdSeconds: 8
   fadeSeconds: 4
 --- !u!1 &8320028546710155101
