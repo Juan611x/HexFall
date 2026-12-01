@@ -157,13 +157,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.BoltFlightAudio
   layers:
-  - clip: {fileID: 8300000, guid: a1044946eb2a5584bb1ab837a7994614, type: 3}
+  - clip: {fileID: 8300000, guid: 737a63e967f82bb4ab3b6bbbcdfc2d8a, type: 3}
     volume: 0.55
-    playOnce: 0
-    variants: []
-  - clip: {fileID: 8300000, guid: edd95d4584428dd4da0bb40814da84cf, type: 3}
-    volume: 0.3
-    playOnce: 0
+    playOnce: 1
     variants: []
   minDistance: 2
   maxDistance: 30
