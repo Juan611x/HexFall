@@ -87,5 +87,6 @@ MonoBehaviour:
     enemyHitClip: {fileID: 8300000, guid: 3aa4604cd025b5b449f51644efa62b6e, type: 3}
     surfaceHitClip: {fileID: 8300000, guid: 7b874cd4d2b3ce8468afba89034514e7, type: 3}
     hitVolume: 0.55
+    hitShellMaterial: {fileID: 2100000, guid: 1b9c497717bd4d08bc66510c852ea071, type: 2}
   castAnchor: Muzzle
   projectilePrefab: {fileID: 6345237362024692722, guid: f6e03cc2c4d4c8d45a794ec79b0f846c, type: 3}

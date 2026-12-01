@@ -140,5 +140,20 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(0f, m.GetFloat("_Swirl"));
             Assert.Less(m.GetFloat("_Stretch"), 0.6f, "softer, wider ripples than fire");
         }
+
+        [Test]
+        public void Earth_material_is_cracked_ochre_rock_that_barely_flows_on_the_earth_spell()
+        {
+            var m = ElementMaterial("Earth", "Spell_Earth");
+            var a = m.GetColor("_ColorA");
+            var b = m.GetColor("_ColorB");
+            Assert.Greater(a.r, a.g, "A is brown");
+            Assert.Greater(a.g, a.b);
+            Assert.Greater(b.r, a.r, "B is the glowing dust");
+            Assert.GreaterOrEqual(m.GetFloat("_Cells"), 0.7f, "cracked cells");
+            Assert.Less(m.GetFloat("_FlowSpeed"), 0.3f, "almost static");
+            Assert.Less(m.GetFloat("_Stretch"), 0.3f);
+            Assert.AreEqual(0f, m.GetFloat("_Swirl"));
+        }
     }
 }
