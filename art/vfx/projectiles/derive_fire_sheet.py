@@ -11,7 +11,8 @@ Run headless from the repository root:
         "game/Assets/ThirdParty/Limphands/PS1Fire/Fire Spritesheet.png" game/Assets/_Project/VFX/Projectiles/Textures
 
 Output:
-    <out dir>/T_FireSheet.png  (768x704 RGBA, 12 x 11 frames of 64 px)
+    <out dir>/T_FireSheet.png      (768x704 RGBA, 12 x 11 frames of 64 px)
+    <out dir>/T_FireSheetGrey.png  (the same flames as luminance only, for the colour-graded trail)
 """
 
 import os
@@ -61,3 +62,16 @@ dst.save()
 assert (ow, oh) == (COLS * OUT_CELL, ROWS * OUT_CELL), (ow, oh)
 print("T_FireSheet.png %dx%d, %dx%d frames of %d px, opaque texels %.1f%%"
       % (ow, oh, COLS, ROWS, OUT_CELL, 100.0 * float((alpha > 0.5).mean())))
+
+# Grey copy for the trail: the same flames and alpha with no hue (Rec. 709 luminance, normalised so the brightest
+# texel is white), so the particles' colour over lifetime fully sets red -> orange -> yellow.
+lum = (colour * np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)).sum(axis=2, keepdims=True)
+lum = lum / max(float(lum.max()), 1e-6)
+grey = np.clip(np.concatenate([lum, lum, lum, alpha], axis=2), 0.0, 1.0).astype(np.float32)
+gdst = bpy.data.images.new("T_FireSheetGrey", ow, oh, alpha=True, float_buffer=False)
+gdst.colorspace_settings.name = "sRGB"
+gdst.pixels.foreach_set(grey.ravel())
+gdst.filepath_raw = os.path.join(out_dir, "T_FireSheetGrey.png")
+gdst.file_format = "PNG"
+gdst.save()
+print("T_FireSheetGrey.png %dx%d (luminance only)" % (ow, oh))

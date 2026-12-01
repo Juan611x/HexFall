@@ -123,14 +123,24 @@ namespace HexFall.UI.Tests
             Assert.Less(Mathf.Abs(start.g - start.b), 0.12f, "grey");
         }
 
-        // Play-test feedback: the rocks were too small to notice. With the Earth spell's size scale applied, each
-        // rock is at least 0.45 m across.
+        // Play-test feedback: 0.24 m was too small, 0.51 m too big, 0.38 m close; settled 15 % below that, about
+        // 0.32 m across with the Earth spell's size scale applied.
         [Test]
-        public void Rocks_are_big_enough_to_notice()
+        public void Rocks_are_a_middle_size_that_reads_without_dominating()
         {
             var spell = AssetDatabase.LoadAssetAtPath<SpellDefinition>("Assets/_Project/Spells/Spell_Earth.asset");
             var worldDiameter = Child("Body").localScale.x * spell.Projectile.sizeScale;
-            Assert.GreaterOrEqual(worldDiameter, 0.45f);
+            Assert.That(worldDiameter, Is.InRange(0.29f, 0.35f));
+        }
+
+        // The particle cap must hold the whole dust trail at the Earth spell's launch speed.
+        [Test]
+        public void Trail_can_hold_the_whole_tail_at_full_speed()
+        {
+            var trail = Particles("Trail");
+            var spell = AssetDatabase.LoadAssetAtPath<SpellDefinition>("Assets/_Project/Spells/Spell_Earth.asset");
+            var needed = spell.Projectile.speed * trail.emission.rateOverDistance.constant * trail.main.startLifetime.constantMax;
+            Assert.GreaterOrEqual(trail.main.maxParticles, Mathf.CeilToInt(needed));
         }
 
         [Test]

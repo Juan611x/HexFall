@@ -32,6 +32,7 @@ namespace HexFall.Player
         private bool _cached;
         private Vector3 _baseScale;
         private Renderer[] _renderers;
+        private bool[] _rendererEnabled;
         private TrailRenderer[] _trails;
         private float[] _trailWidths;
         private Gradient[] _trailGradients;
@@ -91,6 +92,8 @@ namespace HexFall.Player
             _cached = true;
             _baseScale = transform.localScale;
             _renderers = GetComponentsInChildren<Renderer>(true);
+            _rendererEnabled = new bool[_renderers.Length];
+            for (var i = 0; i < _renderers.Length; i++) _rendererEnabled[i] = _renderers[i].enabled;
             _trails = GetComponentsInChildren<TrailRenderer>(true);
             _particles = GetComponentsInChildren<ParticleSystem>(true);
             _trailWidths = new float[_trails.Length];
@@ -111,7 +114,8 @@ namespace HexFall.Player
             transform.localScale = _baseScale * scale;
             IsLingering = false;
             _lingerElapsed = 0f;
-            foreach (var r in _renderers) r.enabled = true;
+            // Undo BeginLinger, but keep a renderer the prefab ships disabled on purpose off.
+            for (var i = 0; i < _renderers.Length; i++) _renderers[i].enabled = _rendererEnabled[i];
             var tint = tintWithSpell;
             if (tint)
                 foreach (var r in _renderers) Tint(r, spell, color);
