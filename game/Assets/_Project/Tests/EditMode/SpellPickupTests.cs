@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 
 namespace HexFall.UI.Tests
 {
-    // The spell loadout adapter and the spell pickups: Base swaps on touch, another spell needs Interact,
+    // The spell loadout adapter and the spell pickups: touching never swaps (Base included), Interact does and leaves the held spell in the pickup,
     // the nearest pickup in reach is the target, and the prompt state tells the HUD when to show.
     public class SpellPickupTests
     {
@@ -101,21 +101,52 @@ namespace HexFall.UI.Tests
         }
 
         // A pickup the wizard already holds the spell of, so the next ones need Interact.
-        private void HoldFire() => NewPickup(_fire, Vector3.zero).Reach(_wizard);
+        private void HoldFire() => _combat.SetSpell(_fire);
 
-        // ---- Holding Base: touching swaps at once ----
+        // ---- Holding Base: it behaves like any other spell ----
 
         [Test]
-        public void TouchingAPickupWhileHoldingBaseSwapsAtOnceWithoutAPrompt()
+        public void TouchingAPickupWhileHoldingBaseShowsThePromptAndSwapsNothing()
         {
             var pickup = NewPickup(_fire, Vector3.zero);
             pickup.Reach(_wizard);
 
+            Assert.AreSame(_base, _combat.ActiveSpell);
+            Assert.IsFalse(pickup.Consumed);
+            Assert.IsTrue(pickup.gameObject.activeSelf);
+            Assert.IsTrue(_interactor.Prompt.Visible);
+            Assert.AreSame(_fire, _interactor.Prompt.Spell);
+            Assert.AreEqual(1, _prompts.Count);
+        }
+
+        [Test]
+        public void InteractWhileHoldingBaseSwapsAndLeavesBaseInThePickup()
+        {
+            var pickup = NewPickup(_fire, Vector3.zero);
+            pickup.Reach(_wizard);
+
+            Assert.IsTrue(_interactor.Interact());
             Assert.AreSame(_fire, _combat.ActiveSpell);
-            Assert.IsTrue(pickup.Consumed);
-            Assert.IsFalse(pickup.gameObject.activeSelf);
-            Assert.IsFalse(_interactor.Prompt.Visible);
-            Assert.AreEqual(0, _prompts.Count);
+            Assert.AreSame(_base, pickup.Spell);
+            Assert.IsFalse(pickup.Consumed);
+            Assert.IsTrue(pickup.gameObject.activeSelf);
+            Assert.AreEqual(Color.cyan.b, TintOf(pickup).b, 1e-4f, "the pickup now shows the Base spell");
+            Assert.AreEqual(0f, TintOf(pickup).r, 1e-4f);
+        }
+
+        [Test]
+        public void ThePickupHoldingBaseCanBeSwappedBackByInteract()
+        {
+            var pickup = NewPickup(_fire, Vector3.zero);
+            pickup.Reach(_wizard);
+            _interactor.Interact();
+
+            Assert.IsTrue(_interactor.Prompt.Visible);
+            Assert.AreSame(_base, _interactor.Prompt.Spell);
+            Assert.IsTrue(_interactor.Interact());
+            Assert.AreSame(_base, _combat.ActiveSpell);
+            Assert.AreSame(_fire, pickup.Spell);
+            Assert.IsFalse(pickup.Consumed);
         }
 
         [Test]
@@ -135,6 +166,8 @@ namespace HexFall.UI.Tests
             var child = Track(new GameObject("Hand"));
             child.transform.SetParent(_wizard.transform, false);
             pickup.Reach(child);
+            Assert.IsTrue(_interactor.Prompt.Visible);
+            Assert.IsTrue(_interactor.Interact());
             Assert.AreSame(_fire, _combat.ActiveSpell);
         }
 
@@ -300,7 +333,7 @@ namespace HexFall.UI.Tests
         {
             var slow = NewSpell("Slow", Color.white);
             Set(slow, "cooldownSeconds", 100f);
-            NewPickup(slow, Vector3.zero).Reach(_wizard); // Base -> Slow at once
+            _combat.SetSpell(slow);
             Assert.IsTrue(_combat.Attack());
             _combat.Machine.Tick(default, Time.time + 1f); // the attack is over, the cooldown runs
 
@@ -474,16 +507,19 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void ReturningToBaseThroughSetSpellMakesTheNextPickupSwapAtOnce()
+        public void ReturningToBaseThroughSetSpellStillNeedsInteractForTheNextPickup()
         {
             HoldFire();
             _combat.SetSpell(_base);
             var water = NewPickup(_water, Vector3.zero);
             water.Reach(_wizard);
 
+            Assert.AreSame(_base, _combat.ActiveSpell);
+            Assert.IsFalse(water.Consumed);
+            Assert.IsTrue(_interactor.Prompt.Visible);
+            Assert.IsTrue(_interactor.Interact());
             Assert.AreSame(_water, _combat.ActiveSpell);
-            Assert.IsTrue(water.Consumed);
-            Assert.IsFalse(_interactor.Prompt.Visible);
+            Assert.AreSame(_base, water.Spell);
         }
 
         [Test]
@@ -524,11 +560,13 @@ namespace HexFall.UI.Tests
             Invoke(_interactor, "OnDisable");
             fire.Reach(_wizard);
             Assert.AreSame(_base, _combat.ActiveSpell);
-            Assert.IsFalse(fire.Consumed);
+            Assert.IsFalse(_interactor.Prompt.Visible);
 
             Invoke(_interactor, "OnEnable");
-            Assert.AreSame(_fire, _combat.ActiveSpell);
-            Assert.IsTrue(fire.Consumed);
+            Assert.AreSame(_base, _combat.ActiveSpell);
+            Assert.IsTrue(_interactor.Prompt.Visible);
+            Assert.AreSame(_fire, _interactor.Prompt.Spell);
+            Assert.IsFalse(fire.Consumed);
         }
 
         [Test]
