@@ -1,0 +1,4 @@
+Smoke Sprite Sheet (https://opengameart.org/content/smoke-sprite-sheet)
+Author: ohyhei
+License: CC0 1.0 Universal (public domain dedication), stated on the OpenGameArt page ("License(s): CC0").
+Files used here: smoke_sheet.png (original name, unmodified).
