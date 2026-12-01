@@ -77,8 +77,13 @@ namespace HexFall.Player.Locomotion
             return pressed;
         }
 
-        private static void ApplyCursorLock(bool locked)
+        // False on a copy that does not belong to this machine's player (a remote player), so its lifecycle
+        // never locks or releases the cursor of the local player.
+        public bool ControlsCursor { get; set; } = true;
+
+        private void ApplyCursorLock(bool locked)
         {
+            if (!ControlsCursor) return;
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
         }
