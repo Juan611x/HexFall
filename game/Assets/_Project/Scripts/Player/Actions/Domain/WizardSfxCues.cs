@@ -22,7 +22,7 @@ namespace HexFall.Player.Actions
         public static WizardSfxCue ForParryPress() => WizardSfxCue.Snap;
 
         // Effect sound: the bolt leaves the staff.
-        public static WizardSfxCue ForBoltFired() => WizardSfxCue.Cast;
+        public static WizardSfxCue ForBoltFired() => WizardSfxCue.None;
 
         // Body sound: the wizard hops off the ground.
         public static WizardSfxCue ForLocomotionChange(LocomotionStateId from, LocomotionStateId to)
