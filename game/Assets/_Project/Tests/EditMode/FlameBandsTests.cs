@@ -367,6 +367,40 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void Configure_re_enables_a_component_that_a_bad_value_disabled()
+        {
+            var adapter = Build(3, 5, out var renderers);
+            var angular = typeof(FlameBands).GetField("angularSpeedDegrees", BindingFlags.NonPublic | BindingFlags.Instance);
+            angular.SetValue(adapter, -5f);
+            var update = typeof(FlameBands).GetMethod("Update", BindingFlags.NonPublic | BindingFlags.Instance);
+            LogAssert.Expect(LogType.Error, new Regex("FlameBands"));
+            update.Invoke(adapter, null);
+            Assert.IsFalse(adapter.enabled);
+
+            angular.SetValue(adapter, 70f);
+            adapter.Configure(renderers, new Random(5));
+
+            Assert.IsTrue(adapter.enabled, "a fixed configuration brings the bands back");
+            update.Invoke(adapter, null);
+            Assert.IsTrue(adapter.enabled, "and Update runs again without failing");
+        }
+
+        [Test]
+        public void Clearing_the_shared_meshes_destroys_them_so_a_domain_reload_does_not_leak_them()
+        {
+            var a = FlameBandMesh.GetShared(0.77f, 50f, 0.2f, 0.85f, 6, 5);
+            Assert.IsTrue(a != null);
+
+            FlameBandMesh.ClearShared();
+
+            Assert.IsTrue(a == null, "the cached mesh was destroyed");
+            var b = FlameBandMesh.GetShared(0.77f, 50f, 0.2f, 0.85f, 6, 5);
+            Assert.IsTrue(b != null, "and the cache builds a fresh one on demand");
+            Assert.AreNotSame(a, b);
+            FlameBandMesh.ClearShared();
+        }
+
+        [Test]
         public void Stepping_without_bands_is_an_error_and_bad_deltas_change_nothing()
         {
             var empty = new GameObject("empty");

@@ -90,3 +90,4 @@ MonoBehaviour:
     hitShellMaterial: {fileID: 2100000, guid: 02af903654b3400a9b4db8617cc18fbf, type: 2}
   castAnchor: StaffOrb
   projectilePrefab: {fileID: 0}
+  pickupVisual: {fileID: 8417971663092475999, guid: f943762dd26f92943bd2d5113084f03e, type: 3}

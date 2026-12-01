@@ -85,6 +85,7 @@ namespace HexFall.Player
             _random = random;
             _scheduler = null;
             _broken = false;
+            enabled = true; // a fixed configuration brings back a component that a bad value disabled
         }
 
         public void Hide()
