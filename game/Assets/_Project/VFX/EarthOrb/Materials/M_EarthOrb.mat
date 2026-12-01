@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_EarthOrb
+  m_Shader: {fileID: -6465566751694194690, guid: 72eff0b12da74adab3a192bb03f854a1, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses:
+  - MOTIONVECTORS
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - unity_Lightmaps:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_LightmapsInd:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_ShadowMasks:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _ColorSteps: 4
+    - _CrackScale: 2.6
+    - _CrackStrength: 1
+    - _CrackWidth: 0.07
+    - _FacetStrength: 0.75
+    - _PulseDepth: 0.45
+    - _PulseSpeed: 0.25
+    - _QueueControl: 0
+    - _QueueOffset: 0
+    - _RimPower: 3
+    - _RimStrength: 0.25
+    - _RoughAmplitude: 0.05
+    - _RoughFrequency: 3
+    - _RoughSeed: 7
+    m_Colors:
+    - _CrackColor: {r: 1, g: 0.45, b: 0.05, a: 1}
+    - _CrackHotColor: {r: 1, g: 0.78, b: 0.28, a: 1}
+    - _RimColor: {r: 0.25, g: 0.17, b: 0.09, a: 1}
+    - _RockDarkColor: {r: 0.035, g: 0.026, b: 0.02, a: 1}
+    - _RockLightColor: {r: 0.16, g: 0.125, b: 0.095, a: 1}
+    - _SnapResolution: {r: 320, g: 180, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
+--- !u!114 &3080885437378042276
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
+  version: 10

@@ -15,6 +15,8 @@ Config (dict):
   floats        [(name, value, target)] target "surface" or "vertex"; surface floats follow the colours in the surface
                 function's argument order, vertex floats follow positionOS in the vertex function's
   alpha_mode    m_AlphaMode of the target: 0 alpha blend, 2 additive
+  surface_type  optional m_SurfaceType: 1 transparent (default), 0 opaque
+  zwrite_control optional m_ZWriteControl: 2 force off (default, transparent), 0 automatic (opaque)
   vertex_fn     optional vertex Custom Function name (positionOS, vertex floats...) -> positionOS, run before the snap
 """
 import hashlib
@@ -202,8 +204,8 @@ def build(cfg):
               ("snap", 2, "bPos", 0), ("surface", color_id, "bColor", 0), ("surface", alpha_id, "bAlpha", 0)]
 
     add({"m_SGVersion": 1, "m_Type": "UnityEditor.Rendering.Universal.ShaderGraph.UniversalTarget", "m_ObjectId": oid("target"),
-         "m_Datas": [], "m_ActiveSubTarget": ref("subtarget"), "m_AllowMaterialOverride": False, "m_SurfaceType": 1,
-         "m_ZTestMode": 4, "m_ZWriteControl": 2, "m_AlphaMode": cfg["alpha_mode"], "m_RenderFace": 2, "m_AlphaClip": False,
+         "m_Datas": [], "m_ActiveSubTarget": ref("subtarget"), "m_AllowMaterialOverride": False, "m_SurfaceType": cfg.get("surface_type", 1),
+         "m_ZTestMode": 4, "m_ZWriteControl": cfg.get("zwrite_control", 2), "m_AlphaMode": cfg["alpha_mode"], "m_RenderFace": 2, "m_AlphaClip": False,
          "m_CastShadows": False, "m_ReceiveShadows": False, "m_DisableTint": False, "m_Sort3DAs2DCompatible": False,
          "m_AdditionalMotionVectorMode": 0, "m_AlembicMotionVectors": False, "m_SupportsLODCrossFade": False,
          "m_CustomEditorGUI": "", "m_SupportVFX": False})

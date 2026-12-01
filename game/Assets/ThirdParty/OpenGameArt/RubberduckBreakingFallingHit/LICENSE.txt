@@ -4,3 +4,5 @@ License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
 
 RockImpactSurface.wav (bfh1_rock_breaking_03 + bfh1_breaking_01) and RockImpactTarget.wav (bfh1_hit_08)
 are derived by art/audio/derive_rock_spell_sfx.py from the pack's Ogg files decoded to WAV in Unity.
+
+EarthGrind.wav is derived by art/audio/derive_earth_orb_loop.py from RockImpactSurface.wav and RockImpactTarget.wav (grains, low-pass, loop).
