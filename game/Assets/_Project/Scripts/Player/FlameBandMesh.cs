@@ -81,6 +81,25 @@ namespace HexFall.Player
             return mesh;
         }
 
+        // Destroys every cached mesh. The cache is a static dictionary but the meshes are native objects (HideAndDontSave),
+        // so without this a domain reload would drop the references and leak the meshes; in the editor it runs before
+        // each assembly reload.
+        public static void ClearShared()
+        {
+            foreach (var mesh in Cache.Values)
+            {
+                if (mesh == null) continue;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(mesh);
+                else UnityEngine.Object.DestroyImmediate(mesh);
+            }
+            Cache.Clear();
+        }
+
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void ClearBeforeReload() => UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += ClearShared;
+#endif
+
         private static void Validate(float radius, float arcDegrees, float minHeight, float maxHeight, int segmentsU, int segmentsV)
         {
             if (!IsFinite(radius) || radius <= 0f) throw new ArgumentException("radius must be finite and > 0", nameof(radius));
