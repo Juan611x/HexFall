@@ -106,6 +106,34 @@ namespace HexFall.UI.Tests
             Assert.AreSame(a, filter.sharedMesh);
         }
 
+        // OnEnable and Update only fire on their own in play mode, so the hooks are invoked as Unity would.
+        private static void Invoke(object target, string method) =>
+            target.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(target, null);
+
+        [Test]
+        public void OnEnableRerollsTheMeshAndOrientationForAPooledRelaunch()
+        {
+            var (tumbling, filter) = NewBody(NewMesh("A"), NewMesh("B"), NewMesh("C"));
+            tumbling.Pick(0, Quaternion.identity, Vector3.up, 0f);
+
+            Invoke(tumbling, "OnEnable");
+
+            Assert.IsNotNull(filter.sharedMesh, "a variant was picked");
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, tumbling.transform.localRotation), 0f, "a random orientation was rolled");
+        }
+
+        [Test]
+        public void UpdateDrivesTheSpinWithTheFrameTime()
+        {
+            var (tumbling, _) = NewBody(NewMesh("A"));
+            tumbling.Pick(0, Quaternion.identity, Vector3.up, 90f);
+
+            Invoke(tumbling, "Update");
+
+            var expected = Quaternion.AngleAxis(90f * Time.deltaTime, Vector3.up);
+            Assert.AreEqual(0f, Quaternion.Angle(expected, tumbling.transform.localRotation), 0.01f);
+        }
+
         [Test]
         public void RandomizeOnlyEverPicksMeshesFromTheArray()
         {

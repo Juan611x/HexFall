@@ -189,9 +189,8 @@ namespace HexFall.UI.Tests
         private Bolt FireAndTrack(PlayerCombat combat, params Bolt[] prefabs)
         {
             Fire(combat);
-            var firedFrom = FiredFrom(prefabs);
             TrackPooled(prefabs);
-            return firedFrom;
+            return FiredFrom(prefabs);
         }
 
         [Test]

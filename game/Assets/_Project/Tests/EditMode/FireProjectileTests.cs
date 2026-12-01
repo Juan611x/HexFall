@@ -111,6 +111,17 @@ namespace HexFall.UI.Tests
             Assert.Less(gradient.Evaluate(1f).grayscale, gradient.Evaluate(0f).grayscale, "flames die down");
         }
 
+        // Play-test feedback: a wide trail covered the fireball. The flames must stay thinner than the body and start
+        // behind it, so the glowing core reads in front of its own trail.
+        [Test]
+        public void Trail_is_thinner_than_the_body_and_starts_behind_it()
+        {
+            var trail = Particles("Trail");
+            var bodyDiameter = Child("Body").localScale.x;
+            Assert.Less(trail.main.startSize.constantMax, bodyDiameter);
+            Assert.Less(trail.shape.position.z, 0f, "emitted from behind the fireball");
+        }
+
         [Test]
         public void Fire_spell_fires_the_fire_projectile()
         {

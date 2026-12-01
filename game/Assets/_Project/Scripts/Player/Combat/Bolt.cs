@@ -37,6 +37,13 @@ namespace HexFall.Player
         private Gradient[] _trailGradients;
         private ParticleSystem[] _particles;
         private MaterialPropertyBlock _block;
+        private float _lingerElapsed;
+
+        [SerializeField, Tooltip("Longest a finished bolt waits for its trail to fade before going back to the pool.")]
+        private float maxLingerSeconds = 2f;
+
+        // True while a finished bolt waits, hidden, for its world-space trail to fade before going back to the pool.
+        internal bool IsLingering { get; private set; }
 
         public AudioClip ImpactClip => impactClip;
 
@@ -102,6 +109,9 @@ namespace HexFall.Player
         private void ApplyLook(float scale, SpellDefinition spell, Color color)
         {
             transform.localScale = _baseScale * scale;
+            IsLingering = false;
+            _lingerElapsed = 0f;
+            foreach (var r in _renderers) r.enabled = true;
             var tint = tintWithSpell;
             if (tint)
                 foreach (var r in _renderers) Tint(r, spell, color);
@@ -110,6 +120,7 @@ namespace HexFall.Player
             {
                 _trails[i].widthMultiplier = _trailWidths[i] * scale;
                 _trails[i].colorGradient = tint && spell != null ? Tinted(_trailGradients[i], color) : _trailGradients[i];
+                _trails[i].emitting = true;
                 _trails[i].Clear();
             }
 
@@ -147,7 +158,14 @@ namespace HexFall.Player
         // One frame of flight and hit detection; the part of Update that tests can drive.
         internal void Advance(float dt)
         {
-            if (_flight == null || float.IsNaN(dt) || float.IsInfinity(dt) || dt < 0f) return;
+            if (float.IsNaN(dt) || float.IsInfinity(dt) || dt < 0f) return;
+            if (IsLingering)
+            {
+                Linger(dt);
+                return;
+            }
+
+            if (_flight == null) return;
             if (_flight.IsExpired)
             {
                 Finish();
@@ -204,6 +222,55 @@ namespace HexFall.Player
         private void Finish()
         {
             _flight = null;
+            if (HasTrailLeft()) BeginLinger();
+            else BoltPool.Release(this);
+        }
+
+        // Something a hit would cut off: world-space particles still on screen, or a trail renderer with points.
+        private bool HasTrailLeft() => WorldParticlesAlive() || TrailPointsLeft();
+
+        // particleCount, not IsAlive: a looping system that is still playing reports alive with no particles.
+        private bool WorldParticlesAlive()
+        {
+            foreach (var p in _particles)
+                if (p.main.simulationSpace == ParticleSystemSimulationSpace.World && p.particleCount > 0) return true;
+            return false;
+        }
+
+        private bool TrailPointsLeft()
+        {
+            foreach (var t in _trails)
+                if (t.positionCount > 0) return true;
+            return false;
+        }
+
+        // Hides the body and the local aura, stops new trail and lets what is already there fade where it was left.
+        private void BeginLinger()
+        {
+            IsLingering = true;
+            _lingerElapsed = 0f;
+            foreach (var r in _renderers)
+                if (!(r is ParticleSystemRenderer) && !(r is TrailRenderer)) r.enabled = false;
+            foreach (var p in _particles)
+            {
+                if (p.main.simulationSpace == ParticleSystemSimulationSpace.World)
+                    p.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                else
+                    p.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+            foreach (var t in _trails) t.emitting = false;
+        }
+
+        // Released once the trail is gone, or after the cap so a stuck system cannot hold the bolt forever.
+        private void Linger(float dt)
+        {
+            _lingerElapsed += dt;
+            if (_lingerElapsed >= maxLingerSeconds || !HasTrailLeft()) Release();
+        }
+
+        private void Release()
+        {
+            IsLingering = false;
             BoltPool.Release(this);
         }
     }

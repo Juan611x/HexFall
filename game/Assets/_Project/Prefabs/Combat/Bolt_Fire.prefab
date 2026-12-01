@@ -5213,8 +5213,8 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.5
-      minScalar: 0.35
+      scalar: 0.25
+      minScalar: 0.15
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -5596,7 +5596,7 @@ ParticleSystem:
     boxThickness: {x: 0, y: 0, z: 0}
     radiusThickness: 1
     donutRadius: 0.2
-    m_Position: {x: 0, y: 0, z: 0}
+    m_Position: {x: 0, y: 0, z: -0.25}
     m_Rotation: {x: 0, y: 0, z: 0}
     m_Scale: {x: 1, y: 1, z: 1}
     placementMode: 0
@@ -5677,7 +5677,7 @@ ParticleSystem:
     sphericalDirectionAmount: 0
     randomPositionAmount: 0
     radius:
-      value: 0.06
+      value: 0.04
       mode: 0
       spread: 0
       speed:
@@ -9814,3 +9814,4 @@ MonoBehaviour:
   impactClip: {fileID: 8300000, guid: 937b21b8f16068d4abc491c545208e85, type: 3}
   impactVolume: 0.9
   tintWithSpell: 0
+  maxLingerSeconds: 2
