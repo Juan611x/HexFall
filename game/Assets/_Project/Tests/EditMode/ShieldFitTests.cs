@@ -18,19 +18,18 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void Crouched_lowers_the_shield_to_the_body_center_and_shrinks_it()
+        public void Crouched_lowers_the_shield_to_the_body_center_and_keeps_its_size()
         {
             var (y, s) = ShieldFit.For(0.58f, 1.1f, StandC, StandH, Y, S);
             Assert.AreEqual(Y - 0.35f, y, 1e-5f);
-            Assert.Less(s, S);
-            Assert.AreEqual(S * 1.1f / 1.8f, s, 1e-5f);
+            Assert.AreEqual(S, s);
         }
 
         [Test]
-        public void Scale_is_floored_and_never_grows_past_standing()
+        public void Scale_never_follows_the_capsule_height()
         {
-            Assert.AreEqual(S * ShieldFit.MinRatio, ShieldFit.For(0.2f, 0.2f, StandC, StandH, Y, S).scale, 1e-5f);
-            Assert.AreEqual(S, ShieldFit.For(StandC, 3f, StandC, StandH, Y, S).scale, 1e-5f);
+            Assert.AreEqual(S, ShieldFit.For(0.2f, 0.2f, StandC, StandH, Y, S).scale);
+            Assert.AreEqual(S, ShieldFit.For(StandC, 3f, StandC, StandH, Y, S).scale);
         }
 
         [TestCase(float.NaN, 1.1f, 1.8f)]
@@ -54,8 +53,8 @@ namespace HexFall.UI.Tests
                 controller.center = new Vector3(0f, 0.58f, 0f);
                 shield.FollowBody();
                 Assert.AreEqual(Y - 0.35f, go.transform.localPosition.y, 1e-5f);
-                Assert.AreEqual(S * 1.1f / 1.8f, go.transform.localScale.x, 1e-5f);
-                Assert.AreEqual(go.transform.localScale.x, go.transform.localScale.z, 1e-6f);
+                Assert.AreEqual(S, go.transform.localScale.x, 1e-5f);
+                Assert.AreEqual(S, go.transform.localScale.z, 1e-5f);
 
                 controller.height = 1.8f;
                 controller.center = new Vector3(0f, StandC, 0f);
