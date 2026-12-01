@@ -12,8 +12,9 @@ namespace HexFall.Player
         public readonly float Height;         // base height of the card, in orb-radius units
         public readonly float Radius;         // distance from the axis, in orb-radius units (> 1 = outside the sphere)
         public readonly float Lifetime;       // seconds the card lives
+        public readonly int Generation;       // how many times this slot has respawned (0 = the initial card)
 
-        public FlameCardState(float progress, float fade, float angleDegrees, float direction, float height, float radius, float lifetime)
+        public FlameCardState(float progress, float fade, float angleDegrees, float direction, float height, float radius, float lifetime, int generation = 0)
         {
             Progress = progress;
             Fade = fade;
@@ -22,10 +23,11 @@ namespace HexFall.Player
             Height = height;
             Radius = radius;
             Lifetime = lifetime;
+            Generation = generation;
         }
     }
 
-    // Keeps N flame cards alive around the fire orb. Each one starts at a random angle, turns horizontally at the
+    // Keeps N flame bands (formerly cards) alive around the fire orb. Each one starts at a random angle, turns horizontally at the
     // angular speed (optionally in a random direction), fades in, holds and fades out, then respawns somewhere else
     // with a new height and radius within the bounds. Lifetimes are staggered: the initial life phases are spread
     // evenly, and every respawn picks a lifetime whose expiry stays apart from the other cards' (several candidates,
@@ -94,7 +96,7 @@ namespace HexFall.Player
                 _age[i] = phase * lifetime;
                 _startAngle[i] = (float)_random.NextDouble() * 360f;
                 float direction = NextDirection();
-                _states[i] = Make(i, _age[i] / lifetime, lifetime, direction, Between(_minHeight, _maxHeight), Between(_minRadius, _maxRadius));
+                _states[i] = Make(i, _age[i] / lifetime, lifetime, direction, Between(_minHeight, _maxHeight), Between(_minRadius, _maxRadius), 0);
                 _placed[i] = true;
             }
         }
@@ -123,7 +125,7 @@ namespace HexFall.Player
                     expired.Add(i);
                 }
                 else
-                    _states[i] = Make(i, _age[i] / s.Lifetime, s.Lifetime, s.Direction, s.Height, s.Radius);
+                    _states[i] = Make(i, _age[i] / s.Lifetime, s.Lifetime, s.Direction, s.Height, s.Radius, s.Generation);
             }
 
             foreach (int i in expired) Respawn(i);
@@ -133,6 +135,7 @@ namespace HexFall.Player
         {
             // Carry the time past the expiry into the new card, consuming whole lifetimes a hitch skipped over.
             float leftover = _age[i] - _states[i].Lifetime;
+            int generation = _states[i].Generation + 1;
             float lifetime = NextLifetime();
             for (int guard = 0; leftover >= lifetime; guard++)
             {
@@ -149,7 +152,7 @@ namespace HexFall.Player
             lifetime = PickLifetime(i, leftover, 0f, lifetime);
             _age[i] = leftover;
             _startAngle[i] = (float)_random.NextDouble() * 360f;
-            _states[i] = Make(i, leftover / lifetime, lifetime, NextDirection(), Between(_minHeight, _maxHeight), Between(_minRadius, _maxRadius));
+            _states[i] = Make(i, leftover / lifetime, lifetime, NextDirection(), Between(_minHeight, _maxHeight), Between(_minRadius, _maxRadius), generation);
             _placed[i] = true;
         }
 
@@ -176,10 +179,10 @@ namespace HexFall.Player
             return _lifetimes[WindCurrentScheduler.PickIndex(_remaining, _others, n, _minExpiryGap)];
         }
 
-        private FlameCardState Make(int i, float progress, float lifetime, float direction, float height, float radius)
+        private FlameCardState Make(int i, float progress, float lifetime, float direction, float height, float radius, int generation)
         {
             float angle = Wrap(_startAngle[i] + direction * _angularSpeed * _age[i]);
-            return new FlameCardState(progress, FadeAt(progress), angle, direction, height, radius, lifetime);
+            return new FlameCardState(progress, FadeAt(progress), angle, direction, height, radius, lifetime, generation);
         }
 
         private static float Wrap(float degrees)

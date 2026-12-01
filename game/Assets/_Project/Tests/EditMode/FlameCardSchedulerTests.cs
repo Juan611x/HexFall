@@ -234,5 +234,40 @@ namespace HexFall.UI.Tests
             CollectionAssert.AreEqual(a.Cards.ToArray(), b.Cards.ToArray());
             CollectionAssert.AreNotEqual(a.Cards.ToArray(), c.Cards.ToArray());
         }
+
+        // ---- spawn generation ------------------------------------------------------------------------------------
+
+        [Test]
+        public void Cards_start_at_generation_zero_and_each_respawn_counts_once()
+        {
+            var scheduler = Make(21);
+            Assert.IsTrue(scheduler.Cards.All(c => c.Generation == 0));
+
+            var last = scheduler.Cards.Select(c => c.Generation).ToArray();
+            bool respawned = false;
+            for (int step = 0; step < 600; step++)
+            {
+                scheduler.Tick(0.016f);
+                for (int i = 0; i < last.Length; i++)
+                {
+                    int g = scheduler.Cards[i].Generation;
+                    Assert.That(g - last[i], Is.InRange(0, 1), "one respawn per tick at most");
+                    respawned |= g != last[i];
+                    last[i] = g;
+                }
+            }
+
+            Assert.IsTrue(respawned, "cards respawn over ten seconds");
+        }
+
+        [Test]
+        public void A_big_hitch_still_gives_every_expired_card_a_new_generation()
+        {
+            var scheduler = Make(22);
+
+            scheduler.Tick(50f);
+
+            Assert.IsTrue(scheduler.Cards.All(c => c.Generation == 1), "each card respawned once, however many lifetimes the hitch skipped");
+        }
     }
 }

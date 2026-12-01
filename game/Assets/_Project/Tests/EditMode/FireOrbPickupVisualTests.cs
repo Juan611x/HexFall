@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace HexFall.UI.Tests
 {
-    // The fire spell's pickup visual: the fire orb sphere, orbiting flame cards, rising embers and smoke, a flickering
+    // The fire spell's pickup visual: the fire orb sphere, curved flame bands, rising embers and smoke, a flickering
     // red-orange light (pure LightFlicker function driven by FireOrbLight) and the looping flame sound, assigned to
     // Spell_Fire so SpellPickup shows it.
     public class FireOrbPickupVisualTests
@@ -19,7 +19,7 @@ namespace HexFall.UI.Tests
         private const string PrefabPath = "Assets/_Project/Prefabs/Pickups/PickupVisual_Fire.prefab";
         private const string SpellPath = "Assets/_Project/Spells/Spell_Fire.asset";
         private const string OrbMaterialPath = "Assets/_Project/VFX/FireOrb/Materials/M_FireOrb.mat";
-        private const string CardMaterialPath = "Assets/_Project/VFX/FireOrb/Materials/M_FlameCard.mat";
+        private const string BandMaterialPath = "Assets/_Project/VFX/FireOrb/Materials/M_FlameBand.mat";
         private const string ClipName = "FireballFlames";
 
         private readonly System.Collections.Generic.List<Object> _made = new System.Collections.Generic.List<Object>();
@@ -138,13 +138,13 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void Prefab_has_five_flame_cards_sharing_the_card_material()
+        public void Prefab_has_five_flame_bands_sharing_the_band_material()
         {
-            var cards = LoadPrefab().GetComponentInChildren<FlameCards>(true);
+            var cards = LoadPrefab().GetComponentInChildren<FlameBands>(true);
             Assert.IsNotNull(cards);
-            var renderers = (Renderer[])typeof(FlameCards).GetField("cards", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(cards);
+            var renderers = (Renderer[])typeof(FlameBands).GetField("bands", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(cards);
             Assert.AreEqual(5, renderers.Length);
-            var material = AssetDatabase.LoadAssetAtPath<Material>(CardMaterialPath);
+            var material = AssetDatabase.LoadAssetAtPath<Material>(BandMaterialPath);
             foreach (var r in renderers)
             {
                 Assert.AreEqual(material, r.sharedMaterial);
@@ -253,7 +253,7 @@ namespace HexFall.UI.Tests
             pickup.Hold(AssetDatabase.LoadAssetAtPath<SpellDefinition>(SpellPath));
 
             Assert.IsNotNull(pickup.ShownVisual);
-            Assert.IsNotNull(pickup.ShownVisual.GetComponentInChildren<FlameCards>(true));
+            Assert.IsNotNull(pickup.ShownVisual.GetComponentInChildren<FlameBands>(true));
             var tint = (Renderer)typeof(SpellPickup).GetField("tint", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(pickup);
             Assert.IsFalse(tint.enabled);
         }
