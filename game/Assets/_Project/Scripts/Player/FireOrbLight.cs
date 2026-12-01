@@ -2,10 +2,18 @@ using UnityEngine;
 
 namespace HexFall.Player
 {
-    // Makes the fire orb's point light flicker: its intensity is the base intensity times LightFlicker.Factor of the
-    // time. Each instance starts at its own phase so several fire pickups do not pulse together.
+    // Animates the point light of a pickup orb: its intensity is the base intensity times LightFlicker.Factor (fire, the
+    // default) or LightPulse.Factor (water, a slow gentle swell) of the time. Each instance starts at its own phase so
+    // several pickups do not pulse together. The name stays because the fire orb came first.
     public class FireOrbLight : MonoBehaviour
     {
+        public enum Motion
+        {
+            Flicker,
+            Pulse
+        }
+
+        [SerializeField] private Motion motion = Motion.Flicker;
         [SerializeField] private Light target;
         [SerializeField] private float baseIntensity = 1.6f;
         [Tooltip("How far the intensity strays from the base, as a fraction of it (0.25 = between 75 % and 125 %).")]
@@ -16,8 +24,9 @@ namespace HexFall.Player
 
         private float _phase;
 
-        public void Configure(Light light, float baseIntensity, float depth, float speed, float seed)
+        public void Configure(Light light, float baseIntensity, float depth, float speed, float seed, Motion motion = Motion.Flicker)
         {
+            this.motion = motion;
             target = light;
             this.baseIntensity = baseIntensity;
             this.depth = depth;
@@ -32,7 +41,10 @@ namespace HexFall.Player
         internal void Apply(float time)
         {
             if (target == null) return;
-            target.intensity = baseIntensity * LightFlicker.Factor(time * speed, seed + _phase, depth);
+            float factor = motion == Motion.Pulse
+                ? LightPulse.Factor(time * speed, seed + _phase, depth)
+                : LightFlicker.Factor(time * speed, seed + _phase, depth);
+            target.intensity = baseIntensity * factor;
         }
     }
 }
