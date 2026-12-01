@@ -450,6 +450,74 @@ namespace HexFall.UI.Tests
             _beam.End();
         }
 
+        // ---- End splash: the spray at the beam end only runs while the beam meets a surface ----
+
+        private ParticleSystem AddSplash()
+        {
+            var go = Track(new GameObject("Splash"));
+            go.transform.SetParent(_pivot, false);
+            var splash = go.AddComponent<ParticleSystem>();
+            splash.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var emission = splash.emission;
+            emission.enabled = false;
+            Set(_beam, "endSplash", splash);
+            return splash;
+        }
+
+        [Test]
+        public void TheEndSplashEmitsWhileTheBeamHitsASurface()
+        {
+            var splash = AddSplash();
+            Cube(new Vector3(0f, 0f, 5f));
+            _beam.Begin(_owner, _spell);
+            _beam.Refresh(Muzzle, Ahead);
+            Assert.IsTrue(splash.emission.enabled);
+            // The flag alone sprays nothing on a stopped system (no play on awake, or a pivot re-activated).
+            Assert.IsTrue(splash.isPlaying, "a stopped splash is started so it really sprays");
+        }
+
+        [Test]
+        public void TheEndSplashStaysOffWhenNothingIsInRange()
+        {
+            var splash = AddSplash();
+            _beam.Begin(_owner, _spell);
+            _beam.Refresh(Muzzle, Ahead);
+            Assert.IsFalse(splash.emission.enabled);
+        }
+
+        [Test]
+        public void TheEndSplashStopsWhenTheBeamEnds()
+        {
+            var splash = AddSplash();
+            Cube(new Vector3(0f, 0f, 5f));
+            _beam.Begin(_owner, _spell);
+            _beam.Refresh(Muzzle, Ahead);
+            _beam.End();
+            Assert.IsFalse(splash.emission.enabled);
+        }
+
+        [Test]
+        public void TheEndSplashStopsWhenTheSurfaceIsLost()
+        {
+            var splash = AddSplash();
+            var cube = Cube(new Vector3(0f, 0f, 5f));
+            _beam.Begin(_owner, _spell);
+            _beam.Refresh(Muzzle, Ahead);
+            Object.DestroyImmediate(cube);
+            Physics.SyncTransforms();
+            _beam.Refresh(Muzzle, Ahead);
+            Assert.IsFalse(splash.emission.enabled);
+        }
+
+        [Test]
+        public void ABeamWithoutAnEndSplashStillWorks()
+        {
+            Cube(new Vector3(0f, 0f, 5f));
+            _beam.Begin(_owner, _spell);
+            Assert.DoesNotThrow(() => _beam.Refresh(Muzzle, Ahead));
+            Assert.DoesNotThrow(() => _beam.End());
+        }
+
         private int Clones(string name)
         {
             var count = 0;
