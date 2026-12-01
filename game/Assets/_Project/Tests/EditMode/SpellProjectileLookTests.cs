@@ -185,6 +185,15 @@ namespace HexFall.UI.Tests
                 if (System.Array.IndexOf(prefabs, bolt) < 0) _made.Add(bolt.gameObject);
         }
 
+        // Registers the pooled bolt for cleanup before asserting, so a failed assert cannot leak an active bolt.
+        private Bolt FireAndTrack(PlayerCombat combat, params Bolt[] prefabs)
+        {
+            Fire(combat);
+            var firedFrom = FiredFrom(prefabs);
+            TrackPooled(prefabs);
+            return firedFrom;
+        }
+
         [Test]
         public void ASpellWithItsOwnProjectileFiresThatPrefab()
         {
@@ -195,10 +204,9 @@ namespace HexFall.UI.Tests
             Set(spell, "projectilePrefab", own);
             combat.SetSpell(spell);
 
-            Fire(combat);
+            var firedFrom = FireAndTrack(combat, fallback, own);
 
-            Assert.AreSame(own, FiredFrom(fallback, own));
-            TrackPooled(fallback, own);
+            Assert.AreSame(own, firedFrom);
         }
 
         [Test]
@@ -208,10 +216,36 @@ namespace HexFall.UI.Tests
             var combat = NewCombat(fallback);
             combat.SetSpell(NewSpell());
 
-            Fire(combat);
+            var firedFrom = FireAndTrack(combat, fallback);
 
-            Assert.AreSame(fallback, FiredFrom(fallback));
-            TrackPooled(fallback);
+            Assert.AreSame(fallback, firedFrom);
+        }
+
+        [Test]
+        public void ASpellWithItsOwnProjectileFiresItEvenWhenTheCasterHasNoDefault()
+        {
+            var own = InactivePrefab("Own");
+            var combat = NewCombat(null);
+            var spell = NewSpell();
+            Set(spell, "projectilePrefab", own);
+            combat.SetSpell(spell);
+
+            var firedFrom = FireAndTrack(combat, own);
+
+            Assert.AreSame(own, firedFrom);
+        }
+
+        [Test]
+        public void WithNoActiveSpellTheDefaultPrefabIsFired()
+        {
+            var fallback = InactivePrefab("Default");
+            var combat = NewCombat(fallback);
+            combat.SetSpell(null);
+
+            var firedFrom = FireAndTrack(combat, fallback);
+
+            Assert.IsNull(combat.ActiveSpell);
+            Assert.AreSame(fallback, firedFrom);
         }
     }
 }
