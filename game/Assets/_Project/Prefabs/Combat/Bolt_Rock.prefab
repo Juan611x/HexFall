@@ -9790,6 +9790,7 @@ GameObject:
   m_Component:
   - component: {fileID: 656542219702364451}
   - component: {fileID: 6345237362024692722}
+  - component: {fileID: 9103265117690388589}
   m_Layer: 0
   m_Name: Bolt_Rock
   m_TagString: Untagged
@@ -9833,3 +9834,28 @@ MonoBehaviour:
   impactVolume: 0.9
   tintWithSpell: 0
   maxLingerSeconds: 2
+--- !u!114 &9103265117690388589
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8468620877897199278}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9cfe0af584398a94b83f275245044863, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.BoltFlightAudio
+  layers:
+  - clip: {fileID: 0}
+    volume: 0.45
+    playOnce: 1
+    variants:
+    - {fileID: 8300000, guid: ec521488cd0af3547897a18b024c8530, type: 3}
+    - {fileID: 8300000, guid: 5f04127016637e741ace033b75a3b66f, type: 3}
+    - {fileID: 8300000, guid: 4bc883981c455f2439e06d3a1bb5e0ca, type: 3}
+    - {fileID: 8300000, guid: 2ca60d92b162e934ba975ba8c1e93c51, type: 3}
+    - {fileID: 8300000, guid: 82074b07e48ced041b84d779e77258ae, type: 3}
+    - {fileID: 8300000, guid: fb596a49e81e1af498c328e5b05aeca0, type: 3}
+  minDistance: 2
+  maxDistance: 30
