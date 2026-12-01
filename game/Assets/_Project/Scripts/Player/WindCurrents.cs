@@ -125,6 +125,10 @@ namespace HexFall.Player
                 _block.SetFloat(SeedId, _seed[i]);
                 ring.SetPropertyBlock(_block);
             }
+
+            // Renderers beyond the scheduler's maximum are never driven: keep them off.
+            for (int i = count; i < rings.Length; i++)
+                if (rings[i] != null && rings[i].enabled) rings[i].enabled = false;
         }
 
         private void Place(Transform ring, WindCurrentState state, float axisDegrees)
@@ -144,10 +148,17 @@ namespace HexFall.Player
             _seed[i] = (float)_random.NextDouble() * 100f;
         }
 
+        private static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+
+        private static bool IsPositive(float v) => IsFinite(v) && v > 0f;
+
         private void EnsureScheduler()
         {
             if (_scheduler != null) return;
             if (rings == null) throw new InvalidOperationException("WindCurrents needs ring renderers");
+            if (!IsPositive(sphereRadius)) throw new ArgumentException("sphereRadius must be a finite value > 0");
+            if (!IsFinite(sweepTurns) || !IsFinite(maxArcLength) || maxArcLength < 0f)
+                throw new ArgumentException("sweepTurns and maxArcLength must be finite (maxArcLength >= 0)");
 
             _random = _random ?? new Random();
             _block = _block ?? new MaterialPropertyBlock();
