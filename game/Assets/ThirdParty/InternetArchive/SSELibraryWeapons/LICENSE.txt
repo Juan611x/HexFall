@@ -1,0 +1,5 @@
+SSE Library: WEAPONS - USC Cinema / Sunset Editorial Collection
+https://archive.org/details/SSE_Library_WEAPONS
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+RockSwish1-6.wav are single swishes cut from "WEAPWhip_Whip swishes; several_CS_USC.wav" by art/audio/derive_rock_spell_sfx.py.
