@@ -1,0 +1,6 @@
+80 CC0 RPG SFX - rubberduck
+https://opengameart.org/content/80-cc0-rpg-sfx
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+AirOrbWhoosh.wav (spell_fire_06), AirImpactTarget.wav (spell_02) and AirImpactSurface.wav (spell_fire_01) are derived
+by art/audio/derive_air_spell_sfx.py from the pack's Ogg files decoded to WAV in Unity.
