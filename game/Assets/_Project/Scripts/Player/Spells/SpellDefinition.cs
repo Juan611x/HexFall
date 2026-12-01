@@ -153,9 +153,14 @@ namespace HexFall.Player.Spells
         [Tooltip("The projectile this spell fires. Empty = the caster's default bolt.")]
         [SerializeField] private Bolt projectilePrefab;
 
+        [Tooltip("The look of this spell lying on the ground as a pickup (shown under the floating model). Empty keeps the sphere tinted with the spell colour.")]
+        [SerializeField] private GameObject pickupVisual;
+
         // The spell's own projectile, or the caster's default when it has none.
         public Bolt ProjectilePrefab => projectilePrefab;
         public Bolt ProjectileOr(Bolt fallback) => projectilePrefab != null ? projectilePrefab : fallback;
+
+        public GameObject PickupVisual => pickupVisual;
 
         public string DisplayName => displayName;
         public Color Color => color;
