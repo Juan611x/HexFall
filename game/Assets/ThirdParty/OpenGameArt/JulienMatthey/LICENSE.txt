@@ -1,0 +1,5 @@
+JM FX Fireball 01 - Julien Matthey (Freesound 105016)
+https://opengameart.org/content/fireball-1
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+FireballWhoosh.wav is derived from jm-fx-fireball-01.wav by art/audio/derive_fire_spell_sfx.py.
