@@ -100,6 +100,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3852930414170292181}
   - component: {fileID: 4951225951898380363}
+  - component: {fileID: 6142628085671092526}
   m_Layer: 0
   m_Name: SpellBeam
   m_TagString: Untagged
@@ -139,6 +140,24 @@ MonoBehaviour:
   visual: {fileID: 45563552100793927}
   width: 0.25
   endSplash: {fileID: 4189068182189673766}
+  jetAudio: {fileID: 6142628085671092526}
+--- !u!114 &6142628085671092526
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 999858643408034651}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9cfe0af584398a94b83f275245044863, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.BoltFlightAudio
+  layers:
+  - clip: {fileID: 8300000, guid: 3b2e8b6c064354d4d89c890191dcd9f1, type: 3}
+    volume: 0.55
+  minDistance: 2
+  maxDistance: 30
 --- !u!1 &1321699960357218928
 GameObject:
   m_ObjectHideFlags: 0

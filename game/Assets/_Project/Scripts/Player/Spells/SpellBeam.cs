@@ -26,6 +26,8 @@ namespace HexFall.Player
         [SerializeField] private float width = 0.25f;
         [Tooltip("Spray at the beam end (a child of the pivot at local z 1); it only emits while the beam hits a surface.")]
         [SerializeField] private ParticleSystem endSplash;
+        [Tooltip("Looping water jet that runs exactly while the beam is out (optional).")]
+        [SerializeField] private BoltFlightAudio jetAudio;
 
         private GameObject _owner;
         private SpellDefinition _spell;
@@ -58,6 +60,7 @@ namespace HexFall.Player
             Length = 0f;
             Tint();
             if (pivot != null) pivot.gameObject.SetActive(true);
+            if (jetAudio != null) jetAudio.Play();
         }
 
         // The channel ended, was parried or cancelled: hide the beam. A tick the machine already fired in this
@@ -81,6 +84,7 @@ namespace HexFall.Player
             Length = 0f;
             _queuedTicks.Clear();
             SetSplash(false);
+            if (jetAudio != null) jetAudio.Stop();
             if (pivot != null) pivot.gameObject.SetActive(false);
         }
 
