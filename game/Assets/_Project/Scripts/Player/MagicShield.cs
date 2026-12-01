@@ -30,9 +30,19 @@ namespace HexFall.Player
         private float _holdSeconds;
         private float _deflectedAt = float.NegativeInfinity; // elapsed since Flash when the last parry landed
         private ShieldBuildPhase _motePhase = ShieldBuildPhase.NotStarted;
+        private CharacterController _body; // optional: the wizard's capsule the sphere is kept around (crouch, slide)
+        private float _standHeight, _standCenterY, _authoredY, _authoredScale;
 
         private void Awake()
         {
+            _body = GetComponentInParent<CharacterController>();
+            if (_body != null)
+            {
+                _standHeight = _body.height;
+                _standCenterY = _body.center.y;
+            }
+            _authoredY = transform.localPosition.y;
+            _authoredScale = transform.localScale.x;
             _renderer = GetComponent<Renderer>();
             _block = new MaterialPropertyBlock();
             _baseColor = _renderer.sharedMaterial.GetColor(BaseColor);
@@ -67,8 +77,20 @@ namespace HexFall.Player
             }
         }
 
+        // Cosmetic only: keeps the sphere around the body capsule when it shrinks (ShieldFit). Without a controller
+        // the authored transform is left alone. Currents and motes are children/attached and follow this transform.
+        public void FollowBody()
+        {
+            if (_body == null) return;
+            var (y, scale) = ShieldFit.For(_body.center.y, _body.height, _standCenterY, _standHeight, _authoredY, _authoredScale);
+            var position = transform.localPosition;
+            if (!Mathf.Approximately(position.y, y)) transform.localPosition = new Vector3(position.x, y, position.z);
+            if (!Mathf.Approximately(transform.localScale.x, scale)) transform.localScale = Vector3.one * scale;
+        }
+
         public void Flash(float holdSeconds)
         {
+            FollowBody();
             _holdSeconds = holdSeconds;
             _shieldBuild = new ShieldBuild(holdSeconds, assembleSeconds, disassembleSeconds);
             _startedAt = Time.time;
@@ -98,6 +120,7 @@ namespace HexFall.Player
             // Currents and motes outlive the sphere a little; keep stepping while either is still alive.
             bool lingering = (currents != null && currents.IsLingering) || (motes != null && motes.IsAlive(true));
             if (!_renderer.enabled && !lingering) return;
+            FollowBody();
             Apply(Time.time - _startedAt, Time.deltaTime);
         }
 
