@@ -97,6 +97,38 @@ namespace HexFall.UI.Tests
             Assert.IsTrue(File.Exists("Assets/ThirdParty/InternetArchive/SSELibraryWater/LICENSE.txt"));
         }
 
+        [TestCase("WaterHitTarget", 7.9f, 8.1f)]
+        [TestCase("WaterHitSurface", 9.9f, 10.1f)]
+        public void The_impact_loops_are_imported_for_looping_3D_use(string name, float min, float max)
+        {
+            var path = $"Assets/ThirdParty/InternetArchive/SSELibraryWater/{name}.wav";
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+            Assert.IsNotNull(clip, $"{path} not found.");
+            Assert.That(clip.length, Is.InRange(min, max));
+            Assert.AreEqual(1, clip.channels);
+            var importer = (AudioImporter)AssetImporter.GetAtPath(path);
+            Assert.AreEqual(AudioClipLoadType.DecompressOnLoad, importer.defaultSampleSettings.loadType, "PCM in memory keeps the loop point exact");
+            Assert.IsTrue(importer.defaultSampleSettings.preloadAudioData);
+        }
+
+        [Test]
+        public void The_water_spell_loops_the_target_or_the_surface_impact()
+        {
+            var effects = AssetDatabase.LoadAssetAtPath<SpellDefinition>("Assets/_Project/Spells/Spell_Water.asset").Effects;
+            Assert.AreEqual(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ThirdParty/InternetArchive/SSELibraryWater/WaterHitTarget.wav"), effects.enemyHitClip);
+            Assert.AreEqual(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ThirdParty/InternetArchive/SSELibraryWater/WaterHitSurface.wav"), effects.surfaceHitClip);
+            Assert.That(effects.hitVolume, Is.GreaterThan(0f).And.AtMost(0.7f), "under the jet, never leading");
+        }
+
+        [Test]
+        public void The_shipped_wizard_beam_has_its_impact_loop()
+        {
+            var beam = AssetDatabase.LoadAssetAtPath<GameObject>(WizardPath).GetComponentInChildren<SpellBeam>(true);
+            var impact = new SerializedObject(beam).FindProperty("impactAudio").objectReferenceValue as BeamImpactAudio;
+            Assert.IsNotNull(impact, "SpellBeam.impactAudio is not wired.");
+            Assert.AreNotSame(beam.transform, impact.transform, "the impact moves to the beam end, so it needs its own object");
+        }
+
         [Test]
         public void The_shipped_wizard_beam_plays_the_water_jet()
         {

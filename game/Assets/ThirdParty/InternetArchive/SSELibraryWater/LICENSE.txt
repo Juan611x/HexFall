@@ -2,4 +2,7 @@ SSE Library: WATER - USC Cinema / Sunset Editorial Collection
 https://archive.org/details/SSE_Library_WATER
 License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
 
-WaterJet.wav is derived from "WATRFlow_large water flowing movement_CS_USC.wav" by art/audio/derive_water_spell_sfx.py.
+Derived by art/audio/derive_water_spell_sfx.py:
+  WaterJet.wav         from WATRFlow_large water flowing movement_CS_USC.wav
+  WaterHitTarget.wav   from WATRSplsh_Swimming in pool_CS_USC.wav
+  WaterHitSurface.wav  from WATRFoun_Water fountain; decorative; courtyard_CS_USC.wav
