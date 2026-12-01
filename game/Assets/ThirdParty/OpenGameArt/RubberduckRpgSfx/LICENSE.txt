@@ -4,3 +4,5 @@ License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
 
 AirOrbWhoosh.wav (spell_fire_06), AirImpactTarget.wav (spell_02) and AirImpactSurface.wav (spell_fire_01) are derived
 by art/audio/derive_air_spell_sfx.py from the pack's Ogg files decoded to WAV in Unity.
+
+AirOrbWind.wav is derived by art/audio/derive_air_orb_loop.py from AirOrbWhoosh.wav (grains, low-pass, slow swell, loop).

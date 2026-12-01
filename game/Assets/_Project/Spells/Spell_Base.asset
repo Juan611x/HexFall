@@ -90,3 +90,4 @@ MonoBehaviour:
     hitShellMaterial: {fileID: 2100000, guid: b598793057d14607a5cf4906bbe20c82, type: 2}
   castAnchor: Muzzle
   projectilePrefab: {fileID: 238151585097263240, guid: 7868f5969d415fb42bc4a4958b7cc857, type: 3}
+  pickupVisual: {fileID: 4271248999969940611, guid: 3048b0dc0be8e08448d69c379b77f333, type: 3}
