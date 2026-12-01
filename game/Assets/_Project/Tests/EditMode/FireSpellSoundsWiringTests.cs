@@ -47,13 +47,14 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void The_flight_layers_stay_in_the_background()
+        public void The_flight_layers_are_audible_without_leading()
         {
+            // Play-test 2026-11-30: at 0.35 / 0.3 the whoosh and the flames were too quiet.
             var layers = Layers();
             for (var i = 0; i < layers.arraySize; i++)
             {
                 var volume = layers.GetArrayElementAtIndex(i).FindPropertyRelative("volume").floatValue;
-                Assert.That(volume, Is.GreaterThan(0f).And.AtMost(0.5f), $"layer {i}");
+                Assert.That(volume, Is.AtLeast(0.5f).And.AtMost(0.7f), $"layer {i}");
             }
         }
 
