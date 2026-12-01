@@ -77,10 +77,10 @@ MonoBehaviour:
     windUpTimeoutSeconds: 0
   effects:
     castEffect: {fileID: 0}
-    impactEffect: {fileID: 0}
+    impactEffect: {fileID: 4131092689850433430, guid: 9244771672907844bb502fc6acc3bf28, type: 3}
     enemyHitEffect: {fileID: 0}
     surfaceImpactParticles: {fileID: 0}
-    surfaceDecal: {fileID: 0}
+    surfaceDecal: {fileID: 6287741715677658457, guid: 525bd5915111e2046a80889f1a521c64, type: 3}
     castClip: {fileID: 0}
     impactClip: {fileID: 0}
     chargeOrLoopClip: {fileID: 0}

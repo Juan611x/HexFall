@@ -95,17 +95,28 @@ namespace HexFall.UI.Tests
             // The built-in quad's front faces -Z; the mark's front must face +Z, out of the surface.
             var front = child.localRotation * Vector3.back;
             Assert.Greater(Vector3.Dot(front, Vector3.forward), 0.99f);
-            var material = child.GetComponent<MeshRenderer>().sharedMaterial;
+            var renderer = child.GetComponent<MeshRenderer>();
+            Assert.IsNotNull(renderer, $"{layer} has no MeshRenderer.");
+            var material = renderer.sharedMaterial;
             Assert.IsNotNull(material);
-            Assert.AreEqual(texture, material.GetTexture("_BaseMap").name);
+            var map = material.GetTexture("_BaseMap");
+            Assert.IsNotNull(map, $"{layer} material has no texture.");
+            Assert.AreEqual(texture, map.name);
         }
 
         [Test]
         public void Embers_glow_over_the_soot()
         {
             var root = Load(MarkPath).transform;
-            Assert.Greater(root.Find("Embers").localPosition.z, root.Find("Soot").localPosition.z, "embers sit above");
-            var embers = root.Find("Embers").GetComponent<MeshRenderer>().sharedMaterial;
+            var embersLayer = root.Find("Embers");
+            var sootLayer = root.Find("Soot");
+            Assert.IsNotNull(embersLayer, "Mark_Burn has no Embers layer.");
+            Assert.IsNotNull(sootLayer, "Mark_Burn has no Soot layer.");
+            Assert.Greater(embersLayer.localPosition.z, sootLayer.localPosition.z, "embers sit above");
+            var embersRenderer = embersLayer.GetComponent<MeshRenderer>();
+            Assert.IsNotNull(embersRenderer, "Embers has no MeshRenderer.");
+            var embers = embersRenderer.sharedMaterial;
+            Assert.IsNotNull(embers);
             var color = embers.GetColor("_BaseColor");
             Assert.Greater(color.r, color.b, "orange embers");
             Assert.AreEqual(2f, embers.GetFloat("_Blend"), "additive (URP particles blend 2), so they glow");
