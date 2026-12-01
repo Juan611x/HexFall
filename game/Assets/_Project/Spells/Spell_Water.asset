@@ -87,5 +87,6 @@ MonoBehaviour:
     enemyHitClip: {fileID: 8300000, guid: 5636b975d97163e46bd363ac30a3f72a, type: 3}
     surfaceHitClip: {fileID: 8300000, guid: ff2339e7f8ff9aa40bd9243117d20247, type: 3}
     hitVolume: 0.5
+    hitShellMaterial: {fileID: 2100000, guid: 02af903654b3400a9b4db8617cc18fbf, type: 2}
   castAnchor: StaffOrb
   projectilePrefab: {fileID: 0}
