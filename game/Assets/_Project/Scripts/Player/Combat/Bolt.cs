@@ -1,4 +1,5 @@
 using HexFall.Player.Spells;
+using HexFall.World;
 using UnityEngine;
 
 namespace HexFall.Player
@@ -39,6 +40,7 @@ namespace HexFall.Player
         private ParticleSystem[] _particles;
         private MaterialPropertyBlock _block;
         private float _lingerElapsed;
+        private BoltFlightAudio _flightAudio;
 
         [SerializeField, Tooltip("Longest a finished bolt waits for its trail to fade before going back to the pool.")]
         private float maxLingerSeconds = 2f;
@@ -81,6 +83,7 @@ namespace HexFall.Player
                 projectile.curveDegreesPerSecond, Usable(projectile.lifetimeSeconds, lifetimeSeconds), projectile.drag);
             if (velocity.sqrMagnitude > 0f) transform.rotation = Quaternion.LookRotation(velocity);
             ApplyLook(scale, spell, new Color(look.Color.R, look.Color.G, look.Color.B, spell != null ? spell.Color.a : 1f));
+            if (_flightAudio != null) _flightAudio.Play();
         }
 
         // A positive finite value, else the fallback: a spell with no speed or lifetime must not fire nothing or hover.
@@ -105,6 +108,7 @@ namespace HexFall.Player
                 _trailGradients[i] = new Gradient { colorKeys = g.colorKeys, alphaKeys = g.alphaKeys, mode = g.mode };
             }
             _block = new MaterialPropertyBlock();
+            _flightAudio = GetComponent<BoltFlightAudio>();
         }
 
         // Size, tint and a clean trail and particles, so a reused bolt carries nothing over from its last flight.
@@ -209,8 +213,9 @@ namespace HexFall.Player
             var target = best.collider.GetComponentInParent<IDamageable>();
             target?.TakeHit(new HitInfo(_damage, _owner, point, normal, _spell));
             SpawnEffects(target != null, point, normal);
-            // Any impact (target or world) is heard where it lands.
-            if (impactClip != null) AudioSource.PlayClipAtPoint(impactClip, point, impactVolume * EffectsVolume.Current());
+            // Any impact (target or world) is heard where it lands; SpatialSfx applies the effects level.
+            var sound = HitSoundPlan.Select(target != null, _spell != null ? _spell.Effects : default, impactClip, impactVolume);
+            SpatialSfx.Play(sound.clip, point, sound.volume);
             return true;
         }
 
@@ -226,6 +231,7 @@ namespace HexFall.Player
         private void Finish()
         {
             _flight = null;
+            if (_flightAudio != null) _flightAudio.Stop();
             if (HasTrailLeft()) BeginLinger();
             else BoltPool.Release(this);
         }

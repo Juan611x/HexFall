@@ -109,6 +109,13 @@ namespace HexFall.Player.Spells
             public AudioClip castClip;
             public AudioClip impactClip;
             public AudioClip chargeOrLoopClip;
+
+            [Tooltip("Played where the projectile hits something damageable. Empty uses the bolt's own impact sound.")]
+            public AudioClip enemyHitClip;
+            [Tooltip("Played where the projectile hits the world. Empty uses the bolt's own impact sound.")]
+            public AudioClip surfaceHitClip;
+            [Range(0f, 1f), Tooltip("Base volume of the enemy and surface hit clips, before the player's effects level.")]
+            public float hitVolume;
         }
 
         [SerializeField] private string displayName = "Spell";
