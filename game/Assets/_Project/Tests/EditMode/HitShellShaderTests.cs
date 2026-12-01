@@ -2,6 +2,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.Rendering;
+using HexFall.Player.Spells;
 using UnityEngine;
 
 namespace HexFall.UI.Tests
@@ -47,7 +48,8 @@ namespace HexFall.UI.Tests
         {
             var shader = LoadGraph();
             foreach (var name in new[] { "_Inflate", "_HitPoint", "_Progress", "_Fade", "_Seed", "_MaxRadius", "_EdgeNoise",
-                "_FlowDir", "_FlowSpeed", "_ColorA", "_ColorB", "_RimPower", "_PatternScale", "_AlphaSteps", "_SnapResolution" })
+                "_FlowDir", "_FlowSpeed", "_ColorA", "_ColorB", "_RimPower", "_PatternScale", "_AlphaSteps", "_SnapResolution",
+                "_Stretch", "_Cells", "_Swirl" })
                 Assert.GreaterOrEqual(shader.FindPropertyIndex(name), 0, name);
         }
 
@@ -76,6 +78,67 @@ namespace HexFall.UI.Tests
             Assert.Greater(material.GetFloat("_MaxRadius"), 0.2f);
             Assert.Greater(material.GetFloat("_Inflate"), 0f);
             Assert.AreEqual(0f, material.GetFloat("_Progress"), "driven per hit by HitShell");
+        }
+
+        // Pattern controls (T5): stretch along the flow, cellular cracks, swirl around the flow axis.
+
+        [Test]
+        public void Fire_material_keeps_the_original_pattern_values()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(FireMaterialPath);
+            Assert.AreEqual(0.6f, material.GetFloat("_Stretch"), 1e-6f, "the former hard-coded compression");
+            Assert.AreEqual(0f, material.GetFloat("_Cells"));
+            Assert.AreEqual(0f, material.GetFloat("_Swirl"));
+        }
+
+        [Test]
+        public void Shader_graph_defaults_reproduce_the_fire_math()
+        {
+            var shader = LoadGraph();
+            Assert.AreEqual(0.6f, shader.GetPropertyDefaultFloatValue(shader.FindPropertyIndex("_Stretch")), 1e-6f);
+            Assert.AreEqual(0f, shader.GetPropertyDefaultFloatValue(shader.FindPropertyIndex("_Cells")));
+            Assert.AreEqual(0f, shader.GetPropertyDefaultFloatValue(shader.FindPropertyIndex("_Swirl")));
+        }
+
+        [Test]
+        public void Include_guards_the_vertex_normalize_and_no_longer_hard_codes_the_stretch()
+        {
+            var text = System.IO.File.ReadAllText(IncludePath);
+            StringAssert.Contains("HitShell_SafeNormalize(normalOS)", text, "zero normals fall back to no inflation");
+            StringAssert.DoesNotContain("normalize(normalOS)", text, "no raw normalize of the vertex normal");
+            StringAssert.DoesNotContain("dot(p, flow) * 0.6", text);
+        }
+
+        // One material per element on its spell.
+
+        private const string SpellsFolder = "Assets/_Project/Spells/";
+        private const string MaterialsFolder = "Assets/_Project/VFX/HitShell/Materials/";
+
+        private static Material ElementMaterial(string element, string spellName)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialsFolder + "M_HitShell_" + element + ".mat");
+            Assert.IsNotNull(material, element);
+            Assert.AreEqual(LoadGraph(), material.shader, "uses the hit shell graph");
+            var spell = AssetDatabase.LoadAssetAtPath<SpellDefinition>(SpellsFolder + spellName + ".asset");
+            Assert.AreEqual(material, spell.Effects.hitShellMaterial, spellName);
+            Assert.AreEqual(0f, material.GetFloat("_Progress"), "driven per hit by HitShell");
+            return material;
+        }
+
+        [Test]
+        public void Water_material_is_blue_to_white_flowing_down_with_soft_ripples_on_the_water_spell()
+        {
+            var m = ElementMaterial("Water", "Spell_Water");
+            var a = m.GetColor("_ColorA");
+            var b = m.GetColor("_ColorB");
+            Assert.Greater(a.b, a.r, "A is blue");
+            Assert.Greater(a.b, a.g);
+            Assert.Greater(b.r, a.r, "B is foam, whiter than A");
+            Assert.Less(m.GetVector("_FlowDir").y, -0.5f, "water runs down");
+            Assert.Greater(m.GetFloat("_FlowSpeed"), 0f);
+            Assert.AreEqual(0f, m.GetFloat("_Cells"));
+            Assert.AreEqual(0f, m.GetFloat("_Swirl"));
+            Assert.Less(m.GetFloat("_Stretch"), 0.6f, "softer, wider ripples than fire");
         }
     }
 }

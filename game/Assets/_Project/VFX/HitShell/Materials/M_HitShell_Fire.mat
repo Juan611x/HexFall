@@ -41,6 +41,9 @@ Material:
     - _AlphaSteps: 6
     - _EdgeNoise: 0.5
     - _Fade: 1
+    - _Swirl: 0
+    - _Cells: 0
+    - _Stretch: 0.6
     - _FlowSpeed: 1.5
     - _Inflate: 0.02
     - _MaxRadius: 0.45
