@@ -8,7 +8,8 @@ namespace HexFall.Player
     // respawns, while this one keeps its place, holds whichever spell is on it (swapped by Interact) and
     // only reports who is in reach. What a touch means is the wizard's SpellInteractor's call (take it at
     // once while holding Base, else wait for Interact). Spell pickups never respawn.
-    // The motion is the shared PickupMotion; the visual is tinted with the spell colour.
+    // The motion is the shared PickupMotion. The look is the held spell's pickupVisual, or, for a spell without one,
+    // the floating sphere tinted with the spell colour.
     [RequireComponent(typeof(Collider))]
     public class SpellPickup : MonoBehaviour
     {
@@ -28,10 +29,14 @@ namespace HexFall.Player
         private MaterialPropertyBlock _block;
         private Vector3 _restPosition;
         private SpellInteractor _reachedBy;
+        private GameObject _shown;
         // The colliders of the wizard inside the trigger: the reach lasts until the last one leaves.
         private readonly TouchSet<Object> _touching = new TouchSet<Object>();
 
         public SpellDefinition Spell => spell;
+
+        // The held spell's own visual, living under the floating model; null while the tinted sphere shows.
+        internal GameObject ShownVisual => _shown;
 
         // Taken by a wizard that held Base: nothing is left to pick up.
         public bool Consumed { get; private set; }
@@ -40,7 +45,7 @@ namespace HexFall.Player
         {
             GetComponent<Collider>().isTrigger = true;
             if (visual != null) _restPosition = visual.localPosition;
-            ApplyTint();
+            Refresh();
         }
 
         private void OnDisable()
@@ -105,7 +110,7 @@ namespace HexFall.Player
         internal void Hold(SpellDefinition newSpell)
         {
             spell = newSpell;
-            ApplyTint();
+            Refresh();
         }
 
         // The wizard took it and left nothing behind.
@@ -113,6 +118,27 @@ namespace HexFall.Player
         {
             Consumed = true;
             gameObject.SetActive(false);
+        }
+
+        // The held spell's look: its own visual under the floating model (so bob and spin carry it) and the fallback
+        // sphere hidden, or, for a spell without one (or none), the sphere tinted with the spell colour.
+        private void Refresh()
+        {
+            if (_shown != null)
+            {
+                if (Application.isPlaying) Destroy(_shown);
+                else DestroyImmediate(_shown);
+            }
+            _shown = null;
+
+            var prefab = spell != null ? spell.PickupVisual : null;
+            if (prefab != null && visual != null)
+            {
+                _shown = Instantiate(prefab, visual, false);
+                _shown.SetActive(true);
+            }
+            if (tint != null) tint.enabled = _shown == null;
+            ApplyTint();
         }
 
         private void ApplyTint()
