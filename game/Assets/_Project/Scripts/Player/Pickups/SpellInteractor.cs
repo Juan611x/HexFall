@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 namespace HexFall.Player
 {
     // The wizard's side of spell pickups. Owns the loadout (the Base spell is the spell PlayerCombat starts
-    // with), applies swaps through PlayerCombat.SetSpell and receives the Interact action from PlayerInput
+    // with, and it is swapped like any other), applies swaps through PlayerCombat.SetSpell and receives the Interact action from PlayerInput
     // (Send Messages). Pickups in reach register here; the nearest one that holds a different spell is the
     // Interact target, and Prompt says so for the HUD.
     public class SpellInteractor : MonoBehaviour
@@ -55,7 +55,7 @@ namespace HexFall.Player
             if (value.isPressed) Interact();
         }
 
-        // A pickup was touched. Holding Base takes its spell at once; otherwise it waits for Interact.
+        // A pickup was touched: it only registers in reach (the prompt shows); swapping waits for Interact.
         internal void Reach(SpellPickup pickup)
         {
             if (pickup == null || pickup.Consumed) return;
@@ -65,16 +65,7 @@ namespace HexFall.Player
                 return;
             }
             if (!EnsureLoadout()) return;
-            if (_loadout.Offer(pickup.Spell) == OfferOutcome.Swapped)
-            {
-                _combat.SetSpell(_loadout.Current);
-                pickup.Consume();
-                _inReach.Remove(pickup);
-            }
-            else if (!_inReach.Contains(pickup))
-            {
-                _inReach.Add(pickup);
-            }
+            if (!_inReach.Contains(pickup)) _inReach.Add(pickup);
             Refresh();
         }
 
@@ -93,8 +84,7 @@ namespace HexFall.Player
             if (target == null) return false;
             var dropped = _loadout.Swap(target.Spell);
             _combat.SetSpell(_loadout.Current);
-            if (dropped != null) target.Hold(dropped);
-            else target.Consume();
+            target.Hold(dropped);
             Refresh();
             return true;
         }

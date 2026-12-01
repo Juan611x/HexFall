@@ -145,22 +145,34 @@ namespace HexFall.UI.Tests
             var (wizard, _, adapter, _) = NewWizard(baseSpell);
             var view = new FakeView();
             adapter.Bind(view);
-            Pickup(Spell("Fire")).Reach(wizard); // holding Base: taken at once, no prompt
             Assert.IsFalse(view.Visible);
 
-            Pickup(Spell("Water")).Reach(wizard);
+            Pickup(Spell("Fire")).Reach(wizard); // holding Base: it needs Interact like any other spell
             Assert.IsTrue(view.Visible);
             Assert.AreEqual("E", view.Key);
-            Assert.AreEqual("Swap to Water", view.Text);
+            Assert.AreEqual("Swap to Fire", view.Text);
+        }
+
+        [Test]
+        public void ThePromptOffersBaseBackAfterSwappingItAwayWhileHoldingBase()
+        {
+            var (wizard, interactor, adapter, _) = NewWizard(Spell("Base"));
+            var view = new FakeView();
+            adapter.Bind(view);
+            Pickup(Spell("Fire")).Reach(wizard);
+            interactor.Interact();
+
+            Assert.IsTrue(view.Visible);
+            Assert.AreEqual("Swap to Base", view.Text);
         }
 
         [Test]
         public void ThePromptHidesWhenThePickupLeavesReach()
         {
-            var (wizard, _, adapter, _) = NewWizard(Spell("Base"));
+            var (wizard, _, adapter, combat) = NewWizard(Spell("Base"));
             var view = new FakeView();
             adapter.Bind(view);
-            Pickup(Spell("Fire")).Reach(wizard);
+            combat.SetSpell(Spell("Fire"));
             var water = Pickup(Spell("Water"));
             water.Reach(wizard);
             water.Leave(wizard);
@@ -170,8 +182,8 @@ namespace HexFall.UI.Tests
         [Test]
         public void BindingShowsTheCurrentPromptAtOnce()
         {
-            var (wizard, _, adapter, _) = NewWizard(Spell("Base"));
-            Pickup(Spell("Fire")).Reach(wizard);
+            var (wizard, _, adapter, combat) = NewWizard(Spell("Base"));
+            combat.SetSpell(Spell("Fire"));
             Pickup(Spell("Water")).Reach(wizard);
 
             var view = new FakeView();
@@ -183,10 +195,10 @@ namespace HexFall.UI.Tests
         [Test]
         public void ThePromptIsNotPushedAgainWhileItDoesNotChange()
         {
-            var (wizard, interactor, adapter, _) = NewWizard(Spell("Base"));
+            var (wizard, interactor, adapter, combat) = NewWizard(Spell("Base"));
             var view = new FakeView();
             adapter.Bind(view);
-            Pickup(Spell("Fire")).Reach(wizard);
+            combat.SetSpell(Spell("Fire"));
             Pickup(Spell("Water")).Reach(wizard);
             var calls = view.Calls;
             interactor.Refresh();
@@ -197,10 +209,10 @@ namespace HexFall.UI.Tests
         [Test]
         public void ASpellWithoutANameGetsTheGenericLabel()
         {
-            var (wizard, _, adapter, _) = NewWizard(Spell("Base"));
+            var (wizard, _, adapter, combat) = NewWizard(Spell("Base"));
             var view = new FakeView();
             adapter.Bind(view);
-            Pickup(Spell("Fire")).Reach(wizard);
+            combat.SetSpell(Spell("Fire"));
             var nameless = Spell("");
             Pickup(nameless).Reach(wizard);
             Assert.AreEqual("Swap spell", view.Text);
@@ -209,12 +221,12 @@ namespace HexFall.UI.Tests
         [Test]
         public void RebindingStopsListeningToTheOldView()
         {
-            var (wizard, _, adapter, _) = NewWizard(Spell("Base"));
+            var (wizard, _, adapter, combat) = NewWizard(Spell("Base"));
             var first = new FakeView();
             var second = new FakeView();
             adapter.Bind(first);
             adapter.Bind(second);
-            Pickup(Spell("Fire")).Reach(wizard);
+            combat.SetSpell(Spell("Fire"));
             Pickup(Spell("Water")).Reach(wizard);
             Assert.IsFalse(first.Visible);
             Assert.IsTrue(second.Visible);

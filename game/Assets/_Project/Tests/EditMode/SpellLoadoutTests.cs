@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace HexFall.UI.Tests
 {
-    // The loadout rule: the Base spell is the default and never dropped; picking up a spell while holding
-    // Base swaps at once; holding another spell, the pickup needs Interact and the held spell is left behind.
+    // The loadout rule: Base is a spell like any other. Touching a pickup never swaps; Interact swaps and
+    // the held spell, Base included, is left behind.
     public class SpellLoadoutTests
     {
         private const string BaseSpell = "base";
@@ -29,17 +29,17 @@ namespace HexFall.UI.Tests
         public void SyncingBackToBaseHoldsBaseAgain()
         {
             var loadout = NewLoadout();
-            loadout.Offer("fire");
+            loadout.Sync("fire");
             loadout.Sync(BaseSpell);
             Assert.IsTrue(loadout.HoldsBase);
-            Assert.AreEqual(OfferOutcome.Swapped, loadout.Offer("water"));
+            Assert.AreEqual(OfferOutcome.NeedsInteract, loadout.Offer("water"));
         }
 
         [Test]
         public void SyncingNothingMeansBase()
         {
             var loadout = NewLoadout();
-            loadout.Offer("fire");
+            loadout.Sync("fire");
             loadout.Sync(null);
             Assert.IsTrue(loadout.HoldsBase);
         }
@@ -63,19 +63,19 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void OfferingASpellWhileHoldingBaseSwapsAtOnce()
+        public void OfferingASpellWhileHoldingBaseNeedsInteractAndChangesNothing()
         {
             var loadout = NewLoadout();
-            Assert.AreEqual(OfferOutcome.Swapped, loadout.Offer("fire"));
-            Assert.AreEqual("fire", loadout.Current);
-            Assert.IsFalse(loadout.HoldsBase);
+            Assert.AreEqual(OfferOutcome.NeedsInteract, loadout.Offer("fire"));
+            Assert.AreEqual(BaseSpell, loadout.Current);
+            Assert.IsTrue(loadout.HoldsBase);
         }
 
         [Test]
         public void OfferingASpellWhileHoldingAnotherNeedsInteractAndChangesNothing()
         {
             var loadout = NewLoadout();
-            loadout.Offer("fire");
+            loadout.Sync("fire");
             Assert.AreEqual(OfferOutcome.NeedsInteract, loadout.Offer("water"));
             Assert.AreEqual("fire", loadout.Current);
         }
@@ -84,7 +84,7 @@ namespace HexFall.UI.Tests
         public void InteractSwapsAndReturnsTheHeldSpellAsDropped()
         {
             var loadout = NewLoadout();
-            loadout.Offer("fire");
+            loadout.Sync("fire");
             Assert.AreEqual("fire", loadout.Swap("water"));
             Assert.AreEqual("water", loadout.Current);
         }
@@ -93,25 +93,35 @@ namespace HexFall.UI.Tests
         public void TheDroppedSpellCanBePickedUpAgainByInteract()
         {
             var loadout = NewLoadout();
-            loadout.Offer("fire");
+            loadout.Sync("fire");
             var dropped = loadout.Swap("water");
             Assert.AreEqual("water", loadout.Swap(dropped));
             Assert.AreEqual("fire", loadout.Current);
         }
 
         [Test]
-        public void BaseIsNeverDropped()
+        public void BaseIsDroppedLikeAnyOtherSpell()
         {
             var loadout = NewLoadout();
-            Assert.IsNull(loadout.Swap("fire"));
+            Assert.AreEqual(BaseSpell, loadout.Swap("fire"));
             Assert.AreEqual("fire", loadout.Current);
+            Assert.IsFalse(loadout.HoldsBase);
+        }
+
+        [Test]
+        public void TheDroppedBaseCanBePickedUpAgainByInteract()
+        {
+            var loadout = NewLoadout();
+            var dropped = loadout.Swap("fire");
+            Assert.AreEqual("fire", loadout.Swap(dropped));
+            Assert.IsTrue(loadout.HoldsBase);
         }
 
         [Test]
         public void OfferingTheSpellAlreadyHeldDoesNothing()
         {
             var loadout = NewLoadout();
-            loadout.Offer("fire");
+            loadout.Sync("fire");
             Assert.AreEqual(OfferOutcome.None, loadout.Offer("fire"));
             Assert.AreEqual("fire", loadout.Current);
             Assert.IsNull(loadout.Swap("fire"));
@@ -140,18 +150,10 @@ namespace HexFall.UI.Tests
         public void ABasePickupCanBeSwappedInByInteractAndTheHeldSpellIsDropped()
         {
             var loadout = NewLoadout();
-            loadout.Offer("fire");
+            loadout.Sync("fire");
             Assert.AreEqual(OfferOutcome.NeedsInteract, loadout.Offer(BaseSpell));
             Assert.AreEqual("fire", loadout.Swap(BaseSpell));
             Assert.IsTrue(loadout.HoldsBase);
-        }
-
-        [Test]
-        public void ABaseHolderNeverDropsAnythingWhenInteracting()
-        {
-            var loadout = NewLoadout();
-            Assert.IsNull(loadout.Swap("earth"));
-            Assert.AreEqual("earth", loadout.Current);
         }
 
         [Test]
