@@ -18,6 +18,7 @@ namespace HexFall.Player
 
         private Animator _animator;
         private Health _health;
+        private HitShell _hitShell;
         private float _resetAt = float.PositiveInfinity;
         private int _lastDamage;
 
@@ -27,6 +28,7 @@ namespace HexFall.Player
         {
             _animator = GetComponentInChildren<Animator>();
             _health = new Health(maxHealth);
+            _hitShell = GetComponent<HitShell>();
             Refresh();
         }
 
@@ -35,6 +37,7 @@ namespace HexFall.Player
             if (_health.IsDead) return;
             _lastDamage = _health.TakeDamage(hit.Damage);
             DamageFeed.Report(transform.position + Vector3.up * damagePopupHeight, _lastDamage);
+            if (_hitShell != null) _hitShell.Play(hit);
             if (_health.IsDead)
             {
                 _animator.SetBool(DeadBool, true);

@@ -116,6 +116,9 @@ namespace HexFall.Player.Spells
             public AudioClip surfaceHitClip;
             [Range(0f, 1f), Tooltip("Base volume of the enemy and surface hit clips, before the player's effects level.")]
             public float hitVolume;
+
+            [Tooltip("Wraps the hit area of a damageable target in this material's glowing shell. Empty means no shell.")]
+            public Material hitShellMaterial;
         }
 
         [SerializeField] private string displayName = "Spell";
