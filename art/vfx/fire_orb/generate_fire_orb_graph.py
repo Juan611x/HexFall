@@ -85,7 +85,7 @@ for i, (name, rgba) in enumerate(COLORS):
     surface_in.append((name, "Vector4MaterialSlot", 1 + i))
 for i, (name, value) in enumerate(FLOATS):
     p = prop_common("Vector1ShaderProperty", name)
-    p.update({"m_Value": value, "m_FloatType": 1, "m_LiteralFloatMode": False, "m_RangeValues": {"x": 0.0, "y": 1.0},
+    p.update({"m_Value": value, "m_FloatType": 0, "m_LiteralFloatMode": False, "m_RangeValues": {"x": 0.0, "y": 1.0},
               "m_SliderType": 0, "m_SliderPower": 3.0, "m_EnumType": 0, "m_CSharpEnumString": "",
               "m_EnumNames": ["Default"], "m_EnumValues": [0]})
     properties.append(add(p))

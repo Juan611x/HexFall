@@ -91,5 +91,22 @@ namespace HexFall.UI.Tests
             Assert.GreaterOrEqual(material.GetFloat("_ColorSteps"), 2f);
             Assert.GreaterOrEqual(material.GetFloat("_AlphaSteps"), 2f);
         }
+
+        [Test]
+        public void Float_properties_are_plain_floats_so_the_inspector_does_not_clamp_them_to_0_1()
+        {
+            var shader = LoadGraph();
+            foreach (var name in new[] { "_FlowSpeed", "_NoiseScale", "_RimPower", "_RimStrength", "_ColorSteps", "_AlphaSteps", "_TipFade" })
+            {
+                int index = shader.FindPropertyIndex(name);
+                Assert.GreaterOrEqual(index, 0, name);
+                Assert.AreEqual(UnityEngine.Rendering.ShaderPropertyType.Float, shader.GetPropertyType(index), name + " must not be a Range slider");
+            }
+            var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+            Assert.AreEqual(3.6f, material.GetFloat("_NoiseScale"), 1e-4f);
+            Assert.AreEqual(2.5f, material.GetFloat("_RimPower"), 1e-4f);
+            Assert.AreEqual(4f, material.GetFloat("_ColorSteps"), 1e-4f);
+            Assert.AreEqual(5f, material.GetFloat("_AlphaSteps"), 1e-4f);
+        }
     }
 }
