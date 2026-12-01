@@ -11,8 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace HexFall.UI.Tests
 {
-    // The water spell's pickup visual: the water orb sphere, curved flowing water bands (the fire orb's FlameBands
-    // adapter with the water shader), droplets that drip and fall, a few tiny rising bubbles, a cyan-blue light with a
+    // The water spell's pickup visual: the water orb sphere (no wrapping bands), droplets that drip and fall, a few tiny rising bubbles, a cyan-blue light with a
     // slow gentle pulse (pure LightPulse function driven by FireOrbLight in Pulse mode) and the looping water jet sound,
     // assigned to Spell_Water so SpellPickup shows it.
     public class WaterOrbPickupVisualTests
@@ -20,7 +19,6 @@ namespace HexFall.UI.Tests
         private const string PrefabPath = "Assets/_Project/Prefabs/Pickups/PickupVisual_Water.prefab";
         private const string SpellPath = "Assets/_Project/Spells/Spell_Water.asset";
         private const string OrbMaterialPath = "Assets/_Project/VFX/WaterOrb/Materials/M_WaterOrb.mat";
-        private const string BandMaterialPath = "Assets/_Project/VFX/WaterOrb/Materials/M_WaterBand.mat";
         private const string ClipName = "WaterJet";
 
         private readonly System.Collections.Generic.List<Object> _made = new System.Collections.Generic.List<Object>();
@@ -130,26 +128,21 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void Prefab_has_five_water_bands_sharing_the_band_material_that_hug_the_middle_of_the_orb()
+        public void Prefab_has_no_wrapping_bands()
         {
-            var bands = LoadPrefab().GetComponentInChildren<FlameBands>(true);
-            Assert.IsNotNull(bands);
-            var renderers = (Renderer[])typeof(FlameBands).GetField("bands", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(bands);
-            Assert.AreEqual(5, renderers.Length);
-            var material = AssetDatabase.LoadAssetAtPath<Material>(BandMaterialPath);
-            foreach (var r in renderers)
-            {
-                Assert.AreEqual(material, r.sharedMaterial);
-                Assert.AreEqual(ShadowCastingMode.Off, r.shadowCastingMode);
-                Assert.IsFalse(r.enabled, "hidden until the scheduler fades them in");
-                Assert.IsTrue(r.transform.IsChildOf(bands.transform));
-            }
+            var prefab = LoadPrefab();
+            Assert.IsNull(prefab.GetComponentInChildren<FlameBands>(true), "no band adapter");
+            Assert.IsNull(prefab.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name.Contains("Band")), "no band objects");
+            var orbMaterial = AssetDatabase.LoadAssetAtPath<Material>(OrbMaterialPath);
+            foreach (var r in prefab.GetComponentsInChildren<MeshRenderer>(true))
+                Assert.AreEqual(orbMaterial, r.sharedMaterial, "the only mesh renderer is the orb sphere: " + r.name);
+        }
 
-            float Field(string name) => (float)typeof(FlameBands).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(bands);
-            Assert.That(Field("arcDegrees"), Is.InRange(40f, 90f), "wide streams");
-            Assert.That(Field("minHeight"), Is.InRange(0.1f, 0.35f));
-            Assert.That(Field("maxHeight"), Is.InRange(0.65f, 0.9f), "does not reach the poles");
-            Assert.Less(Field("angularSpeedDegrees"), 70f, "water drifts slower than fire licks");
+        [Test]
+        public void Water_band_assets_are_gone()
+        {
+            Assert.IsNull(AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/VFX/WaterOrb/Materials/M_WaterBand.mat"));
+            Assert.IsNull(AssetDatabase.LoadAssetAtPath<Shader>("Assets/_Project/VFX/WaterOrb/Shaders/WaterBand.shader"));
         }
 
         [Test]
@@ -258,7 +251,7 @@ namespace HexFall.UI.Tests
             pickup.Hold(water);
 
             Assert.IsNotNull(pickup.ShownVisual);
-            Assert.IsNotNull(pickup.ShownVisual.GetComponentInChildren<FlameBands>(true));
+            Assert.IsNull(pickup.ShownVisual.GetComponentInChildren<FlameBands>(true), "no bands on the water orb");
             Assert.IsNotNull(pickup.ShownVisual.GetComponentsInChildren<ParticleSystem>(true).FirstOrDefault(p => p.name == "Droplets"));
             var tint = (Renderer)typeof(SpellPickup).GetField("tint", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(pickup);
             Assert.IsFalse(tint.enabled);
