@@ -156,6 +156,29 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void A_faded_mark_leaves_the_registry_under_the_kind_it_registered_with()
+        {
+            var mark = NewMark("burn");
+            mark.holdSeconds = 0f;
+            mark.fadeSeconds = 1f;
+            Assert.AreEqual(1, SurfaceMark.RegisteredCount("burn"), "setup");
+            mark.kind = "crack"; // renamed after it registered
+
+            mark.Advance(2f);
+
+            Assert.AreEqual(0, SurfaceMark.RegisteredCount("burn"), "unregistered without relying on the null prune");
+        }
+
+        [Test]
+        public void A_null_kind_is_counted_as_the_default_kind()
+        {
+            NewMark(kind: null);
+
+            Assert.AreEqual(1, SurfaceMark.LiveCount(null));
+            Assert.AreEqual(1, SurfaceMark.LiveCount("default"));
+        }
+
+        [Test]
         public void Beyond_the_cap_the_oldest_of_the_same_kind_is_destroyed()
         {
             var a = NewMark("burn", seed: 1, cap: 2);

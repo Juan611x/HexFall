@@ -9,10 +9,11 @@ namespace HexFall.Player
     public class SurfaceMark : MonoBehaviour
     {
         private static readonly Dictionary<string, List<SurfaceMark>> Live = new Dictionary<string, List<SurfaceMark>>();
+        private const string DefaultKind = "default";
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
-        public string kind = "default";
+        public string kind = DefaultKind;
         public int maxPerKind = 24;
         [Tooltip("Metres along the surface normal, so the mark does not z-fight the surface.")]
         public float lift = 0.01f;
@@ -27,11 +28,16 @@ namespace HexFall.Player
         private readonly List<Color> _baseTints = new List<Color>();
         private MaterialPropertyBlock _block;
         private bool _begun;
+        // The key this mark registered under, so renaming kind later cannot strand it in the registry.
+        private string _registeredKind;
 
         public float Elapsed { get; private set; }
         public float Alpha { get; private set; } = 1f;
 
-        public static int LiveCount(string kind) => Live.TryGetValue(kind, out var list) ? Count(list) : 0;
+        public static int LiveCount(string kind) => Live.TryGetValue(kind ?? DefaultKind, out var list) ? Count(list) : 0;
+
+        // Entries still listed under a kind, destroyed ones included: proves removal does not rely on the null prune.
+        internal static int RegisteredCount(string kind) => Live.TryGetValue(kind ?? DefaultKind, out var list) ? list.Count : 0;
 
         // For tests and scene resets.
         public static void ClearRegistry() => Live.Clear();
@@ -114,7 +120,8 @@ namespace HexFall.Player
 
         private void Register()
         {
-            var key = kind ?? "default";
+            var key = kind ?? DefaultKind;
+            _registeredKind = key;
             if (!Live.TryGetValue(key, out var list))
             {
                 list = new List<SurfaceMark>();
@@ -133,7 +140,8 @@ namespace HexFall.Player
 
         private void Unregister()
         {
-            if (Live.TryGetValue(kind ?? "default", out var list)) list.Remove(this);
+            if (_registeredKind != null && Live.TryGetValue(_registeredKind, out var list)) list.Remove(this);
+            _registeredKind = null;
         }
 
         private void Remove()
