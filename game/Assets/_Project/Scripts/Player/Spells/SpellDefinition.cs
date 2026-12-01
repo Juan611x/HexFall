@@ -140,6 +140,12 @@ namespace HexFall.Player.Spells
         [SerializeField] private SpellEffects effects;
         [Tooltip("Where the spell starts from: an id of the wizard's CastAnchors (Muzzle, StaffOrb). Empty or unknown = Muzzle.")]
         [SerializeField] private string castAnchor = CastAnchors.Muzzle;
+        [Tooltip("The projectile this spell fires. Empty = the caster's default bolt.")]
+        [SerializeField] private Bolt projectilePrefab;
+
+        // The spell's own projectile, or the caster's default when it has none.
+        public Bolt ProjectilePrefab => projectilePrefab;
+        public Bolt ProjectileOr(Bolt fallback) => projectilePrefab != null ? projectilePrefab : fallback;
 
         public string DisplayName => displayName;
         public Color Color => color;

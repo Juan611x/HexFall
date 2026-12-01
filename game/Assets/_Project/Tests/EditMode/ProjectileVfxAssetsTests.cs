@@ -45,7 +45,8 @@ namespace HexFall.UI.Tests
         {
             var importer = ImporterOf(RockColor);
             Assert.AreEqual(64, importer.maxTextureSize);
-            foreach (var platform in new[] { "Standalone", "WebGL" })
+            // Every platform the importer knows: an override turned on later must not lift the cap unnoticed.
+            foreach (var platform in new[] { "Standalone", "WebGL", "Android", "iPhone", "tvOS", "WindowsStoreApps", "Windows Store Apps", "Server" })
             {
                 var settings = importer.GetPlatformTextureSettings(platform);
                 if (settings.overridden) Assert.AreEqual(64, settings.maxTextureSize, platform);

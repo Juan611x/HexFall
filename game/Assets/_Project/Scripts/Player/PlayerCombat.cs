@@ -247,9 +247,11 @@ namespace HexFall.Player
         // Speed comes from the active spell, damage and spread from the shot.
         private void FireShot(ProjectileShot shot)
         {
-            if (boltPrefab == null) return;
+            // The spell's own projectile when it has one, else the caster's default.
+            var prefab = activeSpell != null ? activeSpell.ProjectileOr(boltPrefab) : boltPrefab;
+            if (prefab == null) return;
             var origin = CastOrigin();
-            var bolt = BoltPool.Get(boltPrefab, origin, Quaternion.identity);
+            var bolt = BoltPool.Get(prefab, origin, Quaternion.identity);
             var projectile = activeSpell != null ? activeSpell.Projectile : BaseProjectile;
             var direction = ShotAim.Offset(AimPoint() - origin, shot.SpreadDegrees);
             try

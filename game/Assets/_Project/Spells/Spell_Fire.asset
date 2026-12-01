@@ -72,6 +72,9 @@ MonoBehaviour:
     damagePerTick: 4
     rangeMeters: 20
     cooldownPerChannelSecond: 0.6
+    windUpState: Charge
+    windUpHoldNormalized: 0.5
+    windUpTimeoutSeconds: 0
   effects:
     castEffect: {fileID: 0}
     impactEffect: {fileID: 0}
@@ -81,3 +84,5 @@ MonoBehaviour:
     castClip: {fileID: 0}
     impactClip: {fileID: 0}
     chargeOrLoopClip: {fileID: 0}
+  castAnchor: Muzzle
+  projectilePrefab: {fileID: 6126422730403070240, guid: 9bce32ce8f8091e4c8667b7fa6c0ac5a, type: 3}

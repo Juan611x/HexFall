@@ -17,6 +17,9 @@ namespace HexFall.Player
         [SerializeField] private AudioClip impactClip;
         [SerializeField, Range(0f, 1f)] private float impactVolume = 0.9f;
 
+        [SerializeField, Tooltip("Tint the renderers and trails with the spell colour. Off keeps the prefab's own materials and particles.")]
+        private bool tintWithSpell = true;
+
         // Speed used when a spell gives none that is usable (zero, negative or not a number).
         private const float FallbackSpeed = 30f;
 
@@ -32,6 +35,7 @@ namespace HexFall.Player
         private TrailRenderer[] _trails;
         private float[] _trailWidths;
         private Gradient[] _trailGradients;
+        private ParticleSystem[] _particles;
         private MaterialPropertyBlock _block;
 
         public AudioClip ImpactClip => impactClip;
@@ -81,6 +85,7 @@ namespace HexFall.Player
             _baseScale = transform.localScale;
             _renderers = GetComponentsInChildren<Renderer>(true);
             _trails = GetComponentsInChildren<TrailRenderer>(true);
+            _particles = GetComponentsInChildren<ParticleSystem>(true);
             _trailWidths = new float[_trails.Length];
             _trailGradients = new Gradient[_trails.Length];
             for (var i = 0; i < _trails.Length; i++)
@@ -92,17 +97,26 @@ namespace HexFall.Player
             _block = new MaterialPropertyBlock();
         }
 
-        // Size, tint and a clean trail, so a reused bolt carries nothing over from its last flight.
+        // Size, tint and a clean trail and particles, so a reused bolt carries nothing over from its last flight.
+        // A bolt that does not tint keeps its prefab materials and trail colours.
         private void ApplyLook(float scale, SpellDefinition spell, Color color)
         {
             transform.localScale = _baseScale * scale;
-            foreach (var r in _renderers) Tint(r, spell, color);
+            var tint = tintWithSpell;
+            if (tint)
+                foreach (var r in _renderers) Tint(r, spell, color);
 
             for (var i = 0; i < _trails.Length; i++)
             {
                 _trails[i].widthMultiplier = _trailWidths[i] * scale;
-                _trails[i].colorGradient = spell != null ? Tinted(_trailGradients[i], color) : _trailGradients[i];
+                _trails[i].colorGradient = tint && spell != null ? Tinted(_trailGradients[i], color) : _trailGradients[i];
                 _trails[i].Clear();
+            }
+
+            foreach (var p in _particles)
+            {
+                p.Clear(true);
+                p.Play(true);
             }
         }
 
