@@ -9772,6 +9772,7 @@ GameObject:
   m_Component:
   - component: {fileID: 9037432466019928825}
   - component: {fileID: 6126422730403070240}
+  - component: {fileID: 781352786514699628}
   m_Layer: 0
   m_Name: Bolt_Fire
   m_TagString: Untagged
@@ -9815,3 +9816,22 @@ MonoBehaviour:
   impactVolume: 0.9
   tintWithSpell: 0
   maxLingerSeconds: 2
+--- !u!114 &781352786514699628
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7914610031750274805}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9cfe0af584398a94b83f275245044863, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.BoltFlightAudio
+  layers:
+  - clip: {fileID: 8300000, guid: d2f24b0fa40b8af4189d814ec27b7924, type: 3}
+    volume: 0.35
+  - clip: {fileID: 8300000, guid: a15ae5a65d7d4004a81486e4b4a98af6, type: 3}
+    volume: 0.3
+  minDistance: 2
+  maxDistance: 30
