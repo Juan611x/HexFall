@@ -17,12 +17,13 @@
 //    - alpha = _BodyAlpha + caustics + rim, posterised to _AlphaSteps.
 //
 // Alpha blending (set on the graph): the ball is translucent water over the ground, not light, so it is not additive.
-// 54 cell evaluations, no texture, no compute: WebGL2 friendly for a single small sphere.
+// The Voronoi helpers live in the shared OrbVoronoi.hlsl (also used by the earth orb). 54 cell evaluations, no texture, no compute: WebGL2 friendly for a single small sphere.
 
 #ifndef HEXFALL_WATER_ORB_CORE_INCLUDED
 #define HEXFALL_WATER_ORB_CORE_INCLUDED
 
 #include "Assets/_Project/VFX/WindShield/Shaders/WindShieldShared.hlsl"
+#include "Assets/_Project/VFX/WindShield/Shaders/OrbVoronoi.hlsl"
 
 #define WATERORB_TAU 6.2831853
 #define WATERORB_TIME_WRAP 100.0
@@ -30,47 +31,6 @@
 float3 WaterOrb_Direction(float3 positionOS)
 {
     return positionOS * rsqrt(max(dot(positionOS, positionOS), 1e-8));
-}
-
-// The moving feature point of a Voronoi cell, inside the cell, on a closed loop of one cycle.
-float3 WaterOrb_CellPoint(float3 cell, float phase)
-{
-    float3 h = float3(WS_Hash(cell), WS_Hash(cell + 17.31), WS_Hash(cell + 41.77));
-    return 0.5 + 0.5 * sin(WATERORB_TAU * (phase + h));
-}
-
-// F2 - F1 of a 3D Voronoi pattern: near 0 on the borders between cells.
-float WaterOrb_VoronoiEdge(float3 p, float phase)
-{
-    float3 baseCell = floor(p);
-    float3 local = p - baseCell;
-    float d1 = 8.0;
-    float d2 = 8.0;
-    [unroll]
-    for (int z = -1; z <= 1; z++)
-    {
-        [unroll]
-        for (int y = -1; y <= 1; y++)
-        {
-            [unroll]
-            for (int x = -1; x <= 1; x++)
-            {
-                float3 offset = float3(x, y, z);
-                float3 delta = offset + WaterOrb_CellPoint(baseCell + offset, phase) - local;
-                float d = dot(delta, delta);
-                if (d < d1)
-                {
-                    d2 = d1;
-                    d1 = d;
-                }
-                else if (d < d2)
-                {
-                    d2 = d;
-                }
-            }
-        }
-    }
-    return sqrt(d2) - sqrt(d1);
 }
 
 float WaterOrb_Steps(float value, float steps)
@@ -114,8 +74,8 @@ void WaterOrb_Surface_float(
     float phase1 = frac(time * flowSpeed);
     float phase2 = frac(time * flowSpeed * 2.0);
     float width = max(causticWidth, 0.001);
-    float edge1 = WaterOrb_VoronoiEdge(dir * causticScale, phase1);
-    float edge2 = WaterOrb_VoronoiEdge(dir * causticScale * 1.7 + 5.3, phase2);
+    float edge1 = OrbVoronoi_Edge(dir * causticScale, phase1);
+    float edge2 = OrbVoronoi_Edge(dir * causticScale * 1.7 + 5.3, phase2);
     float lines = 1.0 - smoothstep(0.0, width, edge1);
     lines = saturate(lines + (1.0 - smoothstep(0.0, width, edge2)) * 0.45);
     float caustic = WaterOrb_Steps(lines * causticStrength, colorSteps);
