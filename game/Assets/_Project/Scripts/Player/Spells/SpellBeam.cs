@@ -28,6 +28,8 @@ namespace HexFall.Player
         [SerializeField] private ParticleSystem endSplash;
         [Tooltip("Looping water jet that runs exactly while the beam is out (optional).")]
         [SerializeField] private BoltFlightAudio jetAudio;
+        [Tooltip("Looping impact sound at the beam end: the spell's enemy or surface hit clip, silent on nothing (optional).")]
+        [SerializeField] private BeamImpactAudio impactAudio;
 
         private GameObject _owner;
         private SpellDefinition _spell;
@@ -85,6 +87,7 @@ namespace HexFall.Player
             _queuedTicks.Clear();
             SetSplash(false);
             if (jetAudio != null) jetAudio.Stop();
+            if (impactAudio != null) impactAudio.Stop();
             if (pivot != null) pivot.gameObject.SetActive(false);
         }
 
@@ -129,9 +132,10 @@ namespace HexFall.Player
             _lastAim = aimPoint;
             _hasPose = true;
             var direction = BeamTrace.DirectionTo(origin, aimPoint);
-            var segment = Trace(origin, direction, out _);
+            var segment = Trace(origin, direction, out var nearest);
             Length = segment.Length;
             SetSplash(segment.Hit);
+            ShowImpact(segment, nearest, origin, direction);
             if (pivot == null || direction == Vector3.zero) return;
             pivot.SetPositionAndRotation(origin, Quaternion.LookRotation(direction));
             var parent = pivot.parent != null ? pivot.parent.lossyScale : Vector3.one;
@@ -172,6 +176,15 @@ namespace HexFall.Player
                 nearest = hit;
             }
             return BeamTrace.Resolve(origin, direction, range, distance);
+        }
+
+        private void ShowImpact(BeamSegment segment, RaycastHit nearest, Vector3 origin, Vector3 direction)
+        {
+            if (impactAudio == null) return;
+            var damageable = segment.Hit && nearest.collider != null
+                && nearest.collider.GetComponentInParent<IDamageable>() != null;
+            var effects = _spell != null ? _spell.Effects : default;
+            impactAudio.Show(segment.Hit, damageable, origin + direction * segment.Length, effects);
         }
 
         private void SetSplash(bool emitting)
