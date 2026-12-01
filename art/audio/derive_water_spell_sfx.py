@@ -12,11 +12,18 @@ Source:
 Outputs (16-bit mono 48 kHz), written under <output-root>/SSELibraryWater/:
     WaterJet.wav  seamless loop for the water beam: 12 s of the steady "large water flowing movement"
                   (4.0-16.0 s; the recording sits within 1.5 dB from 3.5 s on), the 1 s after it crossfaded
-                  (equal power) into its start; RMS to -18 dBFS. The in-game level is set on the AudioSource.
+                  (equal power) into its start; RMS to -18 dBFS.
+    WaterHitTarget.wav   8 s loop composed from random 0.25 s grains of the splashiest stretches of
+                         "Swimming in pool" (0.6-3.7, 5.6-6.1, 6.6-8.0 s): water striking a body.
+    WaterHitSurface.wav  10 s loop composed from random 0.5 s grains of "Water fountain; decorative;
+                         courtyard" (1.0-22.5 s): water pounding on stone.
+Both impact loops use Hann grains at 50 % overlap, wrapped end-to-start so they repeat seamlessly, with a
+fixed seed; RMS to -18 dBFS. The in-game level is set on the AudioSource.
 """
 
 import math
 import os
+import random
 import struct
 import sys
 import wave
@@ -59,6 +66,31 @@ def seamless_loop(x, start, end, crossfade):
     return body
 
 
+def granular_loop(x, spans, grain, length, seed):
+    """Compose a seamless loop from random grains of the given (start, end) spans.
+
+    Hann grains at 50 % overlap sum to a constant gain; the overlap past `length` is wrapped onto the
+    start, so the end flows into the beginning with no seam. A fixed seed keeps it deterministic.
+    """
+    rng = random.Random(seed)
+    g, n = at(grain), at(length)
+    hop = g // 2
+    n -= n % hop  # a whole number of hops keeps the overlap even across the wrap
+    window = [math.sin(math.pi * (i + 0.5) / g) ** 2 for i in range(g)]
+    starts = [s for a, b in spans for s in range(at(a), at(b) - g, hop // 4)]
+    if not starts:
+        sys.exit("spans too short for %.2f s grains" % grain)
+    out = [0.0] * (n + g)
+    for p in range(0, n, hop):
+        s = rng.choice(starts)
+        gain = rng.uniform(0.8, 1.0)
+        for i in range(g):
+            out[p + i] += x[s + i] * window[i] * gain
+    for i in range(g):
+        out[i] += out[n + i]
+    return out[:n]
+
+
 def rms(x, dbfs):
     level = math.sqrt(sum(v * v for v in x) / len(x))
     if level == 0:
@@ -86,6 +118,12 @@ def main():
     library, root = sys.argv[1:]
     flow = load_mono(os.path.join(library, "FLOW__WATRFlow_large water flowing movement_CS_USC.wav"))
     save(os.path.join(root, "SSELibraryWater", "WaterJet.wav"), rms(seamless_loop(flow, 4.0, 16.0, 1.0), -18))
+    pool = load_mono(os.path.join(library, "SPLASH__WATRSplsh_Swimming in pool_CS_USC.wav"))
+    save(os.path.join(root, "SSELibraryWater", "WaterHitTarget.wav"),
+         rms(granular_loop(pool, [(0.6, 3.7), (5.6, 6.1), (6.6, 8.0)], 0.25, 8.0, 11), -18))
+    fountain = load_mono(os.path.join(library, "FOUNTAIN__WATRFoun_Water fountain; decorative; courtyard_CS_USC.wav"))
+    save(os.path.join(root, "SSELibraryWater", "WaterHitSurface.wav"),
+         rms(granular_loop(fountain, [(1.0, 22.5)], 0.5, 10.0, 5), -18))
 
 
 if __name__ == "__main__":
