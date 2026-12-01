@@ -1,0 +1,6 @@
+Fire Staff Sound Effects - LEGIT Audio
+https://opengameart.org/content/fire-staff-sound-effects
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+FireballFlames.wav, FireImpactSurface.wav and FireImpactTarget.wav are derived from
+"LEGIT_FIR_Fire_Staff 22/11/9-Audio.wav" by art/audio/derive_fire_spell_sfx.py.
