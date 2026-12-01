@@ -155,5 +155,18 @@ namespace HexFall.UI.Tests
             Assert.Less(m.GetFloat("_Stretch"), 0.3f);
             Assert.AreEqual(0f, m.GetFloat("_Swirl"));
         }
+
+        [Test]
+        public void Air_material_is_thin_pale_teal_swirling_bands_on_the_base_spell()
+        {
+            var m = ElementMaterial("Air", "Spell_Base");
+            var a = m.GetColor("_ColorA");
+            Assert.Greater(a.g, a.r, "faint teal tint");
+            Assert.Greater(a.r, 0.5f, "near white");
+            Assert.Greater(m.GetFloat("_Swirl"), 0f);
+            Assert.Greater(m.GetFloat("_Stretch"), 0.6f, "thin bands");
+            Assert.AreEqual(0f, m.GetFloat("_Cells"));
+            Assert.Less(a.a, AssetDatabase.LoadAssetAtPath<Material>(FireMaterialPath).GetColor("_ColorA").a, "lower alpha than fire");
+        }
     }
 }
