@@ -14,6 +14,12 @@ namespace HexFall.Player
         {
             public AudioClip clip;
             [Range(0f, 1f)] public float volume;
+            [Tooltip("Play the clip once from its start on every launch instead of looping it from a random offset.")]
+            public bool playOnce;
+            [Tooltip("When not empty, every launch picks one of these at random and the Clip field is ignored.")]
+            public AudioClip[] variants;
+
+            internal bool HasSound => (variants != null && variants.Length > 0) || clip != null;
         }
 
         [SerializeField] private Layer[] layers = Array.Empty<Layer>();
@@ -30,6 +36,10 @@ namespace HexFall.Player
         internal static float StartOffset(float clipLength, float random01) =>
             clipLength > 0f && random01 >= 0f && random01 < 1f ? clipLength * random01 : 0f;
 
+        // Which of count variants a random value in [0, 1) selects; -1 when there are none.
+        internal static int PickVariant(int count, float random01) =>
+            count <= 0 ? -1 : Mathf.Clamp((int)Mathf.Floor(random01 * count), 0, count - 1);
+
         public void Play()
         {
             Build();
@@ -37,10 +47,16 @@ namespace HexFall.Player
             var index = 0;
             foreach (var layer in layers)
             {
-                if (layer.clip == null) continue;
+                if (!layer.HasSound) continue;
                 var source = _sources[index++];
+                var variants = layer.variants;
+                var clip = variants != null && variants.Length > 0
+                    ? variants[PickVariant(variants.Length, UnityEngine.Random.value)]
+                    : layer.clip;
+                if (clip == null) continue;
+                source.clip = clip;
                 source.volume = SpatialSfx.Scaled(layer.volume, level);
-                source.time = StartOffset(layer.clip.length, UnityEngine.Random.value);
+                source.time = layer.playOnce ? 0f : StartOffset(clip.length, UnityEngine.Random.value);
                 if (Application.isPlaying) source.Play();
             }
             Active = true;
@@ -59,10 +75,10 @@ namespace HexFall.Player
             if (layers == null) return;
             foreach (var layer in layers)
             {
-                if (layer.clip == null) continue;
+                if (!layer.HasSound) continue;
                 var source = gameObject.AddComponent<AudioSource>();
                 source.clip = layer.clip;
-                source.loop = true;
+                source.loop = !layer.playOnce;
                 source.playOnAwake = false;
                 source.spatialBlend = 1f;
                 source.rolloffMode = AudioRolloffMode.Linear;
