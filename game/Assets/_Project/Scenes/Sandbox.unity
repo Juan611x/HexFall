@@ -37,7 +37,7 @@ RenderSettings:
   m_ReflectionBounces: 1
   m_ReflectionIntensity: 0.3
   m_CustomReflection: {fileID: 0}
-  m_Sun: {fileID: 1419628492}
+  m_Sun: {fileID: 0}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
 LightmapSettings:
@@ -3386,11 +3386,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1419628493}
   m_SourcePrefab: {fileID: 100100000, guid: 22abc2c7b4822ad41b3351980baaf990, type: 3}
---- !u!108 &1419628492 stripped
-Light:
-  m_CorrespondingSourceObject: {fileID: 5046782050569658961, guid: 22abc2c7b4822ad41b3351980baaf990, type: 3}
-  m_PrefabInstance: {fileID: 1419628491}
-  m_PrefabAsset: {fileID: 0}
 --- !u!114 &1419628493
 MonoBehaviour:
   m_ObjectHideFlags: 0

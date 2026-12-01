@@ -23,9 +23,10 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void TheBoltLeavingPlaysCast()
+        public void TheBoltLeavingIsSilentOnTheWizard()
         {
-            Assert.AreEqual(WizardSfxCue.Cast, WizardSfxCues.ForBoltFired());
+            // The projectile now carries its own flight sound; the old synthesized cast chirp is retired.
+            Assert.AreEqual(WizardSfxCue.None, WizardSfxCues.ForBoltFired());
         }
 
         [Test]
