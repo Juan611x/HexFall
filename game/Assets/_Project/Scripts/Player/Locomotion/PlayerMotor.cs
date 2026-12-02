@@ -39,6 +39,9 @@ namespace HexFall.Player.Locomotion
 
         public float CapsuleResizeSpeed => capsuleResizeSpeed;
 
+        // The tuning this body moves by; a server reads it to derive the limits it validates movement against.
+        public LocomotionSettings Settings => settings;
+
         public float GravityMagnitude => -settings.gravity;
         public float FacingYaw => transform.eulerAngles.y;
 

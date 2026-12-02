@@ -106,8 +106,12 @@ namespace HexFall.Net
         {
             var syncedTransform = GetComponent<NetworkTransform>();
             var canCommit = syncedTransform != null && syncedTransform.CanCommitToTransform;
-            if (PlayerControlRules.SyncsTeleport(IsSpawned, IsOwner, canCommit))
-                syncedTransform.Teleport(position, rotation, transform.localScale);
+            if (!PlayerControlRules.SyncsTeleport(IsSpawned, IsOwner, canCommit)) return;
+            // The server learns the move is intended before the transform that carries it arrives (same
+            // reliable stream, in this order), so its movement check does not take the jump for a violation.
+            var validation = GetComponent<NetworkMovementValidation>();
+            if (validation != null) validation.AnnounceTeleport(position);
+            syncedTransform.Teleport(position, rotation, transform.localScale);
         }
 
         private int FirstFreeSlot()
