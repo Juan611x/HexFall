@@ -35,5 +35,30 @@ namespace HexFall.UI.Tests
             Assert.IsFalse(control.SimulatesMotor);
             Assert.IsFalse(control.DrivesCamera);
         }
+
+        [Test]
+        public void Losing_control_releases_the_cursor_the_instance_held()
+        {
+            var passive = PlayerControlRules.Resolve(isSpawned: true, isOwner: false);
+
+            Assert.IsTrue(PlayerControlRules.ReleasesCursor(hadControl: true, next: passive));
+        }
+
+        [Test]
+        public void A_copy_that_never_had_control_does_not_touch_the_cursor()
+        {
+            var passive = PlayerControlRules.Resolve(isSpawned: true, isOwner: false);
+
+            Assert.IsFalse(PlayerControlRules.ReleasesCursor(hadControl: false, next: passive));
+        }
+
+        [Test]
+        public void Keeping_or_gaining_control_never_releases_the_cursor()
+        {
+            var owner = PlayerControlRules.Resolve(isSpawned: true, isOwner: true);
+
+            Assert.IsFalse(PlayerControlRules.ReleasesCursor(hadControl: true, next: owner));
+            Assert.IsFalse(PlayerControlRules.ReleasesCursor(hadControl: false, next: owner));
+        }
     }
 }

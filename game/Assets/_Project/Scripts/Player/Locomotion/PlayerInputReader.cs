@@ -79,7 +79,19 @@ namespace HexFall.Player.Locomotion
 
         // False on a copy that does not belong to this machine's player (a remote player), so its lifecycle
         // never locks or releases the cursor of the local player.
-        public bool ControlsCursor { get; set; } = true;
+        // Gaining control while already enabled locks the cursor right away (OnEnable already ran).
+        public bool ControlsCursor
+        {
+            get => _controlsCursor;
+            set
+            {
+                var gained = value && !_controlsCursor;
+                _controlsCursor = value;
+                if (gained && isActiveAndEnabled) ApplyCursorLock(lockCursor);
+            }
+        }
+
+        private bool _controlsCursor = true;
 
         private void ApplyCursorLock(bool locked)
         {

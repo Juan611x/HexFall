@@ -11,12 +11,14 @@ namespace HexFall.Net
         [SerializeField] private string address = "127.0.0.1";
         [SerializeField] private ushort port = 7777;
 
+        private string _error;
+
         private void OnGUI()
         {
             var manager = NetworkManager.Singleton;
             if (manager == null) return;
 
-            GUILayout.BeginArea(new Rect(10f, 10f, 220f, 200f));
+            GUILayout.BeginArea(new Rect(10f, 10f, 260f, 220f));
             if (manager.IsListening)
             {
                 GUILayout.Label(Status(manager));
@@ -24,6 +26,7 @@ namespace HexFall.Net
             }
             else
             {
+                if (_error != null) GUILayout.Label(_error);
                 address = GUILayout.TextField(address);
                 if (GUILayout.Button("Host")) Launch(manager, manager.StartHost);
                 if (GUILayout.Button("Client")) Launch(manager, manager.StartClient);
@@ -35,9 +38,22 @@ namespace HexFall.Net
         private void Launch(NetworkManager manager, System.Func<bool> start)
         {
             var transport = manager.GetComponent<UnityTransport>();
+            if (transport == null)
+            {
+                Fail("NetworkManager has no UnityTransport.");
+                return;
+            }
+
             transport.UseWebSockets = true;
             transport.SetConnectionData(address, port);
-            start();
+            if (!start()) Fail($"Start failed ({address}:{port}).");
+            else _error = null;
+        }
+
+        private void Fail(string message)
+        {
+            _error = message;
+            Debug.LogError($"[NetworkDevBootstrap] {message}");
         }
 
         private static string Status(NetworkManager manager)

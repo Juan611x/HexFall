@@ -24,5 +24,9 @@ namespace HexFall.Net
             var local = !isSpawned || isOwner;
             return new PlayerControl(local, local, local);
         }
+
+        // An instance that held control (and with it the cursor) and no longer reads input must give the
+        // cursor back; a copy that never had control never touched it.
+        public static bool ReleasesCursor(bool hadControl, PlayerControl next) => hadControl && !next.ReadsInput;
     }
 }

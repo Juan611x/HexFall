@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using HexFall.Player.Locomotion;
 using Unity.Cinemachine;
 using Unity.Netcode;
@@ -10,6 +11,7 @@ namespace HexFall.Net
     // Applies PlayerControlRules to the player prefab. Offline the player is untouched; when spawned, only the
     // owner reads input, runs the motor and takes the camera, and every other copy is moved by NetworkTransform.
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-100)]
     public sealed class NetworkPlayerControl : NetworkBehaviour
     {
         [Header("Spawn ring (owner places its wizard here when it spawns)")]
@@ -17,12 +19,35 @@ namespace HexFall.Net
         [SerializeField] private float spawnRadius = 4f;
         [SerializeField] private int spawnSlots = 8;
 
+        // Spawn slot, assigned by the server from the slots held by the players already spawned, so concurrent
+        // players never share a slot even when their client ids collide modulo the slot count.
+        private readonly NetworkVariable<int> _slot = new NetworkVariable<int>(NoSlot);
+
+        private const int NoSlot = -1;
+        private bool _hadControl;
+        private bool _placed;
+
+        // Runs before the reader's own OnEnable (execution order), so a copy that is not ours never locks the
+        // cursor before spawn decides who owns it.
+        private void Awake()
+        {
+            var reader = GetComponent<PlayerInputReader>();
+            if (reader != null) reader.ControlsCursor = false;
+        }
+
         // Applies a control decision to the player-side components.
         public void Apply(PlayerControl control)
         {
-            // The cursor flag goes first: disabling the reader releases the cursor, enabling it locks it.
+            // The cursor flag goes first: disabling the reader no longer touches the cursor once it is false,
+            // so a player that loses control gives the cursor back explicitly.
             var reader = GetComponent<PlayerInputReader>();
             if (reader != null) reader.ControlsCursor = control.ReadsInput;
+            if (PlayerControlRules.ReleasesCursor(_hadControl, control))
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+            _hadControl = control.ReadsInput;
 
             SetEnabled<PlayerInput>(control.ReadsInput);
             SetEnabled<PlayerInputReader>(control.ReadsInput);
@@ -34,21 +59,37 @@ namespace HexFall.Net
 
         public override void OnNetworkSpawn()
         {
+            if (IsServer) _slot.Value = FirstFreeSlot();
+            _slot.OnValueChanged += OnSlotChanged;
             ApplyCurrent();
         }
 
+        private int FirstFreeSlot()
+        {
+            var held = new List<int>();
+            foreach (var other in FindObjectsByType<NetworkPlayerControl>())
+                if (other != this && other.IsSpawned && other._slot.Value != NoSlot) held.Add(other._slot.Value);
+            return SpawnLayout.FirstFreeSlot(held, spawnSlots);
+        }
+
+        private void OnSlotChanged(int previous, int current) => PlaceOwner();
+
         // Runs after every behaviour (NetworkTransform included) has spawned, so the owner can place its wizard
         // and teleport the synced transform with it.
-        protected override void OnNetworkPostSpawn()
+        protected override void OnNetworkPostSpawn() => PlaceOwner();
+
+        // Places the owner once the server-assigned slot is known (immediately on the host, after the first
+        // value sync on a client).
+        private void PlaceOwner()
         {
-            if (!IsOwner) return;
+            if (!IsOwner || _placed || _slot.Value == NoSlot) return;
+            _placed = true;
 
             var motor = GetComponent<PlayerMotor>();
             if (motor != null)
             {
-                var clientId = OwnerClientId;
-                motor.Teleport(SpawnLayout.PositionFor(clientId, spawnSlots, spawnRadius, spawnCentre),
-                    SpawnLayout.YawFor(clientId, spawnSlots));
+                motor.Teleport(SpawnLayout.PositionForSlot(_slot.Value, spawnSlots, spawnRadius, spawnCentre),
+                    SpawnLayout.YawForSlot(_slot.Value, spawnSlots));
             }
 
             var syncedTransform = GetComponent<NetworkTransform>();
@@ -58,6 +99,8 @@ namespace HexFall.Net
 
         public override void OnNetworkDespawn()
         {
+            _slot.OnValueChanged -= OnSlotChanged;
+            _placed = false;
             ReleaseCamera();
         }
 
