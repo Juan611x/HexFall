@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HexFall.Player.Locomotion;
 using Unity.Netcode;
 using UnityEngine;
@@ -11,9 +12,16 @@ namespace HexFall.Net
     // owner to teleport back to the last accepted position (PlayerMotor.Teleport, which re-teleports the
     // NetworkTransform). It never takes authority from the owner.
     //  - Teleports are honoured only when the owner declared them: NetworkPlayerControl announces each
-    //    PlayerMotor teleport (rune circle, spawn placement) with a ServerRpc just before the transform
-    //    teleport. NGO's own teleport flag is not exposed to the server's gameplay code, and a declared
-    //    destination is also what range and cooldown are judged against.
+    //    PlayerMotor teleport (rune circle) with a ServerRpc just before the transform teleport. NGO's own
+    //    teleport flag is not exposed to the server's gameplay code, and a declared destination is also what
+    //    range and cooldown are judged against. A declaration is only taken when it matches a rune-circle link
+    //    read from the scene (RuneCircleLinkDiscovery, TeleportAuthorizer): the last accepted position is on
+    //    the source circle and the destination is its target. Anything else is refused and the teleport that
+    //    follows is judged as the violation it is.
+    //  - The spawn slot is the server's: NetworkPlayerControl calls PlaceAt when it assigns the slot, the
+    //    validator opens a placement there, and the owner's own placement lands on it with no declaration.
+    //  - Ground is confirmed by a physics probe on the server (PhysicsGroundProbe) and a body that does not
+    //    move is still judged each tick (Hold), so a hover in the air does not escape sampling.
     //  - The host's own player is not validated by default (ValidateHost): its owner is the server, there is
     //    nobody remote to correct, and a correction would fight local play.
     //  - One incident is one violation: the validator opens a correction on a rejection and ignores samples
@@ -33,6 +41,10 @@ namespace HexFall.Net
         private PlayerMotor _motor;
         private NetworkLocomotionSync _sync;
         private MovementValidator _validator;
+        private TeleportAuthorizer _authorizer;
+        private IReadOnlyList<TeleportLink> _links;
+        private bool _hasPlacement;
+        private Vector3 _placementFeet;
         private bool _correcting;
         private bool _hasLastSample;
         private Vector3 _lastSample;
@@ -45,6 +57,9 @@ namespace HexFall.Net
 
         // Violations the server has counted for this player (corrections sent).
         public int Violations { get; private set; }
+
+        // Server: the player was placed by the server and has not arrived there yet.
+        public bool IsPlacing => _validator != null && _validator.IsCorrecting;
 
         // Raised on the server, once, when Violations reaches the strike limit.
         public event Action<ulong, int> StrikeLimitReached;
@@ -61,14 +76,44 @@ namespace HexFall.Net
             _motor = GetComponent<PlayerMotor>();
             _sync = GetComponent<NetworkLocomotionSync>();
             if (!IsServer) return;
-            _validator = new MovementValidator(BuildLimits());
+            var probe = new PhysicsGroundProbe(_motor.GroundLayers, transform, tuning.groundProbeRadius, tuning.groundContactTolerance);
+            _validator = new MovementValidator(BuildLimits(), probe);
+            if (_links == null) _links = RuneCircleLinkDiscovery.Discover();
+            _authorizer = new TeleportAuthorizer(_links, tuning);
+            if (_hasPlacement) _validator.PlaceAt(PositionForFeet(_placementFeet), NetworkManager.ServerTime.Time);
             NetworkManager.NetworkTickSystem.Tick += OnTick;
+        }
+
+        // Server: replaces the rune-circle links the teleports are checked against (the scene's by default).
+        public void SetTeleportLinks(IReadOnlyList<TeleportLink> links)
+        {
+            _links = links;
+            if (_validator != null) _authorizer = new TeleportAuthorizer(links, tuning);
+        }
+
+        // Server: the player's spawn slot (a feet position) was assigned. The baseline moves there and the
+        // owner's own placement, which arrives there, is accepted without a declaration.
+        public void PlaceAt(Vector3 feet)
+        {
+            _hasPlacement = true;
+            _placementFeet = feet;
+            if (_validator != null) _validator.PlaceAt(PositionForFeet(feet), NetworkManager.ServerTime.Time);
+        }
+
+        // The validator works on the transform's position; the motor places feet.
+        private Vector3 PositionForFeet(Vector3 feet) => feet - FeetOffset();
+
+        private Vector3 FeetOffset()
+        {
+            var motor = _motor != null ? _motor : GetComponent<PlayerMotor>();
+            return motor != null ? motor.FeetPosition - transform.position : Vector3.zero;
         }
 
         public override void OnNetworkDespawn()
         {
             if (NetworkManager != null && NetworkManager.NetworkTickSystem != null) NetworkManager.NetworkTickSystem.Tick -= OnTick;
             _validator = null;
+            _authorizer = null;
             _hasLastSample = false;
         }
 
@@ -81,30 +126,61 @@ namespace HexFall.Net
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        private void DeclareTeleportRpc(Vector3 destination)
+        private void DeclareTeleportRpc(Vector3 destination) => ReceiveTeleportDeclaration(destination);
+
+        // Server: takes a declared teleport destination (a transform position) when the level offers it. The
+        // body's last accepted position must be on a rune circle whose target is the destination.
+        public bool ReceiveTeleportDeclaration(Vector3 destination)
         {
-            if (_validator == null || !IsFinite(destination)) return;
-            _validator.DeclareTeleport(destination, NetworkManager.ServerTime.Time);
+            if (_validator == null || _authorizer == null || !_validator.HasBaseline || _validator.IsCorrecting) return false;
+            if (!IsFinite(destination)) return false;
+
+            var now = NetworkManager.ServerTime.Time;
+            var offset = FeetOffset();
+            if (!_authorizer.TryAuthorize(_validator.LastAccepted + offset, destination + offset, now))
+            {
+                Debug.LogWarning($"Teleport declared by client {OwnerClientId} to {destination} matches no rune circle " +
+                    $"from {_validator.LastAccepted}; refused.", this);
+                return false;
+            }
+            _validator.DeclareTeleport(destination, now);
+            return true;
         }
 
         private void OnTick()
         {
             if (_validator == null || !MovementValidationRules.Validates(IsServer, IsOwner, validateHost)) return;
 
-            var position = transform.position;
-            // The replicated position only changes when the owner's update arrives; sampling just those keeps a
-            // quiet link from being read as standing still and a late burst from being read as one fast tick.
-            // While a correction is pending the unchanged position is sampled every tick: a dropped correction
-            // leaves the owner standing where it was, and only the validator's timeout can resend it.
-            if (_hasLastSample && position == _lastSample && !_validator.IsCorrecting) return;
-            _hasLastSample = true;
-            _lastSample = position;
-
             LocomotionStateId? state = null;
             if (_sync != null && _sync.TryGetPublishedState(out var published)) state = published;
+            ProcessSample(transform.position, NetworkManager.ServerTime.Time, state);
+        }
 
-            var now = NetworkManager.ServerTime.Time;
-            var verdict = _validator.Validate(position, now, state);
+        // Server: judges one tick of the body. The replicated position only changes when the owner's update
+        // arrives; a changed position is a sample, so a quiet link is not read as standing still and a late
+        // burst is not read as one fast tick. A position that did not change is not a sample but is not
+        // ignored either: the validator's hover clock runs on it (Hold), so a body hanging motionless in the
+        // air is caught. While a correction is pending the unchanged position is sampled every tick: a dropped
+        // correction leaves the owner standing where it was, and only the validator's timeout resends it.
+        public MovementOutcome ProcessSample(Vector3 position, double now, LocomotionStateId? state)
+        {
+            MovementVerdict verdict;
+            if (_hasLastSample && position == _lastSample && !_validator.IsCorrecting)
+            {
+                verdict = _validator.Hold(now, state);
+            }
+            else
+            {
+                _hasLastSample = true;
+                _lastSample = position;
+                verdict = _validator.Validate(position, now, state);
+            }
+            Apply(verdict, position);
+            return verdict.Outcome;
+        }
+
+        private void Apply(MovementVerdict verdict, Vector3 position)
+        {
             switch (verdict.Outcome)
             {
                 case MovementOutcome.Rejected:

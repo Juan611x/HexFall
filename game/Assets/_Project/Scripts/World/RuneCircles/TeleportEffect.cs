@@ -30,6 +30,7 @@ namespace HexFall.World.RuneCircles
 
         public RuneCircle Destination => destination;
         public bool KeepFacing => keepFacing;
+        public float ArrivalLift => arrivalLift;
 
         internal void Configure(RuneCircle newDestination, bool newKeepFacing)
         {

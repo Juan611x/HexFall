@@ -41,6 +41,22 @@ namespace HexFall.Net
         public float correctionLandTolerance = 0.5f;
         [Tooltip("Seconds to wait for a correction to land before sending it again (once, without a new strike) and, after another timeout, counting a new incident.")]
         public float correctionTimeoutSeconds = 1f;
+        [Tooltip("Seconds a server placement (the spawn slot) waits for the owner to arrive before it is sent there. Longer than a correction: a client may still be loading when its player spawns.")]
+        public float placementTimeoutSeconds = 5f;
+
+        [Header("Teleports: registered rune circles only")]
+        [Tooltip("How far outside a source circle's footprint, in metres, the last accepted position may be and still count as standing on it. Covers the sampling lag between the owner stepping on the circle and the server seeing it.")]
+        public float teleportSourceTolerance = 1.5f;
+        [Tooltip("How far, in metres, a declared destination may be from the circle's registered arrival point.")]
+        public float teleportDestinationTolerance = 0.5f;
+        [Tooltip("Share of a circle's own gate cooldown the server enforces between two uses of that circle by one player (below 1 to absorb network jitter).")]
+        public float teleportCircleCooldownFactor = 0.8f;
+
+        [Header("Ground and climb")]
+        [Tooltip("How far, in metres, the server's ground probe may find the floor below a sampled position for a grounded claim to be confirmed.")]
+        public float groundContactTolerance = 0.75f;
+        [Tooltip("Radius, in metres, of the sphere the server's ground probe sweeps down.")]
+        public float groundProbeRadius = 0.3f;
     }
 
     // The numbers the validator judges movement by, derived from the owner's motor tuning so they follow it
@@ -51,9 +67,10 @@ namespace HexFall.Net
         private readonly float _crouchLimit;
         private readonly float _airLimit;
 
-        private MovementLimits(MovementTuning tuning, float walk, float crouch, float air, float ascent, float descent, float airborneRise)
+        private MovementLimits(MovementTuning tuning, float walk, float crouch, float air, float ascent, float descent, float airborneRise, float climbRise)
         {
             MaxAirborneRise = airborneRise;
+            MaxClimbRise = climbRise;
             Tuning = tuning;
             _walkLimit = walk;
             _crouchLimit = crouch;
@@ -67,6 +84,10 @@ namespace HexFall.Net
         // Highest a body may be above where it last stood on the ground while airborne: the taller of a jump and
         // the highest rune-circle launch, plus the error budget's capacity.
         public float MaxAirborneRise { get; }
+        // Highest a Climb claim may rise above where the body was when the climb began: the highest ledge the
+        // climb system can grab (ClimbSettings.climbMaxHeight) plus the error budget's capacity. The server has no
+        // ledge geometry, so a climb is bounded by what any climb can gain, not by the ledge in front of the body.
+        public float MaxClimbRise { get; }
         public float MaxDescentSpeed { get; }
         public float TeleportMaxRange => Tuning.teleportMaxRange;
         public float TeleportMinCooldown => Tuning.teleportMinCooldown;
@@ -86,7 +107,8 @@ namespace HexFall.Net
             var slide = motor.sprintSpeed + motor.slideBoostCapMargin;
             return new MovementLimits(tuning, motor.sprintSpeed, motor.crouchSpeed, slide,
                 Mathf.Max(jump, launch), Mathf.Abs(motor.terminalVelocity),
-                Mathf.Max(motor.jumpHeight, tuning.maxLaunchHeight) + tuning.positionSlack);
+                Mathf.Max(motor.jumpHeight, tuning.maxLaunchHeight) + tuning.positionSlack,
+                motor.climb.climbMaxHeight + tuning.positionSlack);
         }
 
         // Fastest planar speed, in m/s, the claimed state allows. Climb is scripted and slower than a sprint.

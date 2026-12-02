@@ -524,11 +524,12 @@ namespace HexFall.UI.Tests
             const double dt = 1d / 30d;
             var i = 1;
 
-            // Two seconds of climbing up at 2 m/s, then two seconds hanging still.
-            for (; i <= 60; i++)
-                Assert.IsTrue(validator.Validate(Z(0f, 2f * (float)(dt * i)), dt * i, LocomotionStateId.Climb).Accepted, "climb " + i);
-            for (; i <= 120; i++)
-                Assert.IsTrue(validator.Validate(Z(0f, 4f), dt * i, LocomotionStateId.Climb).Accepted, "hang " + i);
+            // The highest ledge (1.2 m) climbed in 0.67 s, then two seconds hanging still (the climb cap, not the
+            // hover rule, bounds the rise: see MovementValidatorGroundTests).
+            for (; i <= 20; i++)
+                Assert.IsTrue(validator.Validate(Z(0f, 1.2f * i / 20f), dt * i, LocomotionStateId.Climb).Accepted, "climb " + i);
+            for (; i <= 80; i++)
+                Assert.IsTrue(validator.Validate(Z(0f, 1.2f), dt * i, LocomotionStateId.Climb).Accepted, "hang " + i);
         }
 
         [Test]

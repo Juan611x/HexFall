@@ -1,0 +1,287 @@
+using HexFall.Net;
+using HexFall.Player.Locomotion;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace HexFall.UI.Tests
+{
+    // T5c: server-owned placement, a server ground check instead of an owner-claimed ground, a climb cap,
+    // sampling a body that does not move, and an unknown state counted as airborne.
+    public class MovementValidatorGroundTests
+    {
+        private const LocomotionStateId Walk = LocomotionStateId.Grounded;
+
+        private sealed class FakeProbe : IGroundProbe
+        {
+            public bool Ground = true;
+            // Metres the ground lies below the probed position.
+            public float Below = 0f;
+            public int Probes;
+
+            public GroundProbeResult Probe(Vector3 position)
+            {
+                Probes++;
+                return Ground ? new GroundProbeResult(true, position.y - Below) : GroundProbeResult.None;
+            }
+        }
+
+        private static MovementLimits Limits() => MovementLimits.From(new LocomotionSettings(), new MovementTuning());
+
+        private static MovementValidator Started(Vector3 at, IGroundProbe probe, LocomotionStateId state = Walk, double time = 0d)
+        {
+            var validator = new MovementValidator(Limits(), probe);
+            validator.Validate(at, time, state);
+            return validator;
+        }
+
+        // ---- server placement ----
+
+        [Test]
+        public void A_placement_ignores_samples_elsewhere_and_accepts_the_one_that_lands_on_the_slot()
+        {
+            var validator = new MovementValidator(Limits());
+            var slot = new Vector3(4f, 0f, 0f);
+            validator.PlaceAt(slot, 0d);
+
+            var elsewhere = validator.Validate(Vector3.zero, 0.1d, Walk);
+            Assert.AreEqual(MovementOutcome.Ignored, elsewhere.Outcome);
+            Assert.IsTrue(validator.IsCorrecting);
+
+            var landed = validator.Validate(slot + new Vector3(0.1f, 0f, 0f), 0.3d, Walk);
+            Assert.IsTrue(landed.Accepted);
+            Assert.IsFalse(validator.IsCorrecting);
+            Assert.AreEqual(slot + new Vector3(0.1f, 0f, 0f), validator.LastAccepted);
+        }
+
+        [Test]
+        public void A_placement_is_not_a_strike_and_waits_longer_than_a_correction_before_resending()
+        {
+            var validator = new MovementValidator(Limits());
+            validator.PlaceAt(new Vector3(4f, 0f, 0f), 0d);
+            var tuning = new MovementTuning();
+
+            Assert.AreEqual(MovementOutcome.Ignored, validator.Validate(Vector3.zero, tuning.correctionTimeoutSeconds + 0.5d, Walk).Outcome);
+            var resend = validator.Validate(Vector3.zero, tuning.placementTimeoutSeconds + 0.1d, Walk);
+            Assert.AreEqual(MovementOutcome.Resend, resend.Outcome);
+            Assert.AreEqual(new Vector3(4f, 0f, 0f), resend.Position);
+        }
+
+        [Test]
+        public void A_declared_teleport_is_ignored_while_the_placement_is_pending()
+        {
+            var validator = new MovementValidator(Limits());
+            validator.PlaceAt(new Vector3(4f, 0f, 0f), 0d);
+            validator.DeclareTeleport(new Vector3(30f, 0f, 0f), 0.1d);
+
+            var verdict = validator.Validate(new Vector3(30f, 0f, 0f), 0.2d, Walk);
+
+            Assert.AreEqual(MovementOutcome.Ignored, verdict.Outcome);
+        }
+
+        [Test]
+        public void A_placement_does_not_spend_the_teleport_cooldown()
+        {
+            var validator = new MovementValidator(Limits());
+            validator.PlaceAt(new Vector3(4f, 0f, 0f), 0d);
+            validator.Validate(new Vector3(4f, 0f, 0f), 0.1d, Walk);
+
+            validator.DeclareTeleport(new Vector3(20f, 0f, 4f), 0.12d);
+            Assert.IsTrue(validator.Validate(new Vector3(20f, 0f, 4f), 0.15d, Walk).Accepted);
+        }
+
+        // ---- ground check ----
+
+        [Test]
+        public void Without_ground_under_the_body_a_grounded_claim_cannot_climb_forever()
+        {
+            var validator = Started(Vector3.zero, new FakeProbe { Ground = false });
+
+            var rejected = false;
+            for (var i = 1; i <= 40 && !rejected; i++)
+            {
+                // 6 m/s up a 45 degree slope: allowed by the slope rule while the claim is trusted.
+                var verdict = validator.Validate(new Vector3(0f, 0.6f * i, 0.6f * i), 0.1d * i, Walk);
+                rejected = !verdict.Accepted;
+                if (rejected) Assert.AreEqual(MovementViolation.Flying, verdict.Violation);
+            }
+            Assert.IsTrue(rejected, "an unsupported grounded claim climbed 24 m");
+        }
+
+        [Test]
+        public void The_same_climb_is_free_while_the_server_confirms_ground_under_each_step()
+        {
+            var validator = Started(Vector3.zero, new FakeProbe { Ground = true, Below = 0.05f });
+
+            for (var i = 1; i <= 40; i++)
+                Assert.IsTrue(validator.Validate(new Vector3(0f, 0.6f * i, 0.6f * i), 0.1d * i, Walk).Accepted, "sample " + i);
+        }
+
+        [Test]
+        public void Ground_further_below_than_the_contact_tolerance_is_not_contact()
+        {
+            var tuning = new MovementTuning();
+            var probe = new FakeProbe { Ground = true, Below = tuning.groundContactTolerance + 1f };
+            var validator = Started(Vector3.zero, probe);
+
+            var rejected = false;
+            for (var i = 1; i <= 40 && !rejected; i++)
+                rejected = !validator.Validate(new Vector3(0f, 0.6f * i, 0.6f * i), 0.1d * i, Walk).Accepted;
+            Assert.IsTrue(rejected);
+        }
+
+        [Test]
+        public void A_grounded_claim_gliding_level_in_the_air_is_hovering()
+        {
+            var validator = Started(new Vector3(0f, 8f, 0f), new FakeProbe { Ground = false });
+
+            MovementVerdict verdict = default;
+            for (var i = 1; i <= 15; i++)
+            {
+                verdict = validator.Validate(new Vector3(0f, 8f, 0.4f * i), 0.1d * i, Walk);
+                if (!verdict.Accepted) break;
+            }
+
+            Assert.IsFalse(verdict.Accepted);
+            Assert.AreEqual(MovementViolation.Hover, verdict.Violation);
+        }
+
+        [Test]
+        public void An_honest_stale_grounded_claim_just_after_leaving_a_ledge_is_accepted()
+        {
+            var probe = new FakeProbe { Ground = true };
+            var validator = Started(Vector3.zero, probe);
+
+            probe.Ground = false;
+            Assert.IsTrue(validator.Validate(new Vector3(0f, -0.2f, 0.5f), 0.1d, Walk).Accepted);
+            Assert.IsTrue(validator.Validate(new Vector3(0f, -0.7f, 1.0f), 0.2d, LocomotionStateId.Fall).Accepted);
+        }
+
+        [Test]
+        public void Only_grounded_claims_are_probed()
+        {
+            var probe = new FakeProbe();
+            var validator = Started(Vector3.zero, probe);
+            probe.Probes = 0;
+
+            validator.Validate(new Vector3(0f, 1f, 0f), 0.1d, LocomotionStateId.Jump);
+            validator.Validate(new Vector3(0f, 1.5f, 0f), 0.2d, LocomotionStateId.Fall);
+            validator.Validate(new Vector3(0f, 1.7f, 0f), 0.3d, null);
+
+            Assert.AreEqual(0, probe.Probes);
+        }
+
+        // ---- climb cap ----
+
+        [Test]
+        public void A_climb_up_to_the_highest_ledge_is_accepted()
+        {
+            var validator = Started(Vector3.zero, new FakeProbe());
+            var top = new ClimbSettings().climbMaxHeight;
+
+            for (var i = 1; i <= 6; i++)
+                Assert.IsTrue(validator.Validate(new Vector3(0f, top * i / 6f, 0f), 0.1d * i, LocomotionStateId.Climb).Accepted, "sample " + i);
+        }
+
+        [Test]
+        public void A_climb_claim_cannot_keep_rising_past_the_highest_ledge()
+        {
+            var validator = Started(Vector3.zero, new FakeProbe());
+
+            var rejected = false;
+            for (var i = 1; i <= 20 && !rejected; i++)
+            {
+                var verdict = validator.Validate(new Vector3(0f, 0.5f * i, 0f), 0.1d * i, LocomotionStateId.Climb);
+                rejected = !verdict.Accepted;
+                if (rejected) Assert.AreEqual(MovementViolation.Flying, verdict.Violation);
+            }
+            Assert.IsTrue(rejected, "a climb claim rose without a ceiling");
+        }
+
+        [Test]
+        public void A_climb_claim_above_the_airborne_ceiling_is_rejected_whatever_the_ledge_height()
+        {
+            var validator = Started(Vector3.zero, new FakeProbe { Ground = false }, Walk);
+            var limits = Limits();
+
+            validator.Validate(new Vector3(0f, limits.MaxAirborneRise - 0.1f, 0f), 1d, LocomotionStateId.Jump);
+            var rejected = false;
+            for (var i = 1; i <= 8 && !rejected; i++)
+                rejected = !validator.Validate(new Vector3(0f, limits.MaxAirborneRise + 0.5f * i, 0f), 1d + 0.1d * i, LocomotionStateId.Climb).Accepted;
+            Assert.IsTrue(rejected);
+        }
+
+        // ---- sampling a body that does not move ----
+
+        [Test]
+        public void A_body_hanging_still_in_the_air_is_flagged_without_any_new_position()
+        {
+            var validator = Started(new Vector3(0f, 5f, 0f), new FakeProbe { Ground = false }, LocomotionStateId.Fall);
+            var tuning = new MovementTuning();
+
+            Assert.IsTrue(validator.Hold(0.5d, LocomotionStateId.Fall).Accepted);
+            var verdict = validator.Hold(tuning.hoverGraceSeconds + 0.6d, LocomotionStateId.Fall);
+
+            Assert.AreEqual(MovementOutcome.Rejected, verdict.Outcome);
+            Assert.AreEqual(MovementViolation.Hover, verdict.Violation);
+            Assert.AreEqual(new Vector3(0f, 5f, 0f), verdict.Position);
+            Assert.IsTrue(validator.IsCorrecting);
+        }
+
+        [Test]
+        public void A_still_body_claiming_to_stand_with_no_ground_under_it_is_flagged()
+        {
+            var validator = Started(new Vector3(0f, 5f, 0f), new FakeProbe { Ground = false }, Walk);
+
+            validator.Hold(0.1d, Walk);
+            Assert.IsFalse(validator.Hold(1.5d, Walk).Accepted);
+        }
+
+        [Test]
+        public void A_still_body_standing_on_ground_is_never_flagged()
+        {
+            var validator = Started(Vector3.zero, new FakeProbe { Ground = true });
+
+            for (var i = 1; i <= 100; i++)
+                Assert.IsTrue(validator.Hold(0.5d * i, Walk).Accepted, "tick " + i);
+        }
+
+        [Test]
+        public void Holding_does_not_credit_time_towards_the_next_move()
+        {
+            var validator = Started(Vector3.zero, new FakeProbe { Ground = true });
+            for (var i = 1; i <= 20; i++) validator.Hold(0.1d * i, Walk);
+
+            // The credit is the time since the last accepted move (capped), not the holds in between: 12 m in
+            // 2 s is within sprint speed, an immediate further 18 m is not.
+            Assert.IsTrue(validator.Validate(new Vector3(0f, 0f, 12f), 2d, Walk).Accepted);
+            Assert.IsFalse(validator.Validate(new Vector3(0f, 0f, 30f), 2.05d, Walk).Accepted);
+        }
+
+        // ---- unknown state ----
+
+        [Test]
+        public void An_unknown_state_counts_as_airborne_for_the_hover_rule()
+        {
+            var validator = Started(new Vector3(0f, 2f, 0f), new FakeProbe { Ground = true }, Walk);
+
+            MovementVerdict verdict = default;
+            for (var i = 1; i <= 15; i++)
+            {
+                verdict = validator.Validate(new Vector3(0f, 2f, 0.3f * i), 0.1d * i, null);
+                if (!verdict.Accepted) break;
+            }
+
+            Assert.IsFalse(verdict.Accepted);
+            Assert.AreEqual(MovementViolation.Hover, verdict.Violation);
+        }
+
+        [Test]
+        public void A_still_body_with_no_published_state_is_flagged_as_hovering()
+        {
+            var validator = Started(new Vector3(0f, 2f, 0f), new FakeProbe { Ground = true }, Walk);
+
+            validator.Hold(0.1d, null);
+            Assert.IsFalse(validator.Hold(1.5d, null).Accepted);
+        }
+    }
+}

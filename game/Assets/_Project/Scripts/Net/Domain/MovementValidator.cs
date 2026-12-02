@@ -43,14 +43,23 @@ namespace HexFall.Net
     //  - Movement beyond that allowance is not free: it spends an error budget of positionSlack metres that
     //    refills at errorRecoveryPerSecond. One lag spike fits; sustained over-speed empties it in a few samples.
     //  - A state's limit stays valid for stateGraceSeconds after it is left (a slide decelerating into a crouch).
-    //  - Altitude: while the claim is airborne (or unknown) the body may be at most MaxAirborneRise above where
-    //    it last stood on the ground (jump, or the highest launch). While airborne it must also make progress:
-    //    staying inside hoverBandMeters of where it last moved for hoverGraceSeconds is hovering. Climb is a
-    //    ground claim: scripted, exempt from both. The server has no level geometry, so "ground" is what the
-    //    owner claims; the budget bounds what a lie can gain (see MovementLimits.MaxAirborneRise).
-    //  - A discontinuous move is accepted only when the owner declared it (DeclareTeleport), the sample lands
+    //  - Altitude: while the claim is airborne (or unknown, which counts as airborne) the body may be at most
+    //    MaxAirborneRise above where it last stood on confirmed ground (jump, or the highest launch). While
+    //    airborne it must also make progress: staying inside hoverBandMeters of where it last moved for
+    //    hoverGraceSeconds is hovering. Hold judges that clock for a body whose position did not change.
+    //  - Ground is confirmed by the server, not claimed: with an IGroundProbe a Grounded/Crouch/Slide claim only
+    //    counts as standing when the probe finds ground within groundContactTolerance under the position; only
+    //    then does the altitude reference move up. A grounded claim the probe cannot confirm is judged as
+    //    airborne (rise ceiling, hover), so it cannot climb or glide. Without a probe the claim is trusted.
+    //  - A Climb claim is scripted and exempt from hover, but rises at most MaxClimbRise (the highest ledge the
+    //    climb system grabs plus the error budget) above where it began and never above the airborne ceiling
+    //    plus that rise; it does not move the altitude reference, the ground confirmed afterwards does.
+    //  - A discontinuous move is accepted only when the owner declared it (DeclareTeleport; the caller has
+    //    already checked it against the registered rune circles, see TeleportAuthorizer), the sample lands
     //    on the declared destination, it is within teleportMaxRange of the last accepted position and the
     //    previous accepted teleport is at least teleportMinCooldown old. A declaration covers one arrival.
+    //  - The server places a player itself (PlaceAt, the spawn slot): that opens a correction towards the slot
+    //    with a longer first wait, so the owner's own placement lands on it without a declaration or a strike.
     //  - A rejection opens one correction: the baseline stays at the last accepted position (the target the
     //    owner is sent to), further samples are Ignored until one lands within correctionLandTolerance of it,
     //    so one incident is one strike. A correction that does not land within correctionTimeoutSeconds is
@@ -58,6 +67,7 @@ namespace HexFall.Net
     public sealed class MovementValidator
     {
         private readonly MovementLimits _limits;
+        private readonly IGroundProbe _probe;
         private Vector3 _lastPosition;
         private double _lastTime;
         private bool _hasBaseline;
@@ -78,14 +88,20 @@ namespace HexFall.Net
         private float _anchorY;
         private double _progressTime;
 
+        private bool _climbing;
+        private float _climbBaseY;
+
         private bool _correcting;
         private Vector3 _correctionTarget;
         private double _correctionTime;
+        private float _correctionWindow;
         private bool _correctionResent;
 
-        public MovementValidator(MovementLimits limits)
+        // probe confirms grounded claims against the level (see class comment); null trusts them.
+        public MovementValidator(MovementLimits limits, IGroundProbe probe = null)
         {
             _limits = limits;
+            _probe = probe;
         }
 
         public bool HasBaseline => _hasBaseline;
@@ -109,7 +125,21 @@ namespace HexFall.Net
             _debt = 0f;
             _groundY = position.y;
             _wasAirborne = false;
+            _climbing = false;
             _correcting = false;
+        }
+
+        // The server puts the player at position (its spawn slot): the baseline is the slot and a correction
+        // towards it opens, without a strike. Samples elsewhere are ignored until the owner lands on the slot
+        // (its own placement does) or, after placementTimeoutSeconds, the slot is sent to it like a correction.
+        public void PlaceAt(Vector3 position, double time)
+        {
+            Reset(position, time);
+            _correcting = true;
+            _correctionTarget = position;
+            _correctionTime = time;
+            _correctionWindow = _limits.Tuning.placementTimeoutSeconds;
+            _correctionResent = false;
         }
 
         // The owner announced a discontinuous move to destination (a rune-circle teleport or its spawn
@@ -162,31 +192,78 @@ namespace HexFall.Net
             if (debt > tuning.positionSlack)
                 return Reject(verticalExcess > horizontalExcess ? MovementViolation.VerticalSpeed : MovementViolation.HorizontalSpeed, time);
 
-            var airborne = state == LocomotionStateId.Jump || state == LocomotionStateId.Fall;
-            if ((airborne || state == null) && position.y - _groundY > _limits.MaxAirborneRise)
+            var confirmed = ConfirmsGround(position, state);
+            var airborne = IsAirborne(state, confirmed);
+            if (airborne && position.y - _groundY > _limits.MaxAirborneRise)
                 return Reject(MovementViolation.Flying, time);
 
-            var anchorY = _anchorY;
-            var progressTime = _progressTime;
-            if (airborne)
-            {
-                if (!_wasAirborne || Mathf.Abs(position.y - anchorY) >= tuning.hoverBandMeters)
-                {
-                    anchorY = position.y;
-                    progressTime = time;
-                }
-                else if (time - progressTime > tuning.hoverGraceSeconds)
-                {
-                    return Reject(MovementViolation.Hover, time);
-                }
-            }
+            var climbing = state == LocomotionStateId.Climb;
+            var climbBase = _climbing ? _climbBaseY : _lastPosition.y;
+            if (climbing && (position.y - climbBase > _limits.MaxClimbRise ||
+                             position.y - _groundY > _limits.MaxAirborneRise + _limits.MaxClimbRise))
+                return Reject(MovementViolation.Flying, time);
+
+            if (HoverViolated(airborne, position.y, time))
+                return Reject(MovementViolation.Hover, time);
 
             _debt = debt;
-            _anchorY = anchorY;
-            _progressTime = progressTime;
-            _wasAirborne = airborne;
-            if (MovementLimits.IsGroundedClaim(state)) _groundY = position.y;
+            _climbing = climbing;
+            _climbBaseY = climbBase;
+            if (confirmed) _groundY = position.y;
             return Accept(position, time);
+        }
+
+        // The body did not move since the last sample (the caller skips unchanged positions so a quiet link is
+        // not read as a long stride). Nothing is credited towards the next move: only the hover clock runs, on
+        // the last accepted position. While a correction is pending the caller must keep calling Validate.
+        public MovementVerdict Hold(double time, LocomotionStateId? state)
+        {
+            if (!_hasBaseline) return new MovementVerdict(true, _lastPosition, MovementViolation.None);
+            if (_correcting) return new MovementVerdict(MovementOutcome.Ignored, _correctionTarget, MovementViolation.None);
+
+            var airborne = IsAirborne(state, ConfirmsGround(_lastPosition, state));
+            if (HoverViolated(airborne, _lastPosition.y, time)) return Reject(MovementViolation.Hover, time);
+            return new MovementVerdict(true, _lastPosition, MovementViolation.None);
+        }
+
+        // A grounded claim (Grounded, Crouch, Slide) is confirmed when ground lies within groundContactTolerance
+        // under the position. Climb and airborne claims are not ground claims. No probe: the claim stands.
+        private bool ConfirmsGround(Vector3 position, LocomotionStateId? state)
+        {
+            if (state == null || state == LocomotionStateId.Climb || !MovementLimits.IsGroundedClaim(state)) return false;
+            if (_probe == null) return true;
+            var found = _probe.Probe(position);
+            return found.Hit && position.y - found.GroundY <= _limits.Tuning.groundContactTolerance;
+        }
+
+        // Unknown state, a jump or a fall, and a grounded claim the server could not confirm.
+        private static bool IsAirborne(LocomotionStateId? state, bool groundConfirmed) =>
+            state == null || state == LocomotionStateId.Jump || state == LocomotionStateId.Fall ||
+            (state != LocomotionStateId.Climb && !groundConfirmed);
+
+        // Airborne, the body must leave a hoverBandMeters band within hoverGraceSeconds. Tracks that clock;
+        // true when it ran out.
+        private bool HoverViolated(bool airborne, float y, double time)
+        {
+            if (!airborne)
+            {
+                _wasAirborne = false;
+                return false;
+            }
+
+            var tuning = _limits.Tuning;
+            if (!_wasAirborne || Mathf.Abs(y - _anchorY) >= tuning.hoverBandMeters)
+            {
+                _anchorY = y;
+                _progressTime = time;
+            }
+            else if (time - _progressTime > tuning.hoverGraceSeconds)
+            {
+                return true;
+            }
+
+            _wasAirborne = true;
+            return false;
         }
 
         private MovementVerdict JudgeTeleport(Vector3 position, double time)
@@ -216,10 +293,11 @@ namespace HexFall.Net
                 return Accept(position, time);
             }
 
-            if (time - _correctionTime < tuning.correctionTimeoutSeconds)
+            if (time - _correctionTime < _correctionWindow)
                 return new MovementVerdict(MovementOutcome.Ignored, _correctionTarget, MovementViolation.None);
 
             _correctionTime = time;
+            _correctionWindow = tuning.correctionTimeoutSeconds;
             if (!_correctionResent)
             {
                 _correctionResent = true;
@@ -258,6 +336,7 @@ namespace HexFall.Net
             _correcting = true;
             _correctionTarget = _lastPosition;
             _correctionTime = time;
+            _correctionWindow = _limits.Tuning.correctionTimeoutSeconds;
             _correctionResent = false;
             _hasIntent = false;
             return new MovementVerdict(MovementOutcome.Rejected, _lastPosition, violation);
