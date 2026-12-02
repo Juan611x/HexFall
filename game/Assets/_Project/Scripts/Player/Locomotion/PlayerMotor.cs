@@ -76,8 +76,8 @@ namespace HexFall.Player.Locomotion
         // machine adopts it and the grounding the animator reads follows.
         public void Mirror(LocomotionSnapshot snapshot)
         {
+            if (!Machine.Mirror(snapshot)) return;
             IsGrounded = snapshot.Grounded;
-            Machine.Mirror(snapshot);
         }
 
         private void Awake()

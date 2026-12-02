@@ -1,9 +1,11 @@
+using System.Collections;
 using HexFall.Player.Locomotion;
 using NUnit.Framework;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace HexFall.Net.Tests
 {
@@ -24,8 +26,8 @@ namespace HexFall.Net.Tests
             return Object.Instantiate(prefab);
         }
 
-        [Test]
-        public void A_remote_copy_gets_a_hurtbox_that_follows_the_mirrored_body_height_and_an_owner_has_none()
+        [UnityTest]
+        public IEnumerator A_remote_copy_gets_a_hurtbox_that_follows_the_mirrored_body_height_and_an_owner_has_none()
         {
             var go = Spawn();
             try
@@ -51,7 +53,10 @@ namespace HexFall.Net.Tests
 
                 adapter.Apply(PlayerControlRules.Resolve(isSpawned: true, isOwner: true));
 
-                Assert.IsTrue(sync.Hurtbox == null || !sync.Hurtbox.enabled);
+                yield return null;
+
+                Assert.IsNull(sync.Hurtbox);
+                Assert.IsNull(go.GetComponent<CapsuleCollider>(), "the hurtbox collider is gone, not just disabled");
             }
             finally
             {
@@ -102,6 +107,52 @@ namespace HexFall.Net.Tests
                 Assert.AreEqual(go.transform.position.x, seen.x, 1e-4f);
                 Assert.AreEqual(go.transform.position.z, seen.z, 1e-4f);
                 Assert.AreEqual(90f, seenYaw, 1e-3f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void An_unpublished_snapshot_is_not_mirrored_but_a_published_one_is()
+        {
+            var go = Spawn();
+            try
+            {
+                var motor = go.GetComponent<PlayerMotor>();
+                var sync = go.GetComponent<NetworkLocomotionSync>();
+                var before = motor.Machine.Context.BodyHeight;
+
+                sync.Receive(default);
+
+                Assert.AreEqual(LocomotionStateId.Grounded, motor.Machine.Current);
+                Assert.AreEqual(before, motor.Machine.Context.BodyHeight, "the zeroed default did not overwrite the context");
+
+                sync.Receive(NetLocomotion.From(new LocomotionSnapshot(LocomotionStateId.Crouch, 0f, true, 0f, 1.1f, false, false, false)));
+                Assert.AreEqual(LocomotionStateId.Crouch, motor.Machine.Current);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void A_wild_state_byte_is_ignored_by_a_remote_copy()
+        {
+            var go = Spawn();
+            try
+            {
+                var motor = go.GetComponent<PlayerMotor>();
+                var wire = NetLocomotion.From(new LocomotionSnapshot(LocomotionStateId.Slide, 6f, true, 0f, 1.1f, false, false, false));
+                var sync = go.GetComponent<NetworkLocomotionSync>();
+                sync.Receive(wire);
+                wire.State = 250;
+
+                Assert.DoesNotThrow(() => sync.Receive(wire));
+
+                Assert.AreEqual(LocomotionStateId.Slide, motor.Machine.Current);
             }
             finally
             {

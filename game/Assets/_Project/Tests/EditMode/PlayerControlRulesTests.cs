@@ -91,5 +91,12 @@ namespace HexFall.UI.Tests
             Assert.IsFalse(PlayerControlRules.SyncsTeleport(isSpawned: true, isOwner: false, canCommit: true), "remote copy");
             Assert.IsFalse(PlayerControlRules.SyncsTeleport(isSpawned: true, isOwner: true, canCommit: false), "no authority");
         }
+
+        [Test]
+        public void An_instance_keeps_the_cursor_unless_a_network_is_about_to_decide_for_it()
+        {
+            Assert.IsTrue(PlayerControlRules.ControlsCursorBeforeSpawn(networkActive: false), "never spawns: offline full control");
+            Assert.IsFalse(PlayerControlRules.ControlsCursorBeforeSpawn(networkActive: true), "spawn decides who owns the cursor");
+        }
     }
 }

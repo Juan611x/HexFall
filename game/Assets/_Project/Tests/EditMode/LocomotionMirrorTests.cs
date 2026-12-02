@@ -92,5 +92,29 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(1.1f, snapshot.BodyHeight, 1e-4f);
             Assert.IsTrue(snapshot.ClimbOverPhase);
         }
+
+        [Test]
+        public void A_snapshot_with_an_unknown_state_is_ignored_whole_without_throwing()
+        {
+            var machine = NewMachine();
+            machine.Mirror(Snapshot(LocomotionStateId.Slide, planarSpeed: 6f, bodyHeight: 1.1f));
+            var raised = 0;
+            machine.StateChanged += (_, __) => raised++;
+
+            var accepted = true;
+            Assert.DoesNotThrow(() => accepted = machine.Mirror(Snapshot((LocomotionStateId)99, planarSpeed: 1f, bodyHeight: 9f)));
+
+            Assert.IsFalse(accepted);
+            Assert.AreEqual(LocomotionStateId.Slide, machine.Current);
+            Assert.AreEqual(6f, machine.Context.PlanarSpeed, 1e-4f, "context untouched too");
+            Assert.AreEqual(1.1f, machine.Context.BodyHeight, 1e-4f);
+            Assert.AreEqual(0, raised);
+        }
+
+        [Test]
+        public void A_valid_snapshot_reports_that_it_was_adopted()
+        {
+            Assert.IsTrue(NewMachine().Mirror(Snapshot(LocomotionStateId.Fall)));
+        }
     }
 }

@@ -53,9 +53,12 @@ namespace HexFall.Net
         }
 
         // Applies a published snapshot to this copy.
+        // Ignores a value the owner has not published yet (the variable's default) and one whose state is
+        // unknown (owner-writable data is not trusted): the copy keeps what it shows.
         public void Receive(NetLocomotion wire)
         {
             Resolve();
+            if (!wire.IsPublished || !wire.HasKnownState) return;
             var snapshot = wire.ToSnapshot();
             _targetHeight = snapshot.BodyHeight > 0f ? snapshot.BodyHeight : _targetHeight;
             if (_motor != null) _motor.Mirror(snapshot);

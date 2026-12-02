@@ -34,6 +34,10 @@ namespace HexFall.Net
             return new PlayerControl(local, local, local);
         }
 
+        // Before spawn decides, an instance created while a network is running may be someone else's copy, so
+        // it must not lock the cursor; one with no network running will never spawn and is a plain local player.
+        public static bool ControlsCursorBeforeSpawn(bool networkActive) => !networkActive;
+
         // An instance that held control (and with it the cursor) and no longer reads input must give the
         // cursor back; a copy that never had control never touched it.
         public static bool ReleasesCursor(bool hadControl, PlayerControl next) => hadControl && !next.ReadsInput;

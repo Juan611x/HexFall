@@ -29,11 +29,14 @@ namespace HexFall.Net
         private bool _placed;
 
         // Runs before the reader's own OnEnable (execution order), so a copy that is not ours never locks the
-        // cursor before spawn decides who owns it.
+        // cursor before spawn decides who owns it. With no network running the wizard never spawns and keeps
+        // the offline behaviour (full control, cursor included).
         private void Awake()
         {
+            var manager = NetworkManager.Singleton;
+            var networkActive = manager != null && manager.IsListening;
             var reader = GetComponent<PlayerInputReader>();
-            if (reader != null) reader.ControlsCursor = false;
+            if (reader != null) reader.ControlsCursor = PlayerControlRules.ControlsCursorBeforeSpawn(networkActive);
         }
 
         // Applies a control decision to the player-side components.

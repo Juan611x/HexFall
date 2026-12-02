@@ -17,6 +17,7 @@ namespace HexFall.Net
         private const byte OverPhaseFlag = 2;
         private const byte OverDropFlag = 4;
         private const byte LandedOverFlag = 8;
+        private const byte PublishedFlag = 16;
 
         public byte State;
         public byte Flags;
@@ -26,7 +27,7 @@ namespace HexFall.Net
 
         public static NetLocomotion From(LocomotionSnapshot snapshot)
         {
-            byte flags = 0;
+            byte flags = PublishedFlag;
             if (snapshot.Grounded) flags |= GroundedFlag;
             if (snapshot.ClimbOverPhase) flags |= OverPhaseFlag;
             if (snapshot.ClimbOverDrop) flags |= OverDropFlag;
@@ -40,6 +41,13 @@ namespace HexFall.Net
                 Height = Quantize(snapshot.BodyHeight, HeightStep),
             };
         }
+
+        // False until the owner's first publish: a network variable starts as default(NetLocomotion), which
+        // would otherwise read as a zero-height, airborne body and be mirrored at spawn.
+        public bool IsPublished => (Flags & PublishedFlag) != 0;
+
+        // The state byte is written by the owner, so it is checked before it becomes a LocomotionStateId.
+        public bool HasKnownState => Enum.IsDefined(typeof(LocomotionStateId), (int)State);
 
         public LocomotionSnapshot ToSnapshot() => new LocomotionSnapshot((LocomotionStateId)State, Speed * SpeedStep,
             (Flags & GroundedFlag) != 0, Landing * LandingStep, Height * HeightStep,

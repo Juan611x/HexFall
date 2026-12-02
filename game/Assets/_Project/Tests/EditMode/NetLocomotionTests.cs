@@ -68,5 +68,34 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(0f, back.LastLandingSpeed);
             Assert.AreEqual(0f, back.BodyHeight);
         }
+
+        [Test]
+        public void A_default_value_is_unpublished_and_a_converted_snapshot_is_published()
+        {
+            Assert.IsFalse(default(NetLocomotion).IsPublished);
+            Assert.IsTrue(NetLocomotion.From(Snapshot()).IsPublished);
+            Assert.IsFalse(NetLocomotion.From(Snapshot()).Equals(default(NetLocomotion)));
+        }
+
+        [Test]
+        public void The_published_marker_does_not_disturb_the_other_flags()
+        {
+            var back = NetLocomotion.From(Snapshot(grounded: false, overPhase: true)).ToSnapshot();
+
+            Assert.IsFalse(back.Grounded);
+            Assert.IsTrue(back.ClimbOverPhase);
+            Assert.IsFalse(back.ClimbOverDrop);
+        }
+
+        [Test]
+        public void Only_registered_states_are_known()
+        {
+            foreach (LocomotionStateId state in System.Enum.GetValues(typeof(LocomotionStateId)))
+                Assert.IsTrue(NetLocomotion.From(Snapshot(state)).HasKnownState, state.ToString());
+
+            var wild = NetLocomotion.From(Snapshot());
+            wild.State = 200;
+            Assert.IsFalse(wild.HasKnownState);
+        }
     }
 }
