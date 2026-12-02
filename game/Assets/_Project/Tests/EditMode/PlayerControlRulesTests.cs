@@ -60,5 +60,36 @@ namespace HexFall.UI.Tests
             Assert.IsFalse(PlayerControlRules.ReleasesCursor(hadControl: true, next: owner));
             Assert.IsFalse(PlayerControlRules.ReleasesCursor(hadControl: false, next: owner));
         }
+
+        [Test]
+        public void Owner_and_offline_players_run_the_owner_only_systems()
+        {
+            foreach (var spawned in new[] { false, true })
+            {
+                var control = PlayerControlRules.Resolve(isSpawned: spawned, isOwner: true);
+
+                Assert.IsTrue(control.RunsOwnerSystems);
+                Assert.IsFalse(control.MirrorsNetworkState);
+            }
+            Assert.IsTrue(PlayerControlRules.Resolve(isSpawned: false, isOwner: false).RunsOwnerSystems);
+        }
+
+        [Test]
+        public void A_remote_copy_skips_the_owner_only_systems_and_mirrors_the_network_state()
+        {
+            var control = PlayerControlRules.Resolve(isSpawned: true, isOwner: false);
+
+            Assert.IsFalse(control.RunsOwnerSystems);
+            Assert.IsTrue(control.MirrorsNetworkState);
+        }
+
+        [Test]
+        public void Only_the_owner_of_a_spawned_player_that_can_commit_syncs_a_teleport()
+        {
+            Assert.IsTrue(PlayerControlRules.SyncsTeleport(isSpawned: true, isOwner: true, canCommit: true));
+            Assert.IsFalse(PlayerControlRules.SyncsTeleport(isSpawned: false, isOwner: true, canCommit: true), "offline");
+            Assert.IsFalse(PlayerControlRules.SyncsTeleport(isSpawned: true, isOwner: false, canCommit: true), "remote copy");
+            Assert.IsFalse(PlayerControlRules.SyncsTeleport(isSpawned: true, isOwner: true, canCommit: false), "no authority");
+        }
     }
 }

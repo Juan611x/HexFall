@@ -56,6 +56,10 @@ namespace HexFall.Player.Locomotion
 
         // The animation's own foot positions of this frame in world space (before any IK correction);
         // false until the humanoid IK pass has reported once.
+        // False on a copy of another player: the crosshair belongs to the local camera, so the aim falls
+        // back to straight ahead.
+        public bool AimsWithLocalCamera { get; set; } = true;
+
         public bool TryGetAnimatedFeet(out Vector3 left, out Vector3 right)
         {
             left = _animatedLeftFoot;
@@ -145,7 +149,7 @@ namespace HexFall.Player.Locomotion
         private void PlaceAimTarget()
         {
             if (aimTarget == null) return;
-            var cam = Camera.main;
+            var cam = AimsWithLocalCamera ? Camera.main : null;
             if (cam == null)
             {
                 aimTarget.position = transform.position + transform.forward * aimDistance;

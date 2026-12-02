@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HexFall.Player;
 using HexFall.Player.Locomotion;
 using Unity.Cinemachine;
 using Unity.Netcode;
@@ -55,13 +56,55 @@ namespace HexFall.Net
             SetEnabled<PlayerMotor>(control.SimulatesMotor);
             var controller = GetComponent<CharacterController>();
             if (controller != null) controller.enabled = control.SimulatesMotor;
+
+            ApplyOwnerSystems(control.RunsOwnerSystems);
+            var ik = GetComponent<PlayerIKDriver>();
+            if (ik != null) ik.AimsWithLocalCamera = control.RunsOwnerSystems;
+            var sync = GetComponent<NetworkLocomotionSync>();
+            if (sync != null) sync.SetMirroring(control.MirrorsNetworkState);
+        }
+
+        // Systems that act for the player in front of the screen. A remote copy keeps the animator bridge and
+        // IK (they show the mirrored state) but not combat, spells, pickups, vitals or the HUD bindings (they
+        // would read the local camera and bind the local HUD to another player). Locomotion sounds stay off
+        // too: their sources are 2D, so a remote step would play at full volume whatever the distance.
+        private void ApplyOwnerSystems(bool runs)
+        {
+            SetAllEnabled<PlayerCombat>(runs);
+            SetAllEnabled<PlayerVitals>(runs);
+            SetAllEnabled<SpellInteractor>(runs);
+            SetAllEnabled<InteractPromptHud>(runs);
+            SetAllEnabled<SpellRingHud>(runs);
+            SetAllEnabled<MagicShield>(runs);
+            SetAllEnabled<WizardSfx>(runs);
+            SetAllEnabled<ActionAnimatorBridge>(runs);
+            SetAllEnabled<PlayerFootsteps>(runs);
+            SetAllEnabled<PlayerLandings>(runs);
+            SetAllEnabled<PlayerSlideScrape>(runs);
+        }
+
+        private void SetAllEnabled<T>(bool enabled) where T : Behaviour
+        {
+            foreach (var component in GetComponentsInChildren<T>(true)) component.enabled = enabled;
         }
 
         public override void OnNetworkSpawn()
         {
             if (IsServer) _slot.Value = FirstFreeSlot();
             _slot.OnValueChanged += OnSlotChanged;
+            var motor = GetComponent<PlayerMotor>();
+            if (motor != null) motor.Teleported += OnTeleported;
             ApplyCurrent();
+        }
+
+        // The seam between the Player assembly (which knows nothing of Netcode) and the synced transform: a
+        // discontinuous move by the owner is announced as a teleport so remote copies do not interpolate.
+        private void OnTeleported(Vector3 position, Quaternion rotation)
+        {
+            var syncedTransform = GetComponent<NetworkTransform>();
+            var canCommit = syncedTransform != null && syncedTransform.CanCommitToTransform;
+            if (PlayerControlRules.SyncsTeleport(IsSpawned, IsOwner, canCommit))
+                syncedTransform.Teleport(position, rotation, transform.localScale);
         }
 
         private int FirstFreeSlot()
@@ -85,21 +128,20 @@ namespace HexFall.Net
             if (!IsOwner || _placed || _slot.Value == NoSlot) return;
             _placed = true;
 
+            // The motor announces the teleport and OnTeleported replicates it.
             var motor = GetComponent<PlayerMotor>();
             if (motor != null)
             {
                 motor.Teleport(SpawnLayout.PositionForSlot(_slot.Value, spawnSlots, spawnRadius, spawnCentre),
                     SpawnLayout.YawForSlot(_slot.Value, spawnSlots));
             }
-
-            var syncedTransform = GetComponent<NetworkTransform>();
-            if (syncedTransform != null && syncedTransform.CanCommitToTransform)
-                syncedTransform.Teleport(transform.position, transform.rotation, transform.localScale);
         }
 
         public override void OnNetworkDespawn()
         {
             _slot.OnValueChanged -= OnSlotChanged;
+            var motor = GetComponent<PlayerMotor>();
+            if (motor != null) motor.Teleported -= OnTeleported;
             _placed = false;
             ReleaseCamera();
         }

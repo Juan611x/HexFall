@@ -1,3 +1,4 @@
+using System;
 using HexFall.World.RuneCircles;
 using UnityEngine;
 
@@ -25,12 +26,18 @@ namespace HexFall.Player.Locomotion
         private float _feetOffset;
         private float _height;
 
+        // Raised after the body was placed discontinuously (rune circle, spawn placement) with its new pose,
+        // so a network layer can teleport the synced transform instead of interpolating across the jump.
+        public event Action<Vector3, Quaternion> Teleported;
+
         public LocomotionMachine Machine { get; private set; }
         public bool IsGrounded { get; private set; }
         public LayerMask GroundLayers => groundLayers;
         public float InputMagnitude { get; private set; }
         // The last ledge measured; only refreshed when a jump could start a climb. Used by the gizmos.
         public LedgeMeasurement LastLedge { get; private set; }
+
+        public float CapsuleResizeSpeed => capsuleResizeSpeed;
 
         public float GravityMagnitude => -settings.gravity;
         public float FacingYaw => transform.eulerAngles.y;
@@ -61,7 +68,16 @@ namespace HexFall.Player.Locomotion
             Machine.Teleport(origin, yaw, IsGrounded);
             _look.AddYaw(turn);
             CameraWarp.Warp(_look.CameraTarget, delta);
+            Teleported?.Invoke(transform.position, transform.rotation);
             return true;
+        }
+
+        // A copy that does not simulate (see NetworkPlayerControl) shows what the owner published: the
+        // machine adopts it and the grounding the animator reads follows.
+        public void Mirror(LocomotionSnapshot snapshot)
+        {
+            IsGrounded = snapshot.Grounded;
+            Machine.Mirror(snapshot);
         }
 
         private void Awake()
