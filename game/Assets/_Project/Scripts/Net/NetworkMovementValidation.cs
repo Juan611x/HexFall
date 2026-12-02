@@ -16,8 +16,11 @@ namespace HexFall.Net
     //    destination is also what range and cooldown are judged against.
     //  - The host's own player is not validated by default (ValidateHost): its owner is the server, there is
     //    nobody remote to correct, and a correction would fight local play.
-    //  - Violations are counted and logged. StrikeLimit only raises StrikeLimitReached; kicking belongs to
-    //    the match lifecycle (T8), not here.
+    //  - One incident is one violation: the validator opens a correction on a rejection and ignores samples
+    //    until the owner lands on the target (resending once if it does not), so the samples already in flight
+    //    when the owner is told to go back add no strikes. Violations are counted and logged. StrikeLimit only
+    //    raises StrikeLimitReached; kicking belongs to the match lifecycle (T8), not here.
+    //  - CorrectRpc is server-invoked only: without that permission any client could rubber-band any player.
     [DisallowMultipleComponent]
     public sealed class NetworkMovementValidation : NetworkBehaviour
     {
@@ -26,8 +29,6 @@ namespace HexFall.Net
         [SerializeField] private bool validateHost;
         [Tooltip("Violations after which StrikeLimitReached is raised once. 0 never raises it. Nothing is kicked here.")]
         [SerializeField] private int strikeLimit = 5;
-        [Tooltip("Seconds between two corrections for the same player: samples already in flight when the owner is told to go back would otherwise each trigger one.")]
-        [SerializeField] private float correctionInterval = 0.5f;
 
         private PlayerMotor _motor;
         private NetworkLocomotionSync _sync;
@@ -35,7 +36,6 @@ namespace HexFall.Net
         private bool _correcting;
         private bool _hasLastSample;
         private Vector3 _lastSample;
-        private double _lastCorrectionTime = double.NegativeInfinity;
 
         public bool ValidateHost
         {
@@ -94,7 +94,9 @@ namespace HexFall.Net
             var position = transform.position;
             // The replicated position only changes when the owner's update arrives; sampling just those keeps a
             // quiet link from being read as standing still and a late burst from being read as one fast tick.
-            if (_hasLastSample && position == _lastSample) return;
+            // While a correction is pending the unchanged position is sampled every tick: a dropped correction
+            // leaves the owner standing where it was, and only the validator's timeout can resend it.
+            if (_hasLastSample && position == _lastSample && !_validator.IsCorrecting) return;
             _hasLastSample = true;
             _lastSample = position;
 
@@ -103,26 +105,33 @@ namespace HexFall.Net
 
             var now = NetworkManager.ServerTime.Time;
             var verdict = _validator.Validate(position, now, state);
-            if (verdict.Accepted) return;
-
-            if (now - _lastCorrectionTime < correctionInterval) return;
-            _lastCorrectionTime = now;
-            Violations++;
-            Debug.LogWarning($"Movement violation ({verdict.Violation}) by client {OwnerClientId}: " +
-                $"{position} is not reachable from {verdict.Position}; correcting (violation {Violations}).", this);
-            CorrectRpc(verdict.Position);
-            if (strikeLimit > 0 && Violations == strikeLimit) StrikeLimitReached?.Invoke(OwnerClientId, Violations);
+            switch (verdict.Outcome)
+            {
+                case MovementOutcome.Rejected:
+                    Violations++;
+                    Debug.LogWarning($"Movement violation ({verdict.Violation}) by client {OwnerClientId}: " +
+                        $"{position} is not reachable from {verdict.Position}; correcting (violation {Violations}).", this);
+                    CorrectRpc(verdict.Position);
+                    if (strikeLimit > 0 && Violations == strikeLimit) StrikeLimitReached?.Invoke(OwnerClientId, Violations);
+                    break;
+                case MovementOutcome.Resend:
+                    // The correction did not land: send it again, it is still the same incident.
+                    CorrectRpc(verdict.Position);
+                    break;
+            }
         }
 
         // Owner side: puts the body back where the server last accepted it. The motor's own teleport also
         // re-teleports the NetworkTransform, so every copy follows without interpolating across the jump.
-        [Rpc(SendTo.Owner)]
+        // Forced, so a correction is not swallowed while the owner is climbing (the climb is left).
+        // Server-only invoke permission: the default (Everyone) would let any client move any player.
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
         private void CorrectRpc(Vector3 position)
         {
             if (_motor == null) return;
             var feet = position + (_motor.FeetPosition - transform.position);
             _correcting = true;
-            try { _motor.Teleport(feet, _motor.FacingYaw); }
+            try { _motor.ForceTeleport(feet, _motor.FacingYaw); }
             finally { _correcting = false; }
         }
 

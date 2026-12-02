@@ -47,7 +47,9 @@ namespace HexFall.Net
         public bool IsPublished => (Flags & PublishedFlag) != 0;
 
         // The state byte is written by the owner, so it is checked before it becomes a LocomotionStateId.
-        public bool HasKnownState => Enum.IsDefined(typeof(LocomotionStateId), (int)State);
+        // The states are the contiguous values 0..Climb (a test walks the enum to keep this in step); a range
+        // check, since Enum.IsDefined boxes on every call and this runs on every network tick.
+        public bool HasKnownState => State <= (byte)LocomotionStateId.Climb;
 
         public LocomotionSnapshot ToSnapshot() => new LocomotionSnapshot((LocomotionStateId)State, Speed * SpeedStep,
             (Flags & GroundedFlag) != 0, Landing * LandingStep, Height * HeightStep,

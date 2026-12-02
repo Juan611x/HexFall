@@ -96,6 +96,8 @@ namespace HexFall.UI.Tests
             var wild = NetLocomotion.From(Snapshot());
             wild.State = 200;
             Assert.IsFalse(wild.HasKnownState);
+            wild.State = (byte)(System.Enum.GetValues(typeof(LocomotionStateId)).Length);
+            Assert.IsFalse(wild.HasKnownState, "the first value past the last state is unknown");
         }
     }
 }

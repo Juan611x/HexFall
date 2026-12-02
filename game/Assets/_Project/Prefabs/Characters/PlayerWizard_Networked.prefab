@@ -195,14 +195,19 @@ MonoBehaviour:
   tuning:
     speedTolerance: 0.25
     positionSlack: 0.5
-    maxGapSeconds: 1
+    errorRecoveryPerSecond: 0.25
+    maxGapSeconds: 3
     minSampleSeconds: 0.02
     stateGraceSeconds: 0.5
     maxLaunchHeight: 12
     teleportMaxRange: 60
-    teleportMinCooldown: 0.4
+    teleportMinCooldown: 0.25
     teleportArrivalTolerance: 0.25
     teleportIntentLifetime: 1
+    groundedSlope: 1
+    hoverGraceSeconds: 1
+    hoverBandMeters: 0.5
+    correctionLandTolerance: 0.5
+    correctionTimeoutSeconds: 1
   validateHost: 0
   strikeLimit: 5
-  correctionInterval: 0.5

@@ -116,5 +116,19 @@ namespace HexFall.UI.Tests
         {
             Assert.IsTrue(NewMachine().Mirror(Snapshot(LocomotionStateId.Fall)));
         }
+
+        [Test]
+        public void A_forced_teleport_leaves_a_climb_that_a_plain_teleport_cannot()
+        {
+            var machine = NewMachine();
+            machine.Mirror(Snapshot(LocomotionStateId.Climb, bodyHeight: 1.1f));
+
+            Assert.IsFalse(machine.Teleport(UnityEngine.Vector3.one, 0f, true), "a plain teleport is ignored while climbing");
+            Assert.AreEqual(LocomotionStateId.Climb, machine.Current);
+
+            Assert.IsTrue(machine.ForceTeleport(UnityEngine.Vector3.one, 0f, true));
+            Assert.AreEqual(LocomotionStateId.Grounded, machine.Current);
+            Assert.AreEqual(UnityEngine.Vector3.one, machine.Context.Position);
+        }
     }
 }

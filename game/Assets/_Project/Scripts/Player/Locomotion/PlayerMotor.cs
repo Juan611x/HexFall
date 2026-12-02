@@ -59,7 +59,15 @@ namespace HexFall.Player.Locomotion
         public bool Teleport(Vector3 position, float yaw)
         {
             if (Machine.Current == LocomotionStateId.Climb) return false;
+            return Place(position, yaw, force: false);
+        }
 
+        // The same placement for a move the server imposes (a movement correction): it does not wait for a
+        // climb to end, the climb is left as by any other teleport.
+        public bool ForceTeleport(Vector3 position, float yaw) => Place(position, yaw, force: true);
+
+        private bool Place(Vector3 position, float yaw, bool force)
+        {
             var origin = position - Vector3.up * _feetOffset;
             var turn = Mathf.DeltaAngle(transform.eulerAngles.y, yaw);
             var delta = origin - transform.position;
@@ -68,7 +76,8 @@ namespace HexFall.Player.Locomotion
             _controller.enabled = true;
 
             IsGrounded = CheckGround();
-            Machine.Teleport(origin, yaw, IsGrounded);
+            if (force) Machine.ForceTeleport(origin, yaw, IsGrounded);
+            else Machine.Teleport(origin, yaw, IsGrounded);
             _look.AddYaw(turn);
             CameraWarp.Warp(_look.CameraTarget, delta);
             Teleported?.Invoke(transform.position, transform.rotation);

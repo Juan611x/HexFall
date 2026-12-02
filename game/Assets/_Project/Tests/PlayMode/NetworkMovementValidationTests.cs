@@ -55,17 +55,31 @@ namespace HexFall.Net.Tests
         }
 
         [UnityTest]
-        public IEnumerator Normal_standing_is_accepted_and_an_injected_jump_is_corrected_back_to_the_owner()
+        public IEnumerator Normal_walking_is_accepted_and_an_injected_jump_is_corrected_back_to_the_owner()
         {
             NetworkObject player = null;
             yield return StartHost(p => player = p);
             var validation = player.GetComponent<NetworkMovementValidation>();
             validation.ValidateHost = true;
-            for (var i = 0; i < 30; i++) yield return null;
-            Assert.AreEqual(0, validation.Violations, "standing still is not a violation");
+            var controller = player.GetComponent<CharacterController>();
+            var start = player.transform.position;
+
+            // Walk for a while at a speed the locomotion allows (sprint is 6 m/s): every network tick must pass.
+            const float walkSpeed = 4f;
+            var walked = 0f;
+            var until = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < until)
+            {
+                var step = walkSpeed * Time.deltaTime;
+                controller.Move(Vector3.forward * step);
+                walked += step;
+                yield return null;
+            }
+            Assert.Greater(walked, 4f);
+            Assert.Greater((player.transform.position - start).magnitude, 4f, "the player did not actually move");
+            Assert.AreEqual(0, validation.Violations, "legitimate movement is not a violation");
 
             var before = player.transform.position;
-            var controller = player.GetComponent<CharacterController>();
             controller.enabled = false;
             player.transform.position = before + new Vector3(0f, 0f, 40f);
             controller.enabled = true;
