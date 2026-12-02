@@ -165,7 +165,6 @@ namespace HexFall.UI.Tests
 
             validator.Validate(new Vector3(0f, 1f, 0f), 0.1d, LocomotionStateId.Jump);
             validator.Validate(new Vector3(0f, 1.5f, 0f), 0.2d, LocomotionStateId.Fall);
-            validator.Validate(new Vector3(0f, 1.7f, 0f), 0.3d, null);
 
             Assert.AreEqual(0, probe.Probes);
         }
@@ -262,7 +261,7 @@ namespace HexFall.UI.Tests
         [Test]
         public void An_unknown_state_counts_as_airborne_for_the_hover_rule()
         {
-            var validator = Started(new Vector3(0f, 2f, 0f), new FakeProbe { Ground = true }, Walk);
+            var validator = Started(new Vector3(0f, 2f, 0f), new FakeProbe { Ground = false }, Walk);
 
             MovementVerdict verdict = default;
             for (var i = 1; i <= 15; i++)
@@ -276,12 +275,144 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void A_still_body_with_no_published_state_is_flagged_as_hovering()
+        public void A_still_body_with_no_published_state_and_no_ground_under_it_is_flagged_as_hovering()
         {
-            var validator = Started(new Vector3(0f, 2f, 0f), new FakeProbe { Ground = true }, Walk);
+            var validator = Started(new Vector3(0f, 2f, 0f), new FakeProbe { Ground = false }, Walk);
 
             validator.Hold(0.1d, null);
             Assert.IsFalse(validator.Hold(1.5d, null).Accepted);
+        }
+
+        // ---- T5d: placement never strikes ----
+
+        [Test]
+        public void A_silent_client_is_never_struck_for_a_placement_and_the_slot_is_resent_periodically()
+        {
+            var validator = new MovementValidator(Limits());
+            var slot = new Vector3(4f, 0f, 0f);
+            validator.PlaceAt(slot, 0d);
+            var tuning = new MovementTuning();
+
+            var resends = 0;
+            for (var i = 1; i <= 240; i++)
+            {
+                // The body never moves from where the server spawned it: the owner is still loading.
+                var verdict = validator.Validate(Vector3.zero, 0.5d * i, Walk);
+                Assert.AreNotEqual(MovementOutcome.Rejected, verdict.Outcome, "strike at " + 0.5d * i);
+                if (verdict.Outcome == MovementOutcome.Resend) resends++;
+            }
+
+            Assert.GreaterOrEqual(resends, 120d / tuning.placementResendSeconds - 2);
+            Assert.IsTrue(validator.IsCorrecting);
+            Assert.IsTrue(validator.Validate(slot, 121d, Walk).Accepted, "the owner lands whenever it finishes loading");
+        }
+
+        [Test]
+        public void A_client_that_moves_elsewhere_after_the_placement_wait_is_corrected_and_struck_like_any_other()
+        {
+            var validator = new MovementValidator(Limits());
+            validator.PlaceAt(new Vector3(4f, 0f, 0f), 0d);
+            var tuning = new MovementTuning();
+
+            validator.Validate(Vector3.zero, 0.1d, Walk);
+            var t = tuning.placementTimeoutSeconds + 0.5d;
+            Assert.AreEqual(MovementOutcome.Resend, validator.Validate(new Vector3(0f, 0f, 2f), t, Walk).Outcome);
+            var struck = validator.Validate(new Vector3(0f, 0f, 3f), t + tuning.correctionTimeoutSeconds + 0.1d, Walk);
+
+            Assert.AreEqual(MovementOutcome.Rejected, struck.Outcome);
+            Assert.AreEqual(MovementViolation.CorrectionIgnored, struck.Violation);
+        }
+
+        // ---- T5d: null state on solid ground ----
+
+        [Test]
+        public void A_still_body_on_confirmed_ground_with_no_published_state_is_not_hovering()
+        {
+            var validator = Started(new Vector3(0f, 2f, 0f), new FakeProbe { Ground = true, Below = 0.05f }, Walk);
+
+            for (var i = 1; i <= 40; i++)
+                Assert.IsTrue(validator.Hold(0.5d * i, null).Accepted, "tick " + i);
+        }
+
+        [Test]
+        public void A_walking_body_on_confirmed_ground_with_no_published_state_is_not_hovering()
+        {
+            var validator = Started(Vector3.zero, new FakeProbe { Ground = true, Below = 0.05f }, Walk);
+
+            for (var i = 1; i <= 40; i++)
+                Assert.IsTrue(validator.Validate(new Vector3(0f, 0f, 0.3f * i), 0.1d * i, null).Accepted, "sample " + i);
+        }
+
+        [Test]
+        public void A_body_hanging_in_the_air_with_no_published_state_is_still_flagged()
+        {
+            var validator = Started(new Vector3(0f, 5f, 0f), new FakeProbe { Ground = false }, Walk);
+
+            validator.Hold(0.1d, null);
+            var verdict = validator.Hold(1.5d, null);
+
+            Assert.AreEqual(MovementOutcome.Rejected, verdict.Outcome);
+            Assert.AreEqual(MovementViolation.Hover, verdict.Violation);
+        }
+
+        [Test]
+        public void No_published_state_over_ground_does_not_lift_the_rise_ceiling()
+        {
+            var validator = Started(Vector3.zero, new FakeProbe { Ground = true, Below = 0.05f }, Walk);
+
+            var rejected = false;
+            for (var i = 1; i <= 60 && !rejected; i++)
+            {
+                var verdict = validator.Validate(new Vector3(0f, 0.6f * i, 0.6f * i), 0.1d * i, null);
+                rejected = !verdict.Accepted;
+                if (rejected) Assert.AreEqual(MovementViolation.Flying, verdict.Violation);
+            }
+            Assert.IsTrue(rejected, "withholding the state climbed past the airborne ceiling");
+        }
+
+        // ---- T5d: a stalled link is not a hover ----
+
+        [Test]
+        public void An_airborne_link_stall_with_no_fresh_state_does_not_trip_hover_within_the_stall_credit()
+        {
+            var validator = Started(new Vector3(0f, 5f, 0f), new FakeProbe { Ground = false }, LocomotionStateId.Fall);
+            Assert.Greater(new MovementTuning().hoverStallCreditSeconds, 4d);
+
+            for (var i = 1; i <= 16; i++)
+                Assert.IsTrue(validator.Hold(0.25d * i, LocomotionStateId.Fall, false).Accepted, "stalled tick " + i);
+        }
+
+        [Test]
+        public void A_genuine_hover_with_fresh_state_arriving_is_flagged_after_the_grace()
+        {
+            var validator = Started(new Vector3(0f, 5f, 0f), new FakeProbe { Ground = false }, LocomotionStateId.Fall);
+
+            Assert.IsTrue(validator.Hold(0.5d, LocomotionStateId.Fall, true).Accepted);
+            var verdict = validator.Hold(1.6d, LocomotionStateId.Fall, true);
+
+            Assert.AreEqual(MovementViolation.Hover, verdict.Violation);
+        }
+
+        [Test]
+        public void A_link_that_stays_silent_past_the_stall_credit_is_judged_again()
+        {
+            var validator = Started(new Vector3(0f, 5f, 0f), new FakeProbe { Ground = false }, LocomotionStateId.Fall);
+
+            MovementVerdict verdict = default;
+            for (var i = 1; i <= 80 && verdict.Outcome == MovementOutcome.Accepted; i++)
+                verdict = validator.Hold(0.25d * i, LocomotionStateId.Fall, false);
+
+            Assert.AreEqual(MovementViolation.Hover, verdict.Violation, "a hover hidden behind withheld updates was never caught");
+        }
+
+        [Test]
+        public void The_hover_clock_resumes_where_the_stall_left_it_when_fresh_state_returns()
+        {
+            var validator = Started(new Vector3(0f, 5f, 0f), new FakeProbe { Ground = false }, LocomotionStateId.Fall);
+
+            for (var i = 1; i <= 16; i++) validator.Hold(0.25d * i, LocomotionStateId.Fall, false);
+            Assert.IsTrue(validator.Hold(4.5d, LocomotionStateId.Fall, true).Accepted);
+            Assert.IsFalse(validator.Hold(5.7d, LocomotionStateId.Fall, true).Accepted);
         }
     }
 }

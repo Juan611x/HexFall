@@ -43,6 +43,10 @@ namespace HexFall.Net
         public float correctionTimeoutSeconds = 1f;
         [Tooltip("Seconds a server placement (the spawn slot) waits for the owner to arrive before it is sent there. Longer than a correction: a client may still be loading when its player spawns.")]
         public float placementTimeoutSeconds = 5f;
+        [Tooltip("While a server placement waits for a silent owner (still loading), how often, in seconds, the slot is sent again. A placement never counts a strike: a client that never arrives is the match lifecycle's to remove (T8).")]
+        public float placementResendSeconds = 5f;
+        [Tooltip("Seconds of airborne hover time the server forgives, per airborne spell, while no fresh state at all arrives from the owner (a link stall). It is what stops a WebSocket stall from reading as hovering; once spent, silence is judged like any other hover so withholding updates hides nothing for longer than this.")]
+        public float hoverStallCreditSeconds = 5f;
 
         [Header("Teleports: registered rune circles only")]
         [Tooltip("How far outside a source circle's footprint, in metres, the last accepted position may be and still count as standing on it. Covers the sampling lag between the owner stepping on the circle and the server seeing it.")]
@@ -51,6 +55,8 @@ namespace HexFall.Net
         public float teleportDestinationTolerance = 0.5f;
         [Tooltip("Share of a circle's own gate cooldown the server enforces between two uses of that circle by one player (below 1 to absorb network jitter).")]
         public float teleportCircleCooldownFactor = 0.8f;
+        [Tooltip("Shortest time, in seconds, between two scans of the scene for rune circles that appeared since the last one. A scan only happens when a declaration matches no known link.")]
+        public float teleportLinkRefreshSeconds = 1f;
 
         [Header("Ground and climb")]
         [Tooltip("How far, in metres, the server's ground probe may find the floor below a sampled position for a grounded claim to be confirmed.")]

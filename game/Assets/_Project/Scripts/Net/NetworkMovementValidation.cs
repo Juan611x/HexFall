@@ -22,6 +22,13 @@ namespace HexFall.Net
     //    validator opens a placement there, and the owner's own placement lands on it with no declaration.
     //  - Ground is confirmed by a physics probe on the server (PhysicsGroundProbe) and a body that does not
     //    move is still judged each tick (Hold), so a hover in the air does not escape sampling.
+    //  - Links are live (SceneTeleportLinkSource): positions are read at each declaration and the scene is
+    //    rescanned, rate-limited, when a declaration matches nothing. Arriving at a circle locks its outgoing
+    //    link until the accepted body leaves its footprint (TeleportAuthorizer.Observe), as the owner's gate does.
+    //  - A placement never strikes while the owner is silent (still loading); the slot is resent periodically.
+    //  - A still body is judged each tick (Hold) but the hover clock only runs while the owner's replicated
+    //    state keeps arriving (NetworkLocomotionSync.UpdatesReceived, fed by a low-rate owner beat): a link stall
+    //    is not a hover, for a bounded credit (MovementTuning.hoverStallCreditSeconds).
     //  - The host's own player is not validated by default (ValidateHost): its owner is the server, there is
     //    nobody remote to correct, and a correction would fight local play.
     //  - One incident is one violation: the validator opens a correction on a rejection and ignores samples
@@ -42,7 +49,8 @@ namespace HexFall.Net
         private NetworkLocomotionSync _sync;
         private MovementValidator _validator;
         private TeleportAuthorizer _authorizer;
-        private IReadOnlyList<TeleportLink> _links;
+        private ITeleportLinkSource _linkSource;
+        private int _seenUpdates;
         private bool _hasPlacement;
         private Vector3 _placementFeet;
         private bool _correcting;
@@ -76,10 +84,11 @@ namespace HexFall.Net
             _motor = GetComponent<PlayerMotor>();
             _sync = GetComponent<NetworkLocomotionSync>();
             if (!IsServer) return;
-            var probe = new PhysicsGroundProbe(_motor.GroundLayers, transform, tuning.groundProbeRadius, tuning.groundContactTolerance);
+            var probe = new PhysicsGroundProbe(_motor.GroundLayers, transform, tuning.groundProbeRadius, tuning.groundContactTolerance, FeetOffset);
             _validator = new MovementValidator(BuildLimits(), probe);
-            if (_links == null) _links = RuneCircleLinkDiscovery.Discover();
-            _authorizer = new TeleportAuthorizer(_links, tuning);
+            if (_linkSource == null) _linkSource = new SceneTeleportLinkSource(tuning.teleportLinkRefreshSeconds);
+            _authorizer = new TeleportAuthorizer(_linkSource, tuning);
+            _seenUpdates = _sync != null ? _sync.UpdatesReceived : 0;
             if (_hasPlacement) _validator.PlaceAt(PositionForFeet(_placementFeet), NetworkManager.ServerTime.Time);
             NetworkManager.NetworkTickSystem.Tick += OnTick;
         }
@@ -87,8 +96,8 @@ namespace HexFall.Net
         // Server: replaces the rune-circle links the teleports are checked against (the scene's by default).
         public void SetTeleportLinks(IReadOnlyList<TeleportLink> links)
         {
-            _links = links;
-            if (_validator != null) _authorizer = new TeleportAuthorizer(links, tuning);
+            _linkSource = new StaticTeleportLinkSource(links);
+            if (_validator != null) _authorizer = new TeleportAuthorizer(_linkSource, tuning);
         }
 
         // Server: the player's spawn slot (a feet position) was assigned. The baseline moves there and the
@@ -153,7 +162,18 @@ namespace HexFall.Net
 
             LocomotionStateId? state = null;
             if (_sync != null && _sync.TryGetPublishedState(out var published)) state = published;
-            ProcessSample(transform.position, NetworkManager.ServerTime.Time, state);
+            ProcessSample(transform.position, NetworkManager.ServerTime.Time, state, ReceivedFreshState());
+        }
+
+        // Did anything arrive from the owner since the last tick (a state or its liveness beat)? The host's own
+        // player is the server itself: its link cannot stall.
+        private bool ReceivedFreshState()
+        {
+            if (_sync == null || IsOwner) return true;
+            var updates = _sync.UpdatesReceived;
+            var fresh = updates != _seenUpdates;
+            _seenUpdates = updates;
+            return fresh;
         }
 
         // Server: judges one tick of the body. The replicated position only changes when the owner's update
@@ -162,12 +182,14 @@ namespace HexFall.Net
         // ignored either: the validator's hover clock runs on it (Hold), so a body hanging motionless in the
         // air is caught. While a correction is pending the unchanged position is sampled every tick: a dropped
         // correction leaves the owner standing where it was, and only the validator's timeout resends it.
-        public MovementOutcome ProcessSample(Vector3 position, double now, LocomotionStateId? state)
+        // freshState: the owner's replicated state changed since the previous call; false is a stalled link, and
+        // a body hanging in the air is then not read as hovering (see MovementValidator.Hold).
+        public MovementOutcome ProcessSample(Vector3 position, double now, LocomotionStateId? state, bool freshState = true)
         {
             MovementVerdict verdict;
             if (_hasLastSample && position == _lastSample && !_validator.IsCorrecting)
             {
-                verdict = _validator.Hold(now, state);
+                verdict = _validator.Hold(now, state, freshState);
             }
             else
             {
@@ -176,6 +198,8 @@ namespace HexFall.Net
                 verdict = _validator.Validate(position, now, state);
             }
             Apply(verdict, position);
+            // The authorizer's arrival lock opens when the accepted body leaves the circle it arrived at.
+            if (verdict.Outcome == MovementOutcome.Accepted && _authorizer != null) _authorizer.Observe(position + FeetOffset());
             return verdict.Outcome;
         }
 

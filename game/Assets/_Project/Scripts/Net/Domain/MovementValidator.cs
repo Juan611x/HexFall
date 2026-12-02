@@ -97,6 +97,17 @@ namespace HexFall.Net
         private float _correctionWindow;
         private bool _correctionResent;
 
+        // A server placement waits for the owner without ever striking while the client is silent. "Moved" means
+        // the sampled body has been somewhere else than where it first was after the placement: it is loaded and
+        // running, so a placement it ignores is judged like any correction.
+        private bool _placing;
+        private bool _placementSeen;
+        private Vector3 _placementFirst;
+        private bool _placementMoved;
+
+        private double _lastHoldTime;
+        private float _stallCredit;
+
         // probe confirms grounded claims against the level (see class comment); null trusts them.
         public MovementValidator(MovementLimits limits, IGroundProbe probe = null)
         {
@@ -127,11 +138,16 @@ namespace HexFall.Net
             _wasAirborne = false;
             _climbing = false;
             _correcting = false;
+            _placing = false;
+            _lastHoldTime = time;
+            _stallCredit = _limits.Tuning.hoverStallCreditSeconds;
         }
 
         // The server puts the player at position (its spawn slot): the baseline is the slot and a correction
         // towards it opens, without a strike. Samples elsewhere are ignored until the owner lands on the slot
-        // (its own placement does) or, after placementTimeoutSeconds, the slot is sent to it like a correction.
+        // (its own placement does). After placementTimeoutSeconds the slot is sent to it, then again every
+        // placementResendSeconds, and never counts a strike while the body has not moved (the client is still
+        // loading). Once the body is seen moving elsewhere the placement is judged like any correction.
         public void PlaceAt(Vector3 position, double time)
         {
             Reset(position, time);
@@ -140,6 +156,9 @@ namespace HexFall.Net
             _correctionTime = time;
             _correctionWindow = _limits.Tuning.placementTimeoutSeconds;
             _correctionResent = false;
+            _placing = true;
+            _placementSeen = false;
+            _placementMoved = false;
         }
 
         // The owner announced a discontinuous move to destination (a rune-circle teleport or its spawn
@@ -203,7 +222,7 @@ namespace HexFall.Net
                              position.y - _groundY > _limits.MaxAirborneRise + _limits.MaxClimbRise))
                 return Reject(MovementViolation.Flying, time);
 
-            if (HoverViolated(airborne, position.y, time))
+            if (HoverViolated(HoverAirborne(position, state, airborne), position.y, time))
                 return Reject(MovementViolation.Hover, time);
 
             _debt = debt;
@@ -216,12 +235,24 @@ namespace HexFall.Net
         // The body did not move since the last sample (the caller skips unchanged positions so a quiet link is
         // not read as a long stride). Nothing is credited towards the next move: only the hover clock runs, on
         // the last accepted position. While a correction is pending the caller must keep calling Validate.
-        public MovementVerdict Hold(double time, LocomotionStateId? state)
+        // freshState: the owner's replicated state (any of it, even an idle heartbeat) changed since the last
+        // call. When it did not, nothing arrived at all, which is a stalled link and not a body hanging in the
+        // air: the hover clock is held for up to hoverStallCreditSeconds per airborne spell, so an honest stall
+        // is forgiven but withholding updates only delays the verdict.
+        public MovementVerdict Hold(double time, LocomotionStateId? state, bool freshState = true)
         {
             if (!_hasBaseline) return new MovementVerdict(true, _lastPosition, MovementViolation.None);
+            var elapsed = System.Math.Max(0d, time - _lastHoldTime);
+            _lastHoldTime = time;
             if (_correcting) return new MovementVerdict(MovementOutcome.Ignored, _correctionTarget, MovementViolation.None);
 
-            var airborne = IsAirborne(state, ConfirmsGround(_lastPosition, state));
+            var airborne = HoverAirborne(_lastPosition, state, IsAirborne(state, ConfirmsGround(_lastPosition, state)));
+            if (!freshState && airborne && _wasAirborne && _stallCredit > 0f)
+            {
+                var forgiven = System.Math.Min(elapsed, _stallCredit);
+                _progressTime += forgiven;
+                _stallCredit -= (float)forgiven;
+            }
             if (HoverViolated(airborne, _lastPosition.y, time)) return Reject(MovementViolation.Hover, time);
             return new MovementVerdict(true, _lastPosition, MovementViolation.None);
         }
@@ -231,10 +262,20 @@ namespace HexFall.Net
         private bool ConfirmsGround(Vector3 position, LocomotionStateId? state)
         {
             if (state == null || state == LocomotionStateId.Climb || !MovementLimits.IsGroundedClaim(state)) return false;
-            if (_probe == null) return true;
+            return _probe == null || ProbeFindsGround(position);
+        }
+
+        private bool ProbeFindsGround(Vector3 position)
+        {
             var found = _probe.Probe(position);
             return found.Hit && position.y - found.GroundY <= _limits.Tuning.groundContactTolerance;
         }
+
+        // The hover rule's view of airborne. An unpublished or unknown state counts as airborne for the rise
+        // ceiling, but for hover a server-confirmed ground contact beneath the body is enough to stand on: a
+        // still player who has not published yet is not hovering. It does not move the altitude reference.
+        private bool HoverAirborne(Vector3 position, LocomotionStateId? state, bool airborne) =>
+            airborne && !(state == null && _probe != null && ProbeFindsGround(position));
 
         // Unknown state, a jump or a fall, and a grounded claim the server could not confirm.
         private static bool IsAirborne(LocomotionStateId? state, bool groundConfirmed) =>
@@ -256,6 +297,7 @@ namespace HexFall.Net
             {
                 _anchorY = y;
                 _progressTime = time;
+                _stallCredit = tuning.hoverStallCreditSeconds;
             }
             else if (time - _progressTime > tuning.hoverGraceSeconds)
             {
@@ -285,6 +327,7 @@ namespace HexFall.Net
         private MovementVerdict JudgeCorrection(Vector3 position, double time)
         {
             var tuning = _limits.Tuning;
+            if (_placing) TrackPlacement(position);
             if (Vector3.Distance(position, _correctionTarget) <= tuning.correctionLandTolerance)
             {
                 _correcting = false;
@@ -297,6 +340,13 @@ namespace HexFall.Net
                 return new MovementVerdict(MovementOutcome.Ignored, _correctionTarget, MovementViolation.None);
 
             _correctionTime = time;
+            if (_placing && !_placementMoved)
+            {
+                // A silent owner is still loading: ask again later, never strike.
+                _correctionWindow = tuning.placementResendSeconds;
+                return new MovementVerdict(MovementOutcome.Resend, _correctionTarget, MovementViolation.None);
+            }
+
             _correctionWindow = tuning.correctionTimeoutSeconds;
             if (!_correctionResent)
             {
@@ -306,6 +356,19 @@ namespace HexFall.Net
 
             _correctionResent = false;
             return new MovementVerdict(MovementOutcome.Rejected, _correctionTarget, MovementViolation.CorrectionIgnored);
+        }
+
+        private void TrackPlacement(Vector3 position)
+        {
+            if (!_placementSeen)
+            {
+                _placementSeen = true;
+                _placementFirst = position;
+            }
+            else if (position != _placementFirst)
+            {
+                _placementMoved = true;
+            }
         }
 
         // The planar limit of the claimed state, or of a faster state claimed within the grace.
@@ -325,6 +388,7 @@ namespace HexFall.Net
         {
             _lastPosition = position;
             _lastTime = time;
+            _lastHoldTime = time;
             return new MovementVerdict(true, position, MovementViolation.None);
         }
 

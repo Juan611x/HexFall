@@ -151,6 +151,25 @@ namespace HexFall.Net.Tests
         }
 
         [UnityTest]
+        public IEnumerator A_link_stall_in_the_air_is_not_a_hover_but_a_hover_with_updates_arriving_is()
+        {
+            NetworkObject player = null;
+            yield return StartHost(p => player = p);
+            var validation = player.GetComponent<NetworkMovementValidation>();
+            var here = player.transform.position;
+
+            Assert.AreEqual(MovementOutcome.Accepted, validation.ProcessSample(here, 100d, LocomotionStateId.Fall));
+            // Nothing at all arrives for 4 s: the link stalled, the body did not hover.
+            for (var t = 100.5d; t <= 104d; t += 0.5d)
+                Assert.AreEqual(MovementOutcome.Accepted, validation.ProcessSample(here, t, LocomotionStateId.Fall, false), "stalled at " + t);
+            Assert.AreEqual(0, validation.Violations);
+
+            // Updates keep arriving while the body stays put: that is a hover.
+            Assert.AreEqual(MovementOutcome.Accepted, validation.ProcessSample(here, 104.5d, LocomotionStateId.Fall, true));
+            Assert.AreEqual(MovementOutcome.Rejected, validation.ProcessSample(here, 106d, LocomotionStateId.Fall, true));
+        }
+
+        [UnityTest]
         public IEnumerator A_still_body_in_the_air_is_sampled_and_flagged_as_hovering()
         {
             NetworkObject player = null;
