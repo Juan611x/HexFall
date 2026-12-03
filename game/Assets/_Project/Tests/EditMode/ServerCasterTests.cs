@@ -89,6 +89,29 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void A_request_inside_the_cooldown_slack_is_pressed_at_the_scheduled_time_so_the_cooldown_restarts_from_it()
+        {
+            Assert.IsTrue(_caster.TryShot(1, 0, Request(_base), Muzzle, 10f).Accepted);
+            Assert.AreEqual(10.5f, _combatant.Caster.ReadyAt, 1e-4f);
+
+            Assert.IsTrue(_caster.TryShot(2, 0, Request(_base), Muzzle, 10.47f).Accepted, "0.03 s early is inside the 0.05 s slack");
+
+            Assert.AreEqual(11f, _combatant.Caster.ReadyAt, 1e-4f, "the next cooldown starts at the scheduled time, not the early arrival");
+        }
+
+        [Test]
+        public void Rapid_requests_inside_the_slack_window_yield_at_most_one_shot_per_cooldown()
+        {
+            Assert.IsTrue(_caster.TryShot(1, 0, Request(_base), Muzzle, 10f).Accepted);
+
+            var accepted = 0;
+            for (ushort id = 2; id < 12; id++)
+                if (_caster.TryShot(id, 0, Request(_base), Muzzle, 10.46f + 0.004f * id).Accepted) accepted++;
+
+            Assert.AreEqual(1, accepted, "the first early request restarts the cooldown; the rest are still cooling down");
+        }
+
+        [Test]
         public void A_rejected_shot_leaves_the_cooldown_alone()
         {
             var far = Request(_base, origin: Muzzle + Vector3.right * 50f);
@@ -97,11 +120,71 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void A_charged_shot_takes_its_damage_from_the_charge_the_request_reports()
+        public void A_charged_shot_takes_its_damage_from_the_charge_the_request_reports_within_the_measured_hold()
         {
             Hold(_fire);
+            _caster.ChargeStarted(9f);
             Assert.AreEqual(40, _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 10f).Damage);
+            _caster.ChargeStarted(11f);
             Assert.AreEqual(20, _caster.TryShot(2, 0, Request(_fire, 0.5f), Muzzle, 12f).Damage);
+        }
+
+        [Test]
+        public void An_instant_full_charge_is_clamped_to_what_the_hold_allows()
+        {
+            Hold(_fire);
+            _caster.ChargeStarted(10f);
+
+            var verdict = _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 10.01f);
+
+            Assert.IsTrue(verdict.Accepted);
+            Assert.AreEqual(20, verdict.Damage, "no full-charge multiplier after a 0.01 s hold");
+            Assert.AreEqual((10.01f - 10f + 0.3f) / 1f, verdict.Charge, 1e-3f);
+        }
+
+        [Test]
+        public void A_legit_hold_is_accepted_within_the_latency_tolerance()
+        {
+            Hold(_fire);
+            _caster.ChargeStarted(10f);
+
+            // The owner held 1 s (full); the messages arrived 0.8 s apart (jitter of 0.2 s, tolerance 0.3 s).
+            var verdict = _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 10.8f);
+
+            Assert.AreEqual(40, verdict.Damage);
+            Assert.AreEqual(1f, verdict.Charge, 1e-4f);
+        }
+
+        [Test]
+        public void A_release_without_a_charge_start_gets_the_minimum_charge()
+        {
+            Hold(_fire);
+
+            var verdict = _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 10f);
+
+            Assert.IsTrue(verdict.Accepted);
+            Assert.AreEqual(0f, verdict.Charge);
+            Assert.AreEqual(20, verdict.Damage);
+        }
+
+        [Test]
+        public void A_charge_start_is_spent_by_the_shot_it_belongs_to()
+        {
+            Hold(_fire);
+            _caster.ChargeStarted(9f);
+            Assert.AreEqual(40, _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 10f).Damage);
+
+            Assert.AreEqual(0f, _caster.TryShot(2, 0, Request(_fire, 1f), Muzzle, 12f).Charge, "no new charge start: minimum");
+        }
+
+        [Test]
+        public void The_charge_tolerance_is_tunable()
+        {
+            var tight = new ServerCaster(_combatant, new CastValidator(), new ServerCasterSettings { chargeToleranceSeconds = 0f });
+            Hold(_fire);
+            tight.ChargeStarted(10f);
+
+            Assert.AreEqual(0.5f, tight.TryShot(1, 0, Request(_fire, 1f), Muzzle, 10.5f).Charge, 1e-3f);
         }
 
         [Test]

@@ -18,6 +18,9 @@ namespace HexFall.Player
         // A channel began; origin and aimPoint are where the beam starts and where the crosshair points.
         void ChannelStarted(SpellDefinition spell, Vector3 origin, Vector3 aimPoint);
 
+        // A charge began (a charged spell is held); the server bounds the charge of the shot by how long it lasts.
+        void ChargeStarted();
+
         // The channel ended, whatever the reason.
         void ChannelEnded();
 

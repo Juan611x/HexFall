@@ -128,6 +128,7 @@ namespace HexFall.Player
                     _inputPending = false;
                     if (to == ActionStateId.Charging || to == ActionStateId.Channelling) _inputCast = true;
                 }
+                if (to == ActionStateId.Charging && Relayed) Relay.ChargeStarted();
             }
             else if (to == ActionStateId.Parry)
             {

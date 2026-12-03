@@ -32,6 +32,8 @@ namespace HexFall.UI.Tests
             public void ChannelStarted(SpellDefinition spell, Vector3 origin, Vector3 aimPoint) => ChannelStarts++;
             public void ChannelEnded() => ChannelEnds++;
             public void ParryPressed() => Parries++;
+            public int ChargeStarts;
+            public void ChargeStarted() => ChargeStarts++;
         }
 
         private sealed class Dummy : MonoBehaviour, IDamageable
@@ -182,6 +184,30 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(1, relay.Shots.Count);
             Assert.AreEqual(0.5f, relay.Shots[0].Charge, 0.05f);
             Assert.AreSame(fire, relay.Shots[0].Spell);
+        }
+
+        [Test]
+        public void Starting_a_charge_is_reported_once_and_a_plain_shot_reports_none()
+        {
+            var relay = new FakeRelay();
+            _combat.Relay = relay;
+            var fire = Spell(CastPattern.Charged);
+            Set(fire, "charge", new SpellDefinition.ChargeSettings
+            {
+                maxChargeSeconds = 1f, baseDamage = 20, minSizeScale = 1f, maxSizeScale = 1f, speedScaleAtMax = 1f,
+            });
+            _combat.SetSpell(fire);
+
+            Assert.IsTrue(_combat.Attack());
+            Advance(0.5f);
+            Assert.AreEqual(1, relay.ChargeStarts);
+            _combat.ReleaseAttack();
+
+            _combat.SetSpell(null);
+            Advance(1f);
+            _combat.Attack();
+            Advance(0.25f);
+            Assert.AreEqual(1, relay.ChargeStarts, "a single shot does not charge");
         }
 
         [Test]

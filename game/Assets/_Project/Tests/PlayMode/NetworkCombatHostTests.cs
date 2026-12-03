@@ -170,6 +170,81 @@ namespace HexFall.Net.Tests
             CollectionAssert.AreEqual(new[] { CastRejection.NotReady, CastRejection.OriginTooFar }, refused);
         }
 
+        // A cosmetic bolt the owner would have launched for its own shot, aimed away from everything so only a
+        // server message can end it early.
+        private Bolt OwnCosmeticBolt()
+        {
+            var bolt = _combat.GetComponent<PlayerCombat>().LaunchCosmetic(_registry.Base, Muzzle, Vector3.up, 0f, BoltMode.Cosmetic, 0f);
+            Assert.IsNotNull(bolt, "the wizard has a bolt prefab");
+            Assert.IsTrue(bolt.IsFlying);
+            return bolt;
+        }
+
+        [UnityTest]
+        public IEnumerator A_refused_cast_cancels_the_owners_cosmetic_bolt()
+        {
+            yield return StartHost(7797);
+            var bolt = OwnCosmeticBolt();
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("refused by the server"));
+
+            // A forged origin: the server refuses and tells the owner (an in-process host receives its own RPC).
+            _combat.ShotFired(_registry.Base, Muzzle + Vector3.right * 40f, Forward, 0f, 0, bolt);
+            yield return WaitFor(() => !bolt.IsFlying, 1f);
+
+            Assert.IsFalse(bolt.IsFlying, "the refusal cancelled the cosmetic bolt");
+            Assert.AreEqual(0, _combat.ProjectilesInFlight, "nothing was simulated");
+        }
+
+        [UnityTest]
+        public IEnumerator A_server_hit_cuts_the_tracked_bolt_at_the_hit_point()
+        {
+            yield return StartHost(7798);
+            Wall(Muzzle + Forward * 6f, asTarget: true);
+            var hits = new List<ServerHit>();
+            _combat.HitDetected += hits.Add;
+            var bolt = OwnCosmeticBolt();
+
+            _combat.ShotFired(_registry.Base, Muzzle, Forward, 0f, 0, bolt);
+            yield return WaitFor(() => hits.Count > 0);
+
+            Assert.AreEqual(1, hits.Count);
+            Assert.IsFalse(bolt.IsFlying, "the hit message cut the bolt");
+            Assert.AreEqual(0f, Vector3.Distance(bolt.transform.position, hits[0].Record.Point), 0.05f, "it stops where the server says it struck");
+        }
+
+        [UnityTest]
+        public IEnumerator The_shots_of_a_relayed_burst_reuse_the_cast_id_and_a_new_burst_gets_a_new_one()
+        {
+            yield return StartHost(7799);
+            var earth = _registry.Base;
+            for (ushort id = 1; _registry.TryGet(new SpellId(id), out var spell); id++)
+                if (spell.Pattern == CastPattern.Burst) earth = spell;
+            Assert.AreEqual(CastPattern.Burst, earth.Pattern, "the registry has a burst spell");
+            Assert.IsTrue(_combat.Combatant.Hold(_registry.IdOf(earth), 0f));
+            var refused = new List<CastRejection>();
+            _combat.CastRefused += (id, reason) => refused.Add(reason);
+
+            var first = _combat.ShotFired(earth, Muzzle, Forward, 0f, 0, null);
+            yield return WaitFor(() => false, earth.Burst.intervalSeconds);
+            var second = _combat.ShotFired(earth, Muzzle, Forward, 0f, 1, null);
+
+            Assert.AreEqual(first, second, "follow-up shots belong to the cast that started the burst");
+            CollectionAssert.IsEmpty(refused, "the server accepted the follow-up as part of the same cast");
+            Assert.AreNotEqual(first, _combat.ShotFired(_registry.Base, Muzzle, Forward, 0f, 0, null), "a shot that starts a cast gets a new id");
+        }
+
+        [UnityTest]
+        public IEnumerator The_charge_start_message_reaches_the_server_caster()
+        {
+            yield return StartHost(7800);
+            Assert.IsFalse(_combat.ServerCaster.ChargeSeen);
+
+            _combat.ChargeStarted();
+            yield return WaitFor(() => _combat.ServerCaster.ChargeSeen, 1f);
+
+            Assert.IsTrue(_combat.ServerCaster.ChargeSeen);
+        }
+
         [UnityTest]
         public IEnumerator A_channel_ticks_the_beam_against_the_streamed_aim_and_ends_on_request()
         {

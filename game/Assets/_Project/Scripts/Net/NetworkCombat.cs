@@ -182,6 +182,8 @@ namespace HexFall.Net
 
         public void ParryPressed() => ParryRpc();
 
+        public void ChargeStarted() => ChargeStartRpc();
+
         private void Update()
         {
             if (_ownChannelId == 0 || !IsSpawned || !IsOwner || _combat == null) return;
@@ -213,6 +215,10 @@ namespace HexFall.Net
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void ParryRpc() => ReceiveParry();
+
+        // The owner began charging: no payload, the server stamps it with its own arrival time.
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void ChargeStartRpc() => ReceiveChargeStart();
 
         // ---- Server ----
 
@@ -267,6 +273,8 @@ namespace HexFall.Net
                 if (verdict.Accepted)
                 {
                     LaunchProjectile(message, request, verdict);
+                    // The replicas draw the charge the server accepted, not the one the client claimed.
+                    message.Charge = CastWire.PackCharge(verdict.Charge);
                     Broadcast(message);
                 }
             }
@@ -291,6 +299,13 @@ namespace HexFall.Net
 
         public bool ReceiveParry() => _caster != null && _caster.Parry(ServerNow);
 
+        public bool ReceiveChargeStart()
+        {
+            if (_caster == null) return false;
+            _caster.ChargeStarted(ServerNow);
+            return true;
+        }
+
         private void LaunchProjectile(CastRequestMsg message, CastRequest request, ShotVerdict verdict)
         {
             var prefab = _combat != null ? _combat.ProjectilePrefabFor(verdict.Spell) : null;
@@ -298,7 +313,7 @@ namespace HexFall.Net
             var lifetime = prefab != null ? prefab.DefaultLifetimeSeconds : 3f;
             if (_projectiles.Count >= Mathf.Max(1, maxProjectiles)) _projectiles.RemoveAt(0);
             _projectiles.Add(new ServerProjectile(message.CastId, request.Spell, verdict.Spell, gameObject, request.Origin, request.Direction,
-                request.Charge, verdict.Damage, radius, lifetime, message.ShotIndex));
+                verdict.Charge, verdict.Damage, radius, lifetime, message.ShotIndex));
         }
 
         private void Broadcast(CastRequestMsg message)

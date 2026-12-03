@@ -12,6 +12,10 @@ namespace HexFall.Player.Server
     {
         public float burstLeadSeconds = 0.15f;
         public float burstLagSeconds = 1f;
+        // Latency and jitter the server forgives when it measures how long the owner held a charge: the charge
+        // start and the release arrive as two messages, so their spacing differs from the owner's hold by about
+        // the difference of two trips.
+        public float chargeToleranceSeconds = 0.3f;
     }
 
     // What the server decided about one shot request. Damage is what the shot is worth before any shield: it
@@ -21,12 +25,16 @@ namespace HexFall.Player.Server
         public readonly CastRejection Rejection;
         public readonly SpellDefinition Spell;
         public readonly int Damage;
+        // The charge the server accepts for the shot (a charged spell: the reported one bounded by the measured
+        // hold; any other spell: the reported one, which has no effect).
+        public readonly float Charge;
 
-        public ShotVerdict(CastRejection rejection, SpellDefinition spell, int damage)
+        public ShotVerdict(CastRejection rejection, SpellDefinition spell, int damage, float charge = 0f)
         {
             Rejection = rejection;
             Spell = spell;
             Damage = damage;
+            Charge = charge;
         }
 
         public bool Accepted => Rejection == CastRejection.None;
@@ -45,6 +53,9 @@ namespace HexFall.Player.Server
         private readonly CastValidator _validator;
         private readonly ServerCasterSettings _settings;
         private SpellCaster _bound;
+
+        private bool _chargeSeen;
+        private float _chargeStart;
 
         private bool _burstActive;
         private ushort _burstCast;
@@ -94,22 +105,44 @@ namespace HexFall.Player.Server
 
             var config = spell.ToCastConfig().Sanitized();
             var caster = _combatant.Caster;
+            // A request inside the cooldown slack is honoured, and the cast counts from the moment the cooldown
+            // ends, so the next cooldown restarts from there and N rapid requests give one shot per cooldown.
+            var pressAt = Mathf.Max(now, caster.ReadyAt);
+            if (!caster.Press(pressAt)) return ShotVerdict.Refused(CastRejection.NotReady);
             switch (config.Pattern)
             {
                 case CastPattern.Charged:
-                    // The owner held the charge; the server only needs the cooldown it starts, so it presses and
-                    // releases at once and takes the damage from the charge the request reports.
-                    caster.Press(now);
-                    caster.Release(now);
-                    return Accepted(spell, ChargeDamage.Damage(config, request.Charge));
+                    // The server cannot watch the hold, so it releases at once and bounds the charge the request
+                    // reports by the time between the owner's charge start and this release.
+                    caster.Release(pressAt);
+                    var charge = BoundCharge(config, request.Charge, now);
+                    return Accepted(spell, ChargeDamage.Damage(config, charge), charge);
                 case CastPattern.Burst:
-                    caster.Press(now);
-                    BeginBurst(castId, request.Spell, config, now);
-                    return Accepted(spell, config.Damage);
+                    BeginBurst(castId, request.Spell, config, pressAt);
+                    return Accepted(spell, config.Damage, request.Charge);
                 default:
-                    caster.Press(now);
-                    return Accepted(spell, config.Damage);
+                    return Accepted(spell, config.Damage, request.Charge);
             }
+        }
+
+        // The owner began charging (its charge-start message arrived at `now`).
+        public void ChargeStarted(float now)
+        {
+            _chargeSeen = true;
+            _chargeStart = now;
+        }
+
+        public bool ChargeSeen => _chargeSeen;
+
+        // The reported charge, capped by what the measured hold allows (plus the latency tolerance). With no
+        // charge start seen, the minimum. The start is spent by the shot.
+        private float BoundCharge(CastConfig config, float reported, float now)
+        {
+            if (!_chargeSeen) return 0f;
+            _chargeSeen = false;
+            var held = Mathf.Max(0f, now - _chargeStart) + Mathf.Max(0f, _settings.chargeToleranceSeconds);
+            var allowed = config.MaxChargeSeconds <= 0f ? 1f : Mathf.Clamp01(held / config.MaxChargeSeconds);
+            return Mathf.Clamp(Mathf.Min(reported, allowed), 0f, 1f);
         }
 
         // The start of a channel (the owner's press, or its pose reached): the server has no animation to wait for.
@@ -202,7 +235,7 @@ namespace HexFall.Player.Server
             _burstNext = 1;
         }
 
-        private static ShotVerdict Accepted(SpellDefinition spell, int damage) => new ShotVerdict(CastRejection.None, spell, damage);
+        private static ShotVerdict Accepted(SpellDefinition spell, int damage, float charge = 0f) => new ShotVerdict(CastRejection.None, spell, damage, charge);
 
         // The combatant swaps its SpellCaster when it holds another spell; follow the current one.
         private void Bind()
