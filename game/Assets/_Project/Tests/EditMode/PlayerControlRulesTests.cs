@@ -84,6 +84,34 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void A_dead_owner_stops_reading_input_and_moving_but_keeps_its_camera_hud_and_cursor_release()
+        {
+            var dead = PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: false);
+
+            Assert.IsFalse(dead.ReadsInput);
+            Assert.IsFalse(dead.SimulatesMotor);
+            Assert.IsTrue(dead.DrivesCamera, "the owner still watches the match");
+            Assert.IsTrue(dead.RunsOwnerSystems, "the HUD keeps showing its vitals");
+            Assert.IsFalse(dead.MirrorsNetworkState, "its own publish is not mirrored back");
+            Assert.IsTrue(PlayerControlRules.ReleasesCursor(hadControl: true, next: dead));
+
+            var alive = PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: true);
+            Assert.IsTrue(alive.ReadsInput, "a respawn gives control back");
+        }
+
+        [Test]
+        public void Being_dead_changes_nothing_for_remote_copies_or_an_offline_player()
+        {
+            var remote = PlayerControlRules.Resolve(isSpawned: true, isOwner: false, alive: false);
+            Assert.IsFalse(remote.ReadsInput);
+            Assert.IsFalse(remote.RunsOwnerSystems);
+            Assert.IsTrue(remote.MirrorsNetworkState);
+
+            var offline = PlayerControlRules.Resolve(isSpawned: false, isOwner: true, alive: false);
+            Assert.IsTrue(offline.ReadsInput, "offline there is no server to say the player died");
+        }
+
+        [Test]
         public void Only_the_owner_of_a_spawned_player_that_can_commit_syncs_a_teleport()
         {
             Assert.IsTrue(PlayerControlRules.SyncsTeleport(isSpawned: true, isOwner: true, canCommit: true));

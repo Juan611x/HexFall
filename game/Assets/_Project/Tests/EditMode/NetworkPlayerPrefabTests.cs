@@ -131,6 +131,13 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void The_networked_player_replicates_its_vitals_and_the_base_player_does_not()
+        {
+            Assert.IsNotNull(Networked().GetComponent<NetworkVitals>());
+            Assert.IsNull(AssetDatabase.LoadAssetAtPath<GameObject>(BasePath).GetComponent<NetworkVitals>());
+        }
+
+        [Test]
         public void The_networked_player_syncs_locomotion_and_the_base_player_does_not()
         {
             Assert.IsNotNull(Networked().GetComponent<NetworkLocomotionSync>());
@@ -151,7 +158,8 @@ namespace HexFall.UI.Tests
                 AssertAll<SpellInteractor>(go, false);
                 AssertAll<InteractPromptHud>(go, false);
                 AssertAll<SpellRingHud>(go, false);
-                AssertAll<MagicShield>(go, false);
+                // The shield sphere stays on for remote copies: it shows their replicated guard.
+                AssertAll<MagicShield>(go, true);
                 AssertAll<WizardSfx>(go, false);
                 AssertAll<ActionAnimatorBridge>(go, false);
                 AssertAll<PlayerFootsteps>(go, false);

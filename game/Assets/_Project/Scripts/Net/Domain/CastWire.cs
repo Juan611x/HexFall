@@ -115,7 +115,8 @@ namespace HexFall.Net
     }
 
     // Server -> every client: where one of a caster's casts struck. Target is the NetworkObjectId of the player
-    // that was hit, or HitRecord.World. ShotIndex tells the shots of a burst apart. The damage and the shield result join it when hits resolve (U3). 29 bytes.
+    // that was hit, or HitRecord.World. ShotIndex tells the shots of a burst apart. Damage is what the target took
+    // after its shield and Result the shield's ParryGrade, so the victim can play its hit or parry feedback. 32 bytes.
     public struct HitMsg : INetworkSerializable
     {
         public ushort CastId;
@@ -123,6 +124,8 @@ namespace HexFall.Net
         public ulong Target;
         public Vector3 Point;
         public PackedDirection Normal;
+        public ushort Damage;
+        public byte Result;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -131,6 +134,8 @@ namespace HexFall.Net
             serializer.SerializeValue(ref Target);
             serializer.SerializeValue(ref Point);
             serializer.SerializeNetworkSerializable(ref Normal);
+            serializer.SerializeValue(ref Damage);
+            serializer.SerializeValue(ref Result);
         }
     }
 }

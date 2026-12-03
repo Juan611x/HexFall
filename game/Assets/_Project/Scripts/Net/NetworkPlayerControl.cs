@@ -26,6 +26,7 @@ namespace HexFall.Net
 
         private const int NoSlot = -1;
         private bool _hadControl;
+        private bool _alive = true;
         private bool _placed;
         private bool _placing;
 
@@ -70,7 +71,8 @@ namespace HexFall.Net
 
         // Systems that act for the player in front of the screen. A remote copy keeps the animator bridge and
         // IK (they show the mirrored state) but not combat, spells, pickups, vitals or the HUD bindings (they
-        // would read the local camera and bind the local HUD to another player). Locomotion sounds stay off
+        // would read the local camera and bind the local HUD to another player; NetworkVitals feeds the owner's
+    // PlayerVitals and the remote shield sphere instead). Locomotion sounds stay off
         // too: their sources are 2D, so a remote step would play at full volume whatever the distance.
         private void ApplyOwnerSystems(bool runs)
         {
@@ -79,7 +81,9 @@ namespace HexFall.Net
             SetAllEnabled<SpellInteractor>(runs);
             SetAllEnabled<InteractPromptHud>(runs);
             SetAllEnabled<SpellRingHud>(runs);
-            SetAllEnabled<MagicShield>(runs);
+            // The shield sphere runs on every spawned copy: remote copies draw it from the replicated guard
+            // (NetworkVitals) and nothing in it reads input or the local camera.
+            SetAllEnabled<MagicShield>(true);
             SetAllEnabled<WizardSfx>(runs);
             SetAllEnabled<ActionAnimatorBridge>(runs);
             SetAllEnabled<PlayerFootsteps>(runs);
@@ -167,9 +171,18 @@ namespace HexFall.Net
 
         public override void OnLostOwnership() => ApplyCurrent();
 
+        // The server's word on whether this player is alive (NetworkVitals). A dead owner stops reading input and
+        // moving but keeps its camera and HUD; a respawn gives control back.
+        public void SetAlive(bool alive)
+        {
+            if (_alive == alive) return;
+            _alive = alive;
+            if (IsSpawned) ApplyCurrent();
+        }
+
         private void ApplyCurrent()
         {
-            var control = PlayerControlRules.Resolve(IsSpawned, IsOwner);
+            var control = PlayerControlRules.Resolve(IsSpawned, IsOwner, _alive);
             Apply(control);
             if (control.DrivesCamera) TakeCamera();
             else ReleaseCamera();

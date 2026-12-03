@@ -119,18 +119,63 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void The_hit_message_is_29_bytes_and_reads_back()
+        public void The_hit_message_is_32_bytes_and_reads_back()
         {
             var message = new HitMsg
             {
                 CastId = 11, ShotIndex = 2, Target = 42ul, Point = new Vector3(7f, 8f, 9f), Normal = PackedDirection.From(Vector3.back),
+                Damage = 14, Result = (byte)HexFall.Player.ParryGrade.Partial,
             };
 
-            Assert.AreEqual(29, SizeOf(message));
+            Assert.AreEqual(32, SizeOf(message));
             var read = RoundTrip(message);
+            Assert.AreEqual((ushort)14, read.Damage);
+            Assert.AreEqual((byte)HexFall.Player.ParryGrade.Partial, read.Result);
             Assert.AreEqual(42ul, read.Target);
             Assert.AreEqual(message.Point, read.Point);
             Assert.AreEqual((ushort)11, read.CastId);
+        }
+
+        [Test]
+        public void The_vitals_state_is_7_bytes_and_reads_back_what_the_server_wrote()
+        {
+            var state = new HexFall.Player.Server.VitalsState(health: 64, maxHealth: 100, shieldCharges: 2, maxShieldCharges: 3, guarding: true);
+            var wire = NetVitals.From(state);
+
+            Assert.AreEqual(7, SizeOf(wire));
+            var read = RoundTrip(wire).ToState();
+            Assert.AreEqual(64, read.Health);
+            Assert.AreEqual(100, read.MaxHealth);
+            Assert.AreEqual(2, read.ShieldCharges);
+            Assert.AreEqual(3, read.MaxShieldCharges);
+            Assert.IsTrue(read.Guarding);
+            Assert.IsTrue(read.Alive);
+        }
+
+        [Test]
+        public void The_vitals_state_clamps_what_does_not_fit_and_an_untouched_one_is_unpublished()
+        {
+            var wire = NetVitals.From(new HexFall.Player.Server.VitalsState(-5, 70000, 999, 3, false));
+
+            var read = wire.ToState();
+            Assert.AreEqual(0, read.Health, "negative health is no health");
+            Assert.AreEqual(ushort.MaxValue, read.MaxHealth);
+            Assert.AreEqual(255, read.ShieldCharges);
+            Assert.IsFalse(read.Alive);
+
+            Assert.IsFalse(default(NetVitals).Published, "the default value is what a client sees before the server's first write");
+            Assert.IsTrue(wire.Published);
+        }
+
+        [Test]
+        public void Two_equal_vitals_compare_equal_so_an_unchanged_state_is_not_sent_again()
+        {
+            var a = NetVitals.From(new HexFall.Player.Server.VitalsState(50, 100, 3, 3, false));
+            var b = NetVitals.From(new HexFall.Player.Server.VitalsState(50, 100, 3, 3, false));
+            var c = NetVitals.From(new HexFall.Player.Server.VitalsState(50, 100, 2, 3, false));
+
+            Assert.IsTrue(a.Equals(b));
+            Assert.IsFalse(a.Equals(c));
         }
     }
 }
