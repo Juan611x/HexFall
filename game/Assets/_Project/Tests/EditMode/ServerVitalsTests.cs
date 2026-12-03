@@ -109,6 +109,10 @@ namespace HexFall.UI.Tests
         [Test]
         public void The_vitals_picture_follows_health_shield_and_guard()
         {
+            // The guard window is set here, not inherited from the defaults: open from 10 to 10.4.
+            var settings = new CombatantSettings { guardSeconds = 0.4f, perfectParrySeconds = 0.15f, parryToleranceSeconds = 0f };
+            _target = new ServerCombatant(2ul, _registry, settings);
+
             var fresh = VitalsState.From(_target, 10f);
             Assert.AreEqual(100, fresh.Health);
             Assert.AreEqual(100, fresh.MaxHealth);
@@ -118,12 +122,17 @@ namespace HexFall.UI.Tests
             Assert.IsTrue(fresh.Alive);
 
             _target.RaiseShield(10f);
+
+            // In time order: still guarding at 10.1, the hit lands after the window closed at 10.5, then the
+            // picture after the hit.
+            var guarding = VitalsState.From(_target, 10.1f);
+            Assert.AreEqual(2, guarding.ShieldCharges, "raising the shield spent a charge");
+            Assert.IsTrue(guarding.Guarding, "inside the guard window");
+
             HitResolution.Resolve(Hit(30), _target, 10.5f, out _);
 
-            var after = VitalsState.From(_target, 10.1f);
-            Assert.AreEqual(2, after.ShieldCharges, "raising the shield spent a charge");
-            Assert.IsTrue(after.Guarding, "inside the guard window");
-            Assert.IsFalse(VitalsState.From(_target, 10.6f).Guarding, "the guard window closed");
+            var after = VitalsState.From(_target, 10.6f);
+            Assert.IsFalse(after.Guarding, "the guard window closed");
             Assert.AreEqual(70, after.Health);
         }
 

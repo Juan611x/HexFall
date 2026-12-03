@@ -16,6 +16,11 @@ namespace HexFall.Player.Server
         // start and the release arrive as two messages, so their spacing differs from the owner's hold by about
         // the difference of two trips.
         public float chargeToleranceSeconds = 0.3f;
+        // Oldest a charge start may be when the shot arrives; a longer-held start is discarded and the shot gets
+        // the minimum charge. A charge only matters up to its maximum, so a start this old is a charge the
+        // client abandoned (or a client sitting on an early start), not a hold worth more. Raise it if players
+        // may hold a charged spell longer than this before releasing.
+        public float maxChargeAgeSeconds = 30f;
     }
 
     // What the server decided about one shot request. Damage is what the shot is worth before any shield: it
@@ -100,6 +105,10 @@ namespace HexFall.Player.Server
 
             if (shotIndex > 0) return FollowUp(castId, shotIndex, request, serverOrigin, now);
 
+            // Whatever happens to this request, the charge start it may belong to is spent here: a refused shot
+            // (dead, not ready, too far) must not leave it behind for a later instant tap.
+            var chargeStart = TakeChargeStart(now);
+
             var rejection = _validator.Validate(request, _combatant, serverOrigin, now);
             if (rejection != CastRejection.None) return ShotVerdict.Refused(rejection);
 
@@ -115,7 +124,7 @@ namespace HexFall.Player.Server
                     // The server cannot watch the hold, so it releases at once and bounds the charge the request
                     // reports by the time between the owner's charge start and this release.
                     caster.Release(pressAt);
-                    var charge = BoundCharge(config, request.Charge, now);
+                    var charge = BoundCharge(config, request.Charge, chargeStart, now);
                     return Accepted(spell, ChargeDamage.Damage(config, charge), charge);
                 case CastPattern.Burst:
                     BeginBurst(castId, request.Spell, config, pressAt);
@@ -125,22 +134,40 @@ namespace HexFall.Player.Server
             }
         }
 
-        // The owner began charging (its charge-start message arrived at `now`).
+        // The owner began charging (its charge-start message arrived at `now`). A dead player is not charging, and
+        // a swapped or respawned caster ends the charge before it (Bind), so the start always belongs to the
+        // spell held now. A newer start replaces an older one: sending early gains nothing, the hold is measured
+        // from the latest.
         public void ChargeStarted(float now)
         {
+            Bind();
+            if (!_combatant.IsAlive) return;
             _chargeSeen = true;
             _chargeStart = now;
         }
 
         public bool ChargeSeen => _chargeSeen;
 
-        // The reported charge, capped by what the measured hold allows (plus the latency tolerance). With no
-        // charge start seen, the minimum. The start is spent by the shot.
-        private float BoundCharge(CastConfig config, float reported, float now)
+        // The charge ended without a shot (parry, swap, death): forget the start.
+        private void CancelCharge() => _chargeSeen = false;
+
+        // The pending charge start, spent: NaN when there is none, or it is older than the maximum age.
+        private float TakeChargeStart(float now)
         {
-            if (!_chargeSeen) return 0f;
+            var seen = _chargeSeen;
             _chargeSeen = false;
-            var held = Mathf.Max(0f, now - _chargeStart) + Mathf.Max(0f, _settings.chargeToleranceSeconds);
+            if (!seen || !_combatant.IsAlive) return float.NaN;
+            var maxAge = _settings.maxChargeAgeSeconds;
+            if (maxAge > 0f && now - _chargeStart > maxAge) return float.NaN;
+            return _chargeStart;
+        }
+
+        // The reported charge, capped by what the measured hold allows (plus the latency tolerance). With no
+        // usable charge start, the minimum.
+        private float BoundCharge(CastConfig config, float reported, float chargeStart, float now)
+        {
+            if (float.IsNaN(chargeStart)) return 0f;
+            var held = Mathf.Max(0f, now - chargeStart) + Mathf.Max(0f, _settings.chargeToleranceSeconds);
             var allowed = config.MaxChargeSeconds <= 0f ? 1f : Mathf.Clamp01(held / config.MaxChargeSeconds);
             return Mathf.Clamp(Mathf.Min(reported, allowed), 0f, 1f);
         }
@@ -195,6 +222,7 @@ namespace HexFall.Player.Server
             Bind();
             _combatant.Caster.Cancel(now);
             _burstActive = false;
+            CancelCharge();
             return true;
         }
 
@@ -251,6 +279,7 @@ namespace HexFall.Player.Server
             _bound.ChannelTicked += OnTick;
             _bound.ChannelEnded += OnEnd;
             _burstActive = false;
+            CancelCharge(); // another spell or a respawn: the old charge is over
         }
 
         private void OnTick(int damage) => ChannelTicked?.Invoke(ChannelCastId, damage);
