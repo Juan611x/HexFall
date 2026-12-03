@@ -414,5 +414,42 @@ namespace HexFall.UI.Tests
             Assert.IsTrue(validator.Hold(4.5d, LocomotionStateId.Fall, true).Accepted);
             Assert.IsFalse(validator.Hold(5.7d, LocomotionStateId.Fall, true).Accepted);
         }
+
+        // ---- the real cadence: 30 Hz ticks, an owner beat every 0.25 s ----
+
+        // Runs ticks through LinkFreshness the way NetworkMovementValidation does. A beat lands on the first
+        // tick at or after each 0.25 s while beatsUntil has not passed.
+        private static MovementVerdict RunCadence(double beatsUntil, double seconds)
+        {
+            var tuning = new MovementTuning();
+            var validator = Started(new Vector3(0f, 5f, 0f), new FakeProbe { Ground = false }, LocomotionStateId.Fall);
+            var link = new LinkFreshness(tuning.linkStaleAfterSeconds);
+            var updates = 0;
+            var nextBeat = 0.25d;
+            MovementVerdict verdict = default;
+            for (var i = 1; i <= (int)(seconds * 30d) && verdict.Outcome == MovementOutcome.Accepted; i++)
+            {
+                var now = i / 30d;
+                if (now >= nextBeat && now <= beatsUntil) { updates++; nextBeat += 0.25d; }
+                verdict = validator.Hold(now, LocomotionStateId.Fall, link.Observe(updates, now));
+            }
+            return verdict;
+        }
+
+        [Test]
+        public void A_hover_with_beats_arriving_at_the_real_cadence_is_flagged_near_the_grace()
+        {
+            var verdict = RunCadence(beatsUntil: 100d, seconds: 2d);
+
+            Assert.AreEqual(MovementViolation.Hover, verdict.Violation);
+        }
+
+        [Test]
+        public void A_real_stall_with_no_beats_for_a_second_and_a_half_is_still_forgiven()
+        {
+            var verdict = RunCadence(beatsUntil: 0.25d, seconds: 1.75d);
+
+            Assert.AreEqual(MovementOutcome.Accepted, verdict.Outcome);
+        }
     }
 }

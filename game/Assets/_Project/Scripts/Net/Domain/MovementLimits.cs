@@ -47,6 +47,8 @@ namespace HexFall.Net
         public float placementResendSeconds = 5f;
         [Tooltip("Seconds of airborne hover time the server forgives, per airborne spell, while no fresh state at all arrives from the owner (a link stall). It is what stops a WebSocket stall from reading as hovering; once spent, silence is judged like any other hover so withholding updates hides nothing for longer than this.")]
         public float hoverStallCreditSeconds = 5f;
+        [Tooltip("Seconds without any update from the owner (state change or liveness beat) after which the link counts as stalled. A small multiple of the owner's beat interval (2.5 x 0.25 s), so the gaps between beats on a healthy link are not credited.")]
+        public float linkStaleAfterSeconds = 0.6f;
 
         [Header("Teleports: registered rune circles only")]
         [Tooltip("How far outside a source circle's footprint, in metres, the last accepted position may be and still count as standing on it. Covers the sampling lag between the owner stepping on the circle and the server seeing it.")]

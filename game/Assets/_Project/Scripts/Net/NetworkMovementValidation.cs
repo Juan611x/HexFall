@@ -50,7 +50,7 @@ namespace HexFall.Net
         private MovementValidator _validator;
         private TeleportAuthorizer _authorizer;
         private ITeleportLinkSource _linkSource;
-        private int _seenUpdates;
+        private LinkFreshness _link;
         private bool _hasPlacement;
         private Vector3 _placementFeet;
         private bool _correcting;
@@ -88,7 +88,7 @@ namespace HexFall.Net
             _validator = new MovementValidator(BuildLimits(), probe);
             if (_linkSource == null) _linkSource = new SceneTeleportLinkSource(tuning.teleportLinkRefreshSeconds);
             _authorizer = new TeleportAuthorizer(_linkSource, tuning);
-            _seenUpdates = _sync != null ? _sync.UpdatesReceived : 0;
+            _link = new LinkFreshness(tuning.linkStaleAfterSeconds);
             if (_hasPlacement) _validator.PlaceAt(PositionForFeet(_placementFeet), NetworkManager.ServerTime.Time);
             NetworkManager.NetworkTickSystem.Tick += OnTick;
         }
@@ -165,15 +165,12 @@ namespace HexFall.Net
             ProcessSample(transform.position, NetworkManager.ServerTime.Time, state, ReceivedFreshState());
         }
 
-        // Did anything arrive from the owner since the last tick (a state or its liveness beat)? The host's own
-        // player is the server itself: its link cannot stall.
+        // Is the owner's link healthy: did a state or its liveness beat arrive recently (LinkFreshness)? The
+        // host's own player is the server itself: its link cannot stall.
         private bool ReceivedFreshState()
         {
             if (_sync == null || IsOwner) return true;
-            var updates = _sync.UpdatesReceived;
-            var fresh = updates != _seenUpdates;
-            _seenUpdates = updates;
-            return fresh;
+            return _link.Observe(_sync.UpdatesReceived, NetworkManager.ServerTime.Time);
         }
 
         // Server: judges one tick of the body. The replicated position only changes when the owner's update
