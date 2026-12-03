@@ -19,6 +19,9 @@ namespace HexFall.Player
         private readonly List<SpellPickup> _candidates = new List<SpellPickup>();
         private bool _disabled;
 
+        // Set by the networked game; null offline.
+        public ISpellInteractRelay Relay { get; set; }
+
         // The "E" prompt: visible while a pickup that needs Interact is in reach, with the spell it holds.
         public InteractPrompt Prompt { get; private set; }
 
@@ -82,6 +85,12 @@ namespace HexFall.Player
             Refresh();
             var target = Target();
             if (target == null) return false;
+            // A networked owner asks the server; the held spell comes back from it.
+            if (Relay != null && Relay.Relaying)
+            {
+                Relay.InteractWith(target);
+                return true;
+            }
             var dropped = _loadout.Swap(target.Spell);
             _combat.SetSpell(_loadout.Current);
             target.Hold(dropped);

@@ -75,6 +75,35 @@ namespace HexFall.UI.Tests
                 Assert.IsNull(Find<HexFall.Player.Locomotion.PlayerMotor>(scene)));
         }
 
+        private static System.Collections.Generic.List<T> FindAll<T>(Scene scene) where T : Component =>
+            scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<T>(true)).ToList();
+
+        [Test]
+        public void The_scene_has_the_pickup_hub_with_the_spell_registry_for_the_server()
+        {
+            WithScene(scene =>
+            {
+                var hub = Find<NetworkPickups>(scene);
+                Assert.IsNotNull(hub, "pickups need the scene-level hub");
+                Assert.IsNotNull(hub.GetComponent<NetworkObject>());
+                var registry = new SerializedObject(hub).FindProperty("registryAsset").objectReferenceValue;
+                Assert.IsNotNull(registry);
+            });
+        }
+
+        [Test]
+        public void The_scene_offers_a_spell_of_each_kind_and_something_to_heal_with()
+        {
+            WithScene(scene =>
+            {
+                var spells = FindAll<HexFall.Player.SpellPickup>(scene).Select(p => p.Spell).Where(s => s != null).Distinct().ToList();
+                Assert.GreaterOrEqual(spells.Count, 3, "fire, earth and water to try");
+                Assert.IsTrue(FindAll<HexFall.Player.HealthPotionPickup>(scene).Any(), "a potion to heal with");
+                var total = FindAll<HexFall.Player.SpellPickup>(scene).Count + FindAll<HexFall.Player.Pickup>(scene).Count;
+                Assert.LessOrEqual(total, HexFall.Player.Server.ServerPickups.MaxPickups);
+            });
+        }
+
         [Test]
         public void The_dev_scene_does_not_take_over_the_build_entry_scene()
         {

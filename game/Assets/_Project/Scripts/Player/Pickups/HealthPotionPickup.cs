@@ -1,3 +1,4 @@
+using HexFall.Player.Server;
 using UnityEngine;
 
 namespace HexFall.Player
@@ -6,6 +7,10 @@ namespace HexFall.Player
     public class HealthPotionPickup : Pickup
     {
         [SerializeField] private int healAmount = 100;
+
+        public override PickupKind Kind => PickupKind.Heal;
+
+        public override int Amount => healAmount;
 
         protected override bool TryApply(GameObject collector)
         {

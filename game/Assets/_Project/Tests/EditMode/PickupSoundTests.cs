@@ -13,6 +13,7 @@ namespace HexFall.UI.Tests
         private sealed class TestPickup : Pickup
         {
             public bool Gives = true;
+            public override HexFall.Player.Server.PickupKind Kind => HexFall.Player.Server.PickupKind.Heal;
             public void Wake() => Awake();
             protected override bool TryApply(GameObject collector) => Gives;
         }

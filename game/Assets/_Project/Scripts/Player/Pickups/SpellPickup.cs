@@ -22,6 +22,8 @@ namespace HexFall.Player
         [SerializeField] private Transform visual;
         [Tooltip("The renderer tinted with the spell colour (through a property block).")]
         [SerializeField] private Renderer tint;
+        [Tooltip("Networked games: seconds a taken pickup stays gone before it comes back with its spell.")]
+        [SerializeField] private float respawnSeconds = 20f;
         [SerializeField] private float bobHeight = 0.15f;
         [SerializeField] private float bobPeriodSeconds = 2f;
         [SerializeField] private float spinDegreesPerSecond = 45f;
@@ -34,6 +36,17 @@ namespace HexFall.Player
         private readonly TouchSet<Object> _touching = new TouchSet<Object>();
 
         public SpellDefinition Spell => spell;
+
+        // How long the pickup stays gone once the server hands it to a player (networked games only; offline it
+        // is swapped, never taken away).
+        public float RespawnSeconds => respawnSeconds;
+
+        // The server's word: there (true) or taken. A taken pickup is hidden and out of reach for everybody.
+        public void SetAvailable(bool available)
+        {
+            Consumed = !available;
+            gameObject.SetActive(available);
+        }
 
         // The held spell's own visual, living under the floating model; null while the tinted sphere shows.
         internal GameObject ShownVisual => _shown;

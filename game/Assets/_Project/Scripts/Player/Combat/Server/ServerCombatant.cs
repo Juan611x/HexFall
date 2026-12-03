@@ -90,6 +90,12 @@ namespace HexFall.Player.Server
             return true;
         }
 
+        // Restores up to `amount` health; returns what was restored (0 when full, dead or amount <= 0).
+        public int Heal(int amount) => IsAlive ? Health.Heal(amount) : 0;
+
+        // Restores every shield charge. False when none was missing or the player is dead.
+        public bool RefillShield(float now) => IsAlive && _shield.Refill(now);
+
         // `now` is the server time the hit reached the server.
         public HitOutcome ResolveHit(int damage, float now)
         {
