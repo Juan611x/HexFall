@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using HexFall.Player;
 using HexFall.Player.Server;
+using HexFall.Player.Spells;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -13,7 +15,8 @@ namespace HexFall.Net
     //    damage locally; the owner's view drives the HUD. A dead owner loses control (NetworkPlayerControl).
     //  - Feedback: HitShown tells every client what a hit did to this player (damage and shield grade): a parried
     //    hit pulses the shield. Remote copies draw their shield sphere from the replicated guard flag.
-    // Eliminations, score and respawn belong to the match (U4): the server only sets health to 0, which is "dead".
+    // Eliminations and score are NetworkScore's, the respawn NetworkRespawn's: here health 0 is "dead". A dead player's body
+    // is hidden and its hurtbox switched off on every copy (ShowBody), and both come back with the respawn.
     [DisallowMultipleComponent]
     public sealed class NetworkVitals : NetworkBehaviour
     {
@@ -26,6 +29,8 @@ namespace HexFall.Net
         private MagicShield _shield;
         private bool _alive = true;
         private bool _guarding;
+        // The renderers of the body this copy turned off while its player is dead (and only those).
+        private readonly List<Renderer> _hiddenBody = new List<Renderer>();
 
         // The vitals as last replicated. Before the server's first write it is the empty default (not alive).
         public VitalsState State => _vitals.Value.ToState();
@@ -63,6 +68,7 @@ namespace HexFall.Net
             _alive = true;
             _guarding = false;
             if (_control != null) _control.SetAlive(true);
+            ShowBody(true);
         }
 
         // Server: writes the combatant's current vitals when they differ from what is replicated.
@@ -87,10 +93,37 @@ namespace HexFall.Net
             {
                 _alive = state.Alive;
                 if (_control != null) _control.SetAlive(_alive);
+                ShowBody(_alive);
             }
             if (state.Guarding && !_guarding && IsClient && !IsOwner && _shield != null && _combat != null)
                 _shield.Flash(_combat.GuardSeconds);
             _guarding = state.Guarding;
+        }
+
+        // A dead player's body is not drawn and not a hit target on any copy; a respawn gives both back. Only the
+        // body goes: the shield sphere, beam and charge orb are effects of their own and keep their state. No
+        // death animation exists in the animator, so hiding is the whole presentation.
+        private void ShowBody(bool visible)
+        {
+            if (visible)
+            {
+                foreach (var renderer in _hiddenBody)
+                    if (renderer != null) renderer.enabled = true;
+                _hiddenBody.Clear();
+            }
+            else if (_hiddenBody.Count == 0)
+            {
+                foreach (var renderer in GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!renderer.enabled || !(renderer is MeshRenderer || renderer is SkinnedMeshRenderer)) continue;
+                    if (renderer.GetComponentInParent<MagicShield>(true) != null || renderer.GetComponentInParent<SpellBeam>(true) != null
+                        || renderer.GetComponentInParent<ChargeOrb>(true) != null) continue;
+                    renderer.enabled = false;
+                    _hiddenBody.Add(renderer);
+                }
+            }
+            var sync = GetComponent<NetworkLocomotionSync>();
+            if (sync != null) sync.SetHurtboxActive(visible);
         }
 
         // Called on every client when the server confirmed a hit on this player.
