@@ -30,6 +30,7 @@ namespace HexFall.Net.Tests
         private GameObject _managerObject;
         private GameObject _cameraObject;
         private GameObject _prefab;
+        private GameObject _floor;
         private readonly List<GameObject> _made = new List<GameObject>();
         private NetworkCombat _host;
         private SpellRegistry _registry;
@@ -40,16 +41,25 @@ namespace HexFall.Net.Tests
             if (NetworkManager.Singleton != null) NetworkManager.Singleton.Shutdown();
             if (_managerObject != null) Object.DestroyImmediate(_managerObject);
             if (_cameraObject != null) Object.DestroyImmediate(_cameraObject);
+            if (_floor != null) Object.DestroyImmediate(_floor);
             foreach (var go in _made) if (go != null) Object.DestroyImmediate(go);
             _made.Clear();
         }
 
-        private IEnumerator StartHost(int port)
+        // withFloor: the host stands on solid ground. Without it the host body falls through the empty test world
+        // and a shot aimed at where it started misses it.
+        private IEnumerator StartHost(int port, bool withFloor = false)
         {
 #if UNITY_EDITOR
             _prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
 #endif
             Assert.IsNotNull(_prefab, "networked wizard prefab missing");
+            if (withFloor)
+            {
+                _floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                _floor.transform.position = new Vector3(0f, -0.5f, 0f);
+                _floor.transform.localScale = new Vector3(100f, 1f, 100f);
+            }
             _cameraObject = new GameObject("TestCamera");
             _cameraObject.AddComponent<CinemachineCamera>();
             _managerObject = new GameObject("TestNetworkManager");
@@ -220,7 +230,7 @@ namespace HexFall.Net.Tests
         [UnityTest]
         public IEnumerator The_owners_vitals_view_shows_the_replicated_health_and_takes_no_local_hits()
         {
-            yield return StartHost(7804);
+            yield return StartHost(7804, withFloor: true);
             // The attacker is the second wizard, standing in front of the host's player and firing back at it.
             var attacker = SpawnWizard(_host.transform.position + HostForward * 10f);
             var direction = (_host.transform.position + Vector3.up - (attacker.transform.position + Vector3.up * 1.3f)).normalized;

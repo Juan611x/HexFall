@@ -104,6 +104,27 @@ namespace HexFall.UI.Tests
             });
         }
 
+
+        // The server turns a spell pickup into a SpellId through the hub's registry; one that is not listed there
+        // would silently give nothing (the hub warns at runtime, this catches it in the editor).
+        [Test]
+        public void Every_spell_pickup_in_the_scene_resolves_in_the_hubs_registry()
+        {
+            WithScene(scene =>
+            {
+                var hub = Find<NetworkPickups>(scene);
+                var asset = new SerializedObject(hub).FindProperty("registryAsset").objectReferenceValue as HexFall.Player.Server.SpellRegistryAsset;
+                Assert.IsNotNull(asset, "the hub has a registry");
+                var registry = asset.Build();
+                var pickups = FindAll<HexFall.Player.SpellPickup>(scene);
+                Assert.IsNotEmpty(pickups);
+                foreach (var pickup in pickups)
+                {
+                    Assert.IsNotNull(pickup.Spell, pickup.name + " offers no spell");
+                    Assert.IsTrue(registry.IdOf(pickup.Spell).IsValid, $"{pickup.name} offers {pickup.Spell.name}, which is not in the registry");
+                }
+            });
+        }
         [Test]
         public void The_dev_scene_does_not_take_over_the_build_entry_scene()
         {

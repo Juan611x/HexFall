@@ -102,8 +102,14 @@ namespace HexFall.Net
         // second process; the RPC calls it with exactly the id that came over the wire.
         public PickupResult ReceiveCollect(byte id)
         {
+            if (!IsServer) return PickupResult.UnknownPickup;
             var hub = NetworkPickups.Current;
-            if (!IsServer || hub == null) return PickupResult.UnknownPickup;
+            if (hub == null)
+            {
+                // No level hub is spawned: nothing can be taken, and the owner is told like for any other refusal.
+                PickupRefusedRpc(id, (byte)PickupResult.UnknownPickup);
+                return PickupResult.UnknownPickup;
+            }
             var result = hub.Collect(id, this);
             if (result != PickupResult.Collected)
             {

@@ -124,12 +124,18 @@ namespace HexFall.Net
         private void Discover()
         {
             _ids.Clear();
-            var found = new List<(int[] Path, Component Component)>();
+            var found = new List<(PickupKey Key, Component Component)>();
             foreach (var pickup in FindObjectsByType<Pickup>(FindObjectsInactive.Include))
-                found.Add((PathOf(pickup.transform), pickup));
+                found.Add((KeyOf(pickup), pickup));
             foreach (var pickup in FindObjectsByType<SpellPickup>(FindObjectsInactive.Include))
-                found.Add((PathOf(pickup.transform), pickup));
-            found.Sort((a, b) => PickupOrder.Compare(a.Path, b.Path));
+                found.Add((KeyOf(pickup), pickup));
+            // A stable sort over a total order (scene, hierarchy path, component order), so the server and every
+            // client number the same pickups the same way whatever order the engine hands them over in.
+            found = PickupOrder.Sorted(found);
+            var duplicate = PickupOrder.FirstDuplicate(found.ConvertAll(item => item.Key));
+            if (duplicate >= 0)
+                Debug.LogError($"Two pickups share one sort key ('{found[duplicate - 1].Component.name}' and '{found[duplicate].Component.name}'); " +
+                    "their ids depend on discovery order and can differ between machines.", this);
 
             if (found.Count > ServerPickups.MaxPickups)
             {
@@ -138,6 +144,8 @@ namespace HexFall.Net
             }
 
             var registry = registryAsset != null ? registryAsset.Build() : null;
+            if (registry == null && found.Exists(item => item.Component is SpellPickup))
+                Debug.LogWarning("The pickup hub has no spell registry: its spell pickups will give nothing.", this);
             _entries = new Entry[found.Count];
             _askAfter = new float[found.Count];
             for (var i = 0; i < found.Count; i++)
@@ -146,11 +154,29 @@ namespace HexFall.Net
                 var entry = new Entry { Component = component, Pickup = component as Pickup, Spell = component as SpellPickup };
                 entry.Spot = entry.Pickup != null
                     ? new PickupSpot(entry.Pickup.Kind, SpellId.None, entry.Pickup.Amount, component.transform.position, ReachOf(component), entry.Pickup.RespawnSeconds)
-                    : new PickupSpot(PickupKind.Spell, registry != null ? registry.IdOf(entry.Spell.Spell) : SpellId.None, 0,
+                    : new PickupSpot(PickupKind.Spell, SpellIdOf(registry, entry.Spell), 0,
                         component.transform.position, ReachOf(component), entry.Spell.RespawnSeconds);
                 _entries[i] = entry;
                 _ids[component] = i;
             }
+        }
+
+        // The id of the spell a pickup offers. A spell the registry does not list (or a hub with no registry) gives
+        // None, which the server cannot hand over, so the pickup would silently do nothing: say so.
+        private SpellId SpellIdOf(SpellRegistry registry, SpellPickup pickup)
+        {
+            if (registry == null || pickup.Spell == null) return SpellId.None;
+            var id = registry.IdOf(pickup.Spell);
+            if (id == SpellId.None)
+                Debug.LogWarning($"Spell pickup '{pickup.name}' offers '{pickup.Spell.name}', which is not in the spell registry: it will give nothing.", pickup);
+            return id;
+        }
+
+        private static PickupKey KeyOf(Component component)
+        {
+            var scene = component.gameObject.scene;
+            var order = System.Array.IndexOf(component.GetComponents<Component>(), component);
+            return new PickupKey(scene.buildIndex, scene.path, PathOf(component.transform), order);
         }
 
         private static int[] PathOf(Transform transform)

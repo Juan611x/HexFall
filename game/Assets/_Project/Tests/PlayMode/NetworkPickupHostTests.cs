@@ -318,5 +318,76 @@ namespace HexFall.Net.Tests
 
             Assert.AreEqual(_registry.IdOf(fire), _host.Combatant.HeldSpell);
         }
+
+        [UnityTest]
+        public IEnumerator Two_components_on_one_object_get_distinct_ids_in_component_order_and_a_second_discovery_agrees()
+        {
+            yield return StartHost(7819);
+            var fire = Load<SpellDefinition>(FirePath);
+            var both = new GameObject("PotionAndSpell");
+            _made.Add(both);
+            both.transform.position = HostPosition + Vector3.right * 3f;
+            both.AddComponent<BoxCollider>();
+            var spellFirst = both.AddComponent<SpellPickup>();
+            SetField(spellFirst, "spell", fire);
+            var potion = both.AddComponent<HealthPotionPickup>();
+            var other = NewSpellPickup(fire, HostPosition + Vector3.left * 3f);
+            Physics.SyncTransforms();
+
+            SpawnHub();
+            var ids = new[] { _hub.IdOf(spellFirst), _hub.IdOf(potion), _hub.IdOf(other) };
+            Assert.That(ids, Is.All.GreaterThanOrEqualTo(0));
+            Assert.AreEqual(3, new HashSet<int>(ids).Count, "every pickup has its own id");
+            Assert.Less(ids[0], ids[1], "the SpellPickup is the earlier component of the object, so it comes first");
+
+            _hubObject.GetComponent<NetworkObject>().Despawn(false);
+            yield return null;
+            _hubObject.GetComponent<NetworkObject>().Spawn();
+            Assert.AreEqual(ids[0], _hub.IdOf(spellFirst), "a second discovery pass gives the same ids");
+            Assert.AreEqual(ids[1], _hub.IdOf(potion));
+            Assert.AreEqual(ids[2], _hub.IdOf(other));
+        }
+
+        [UnityTest]
+        public IEnumerator A_spell_pickup_whose_spell_is_not_in_the_registry_is_reported()
+        {
+            yield return StartHost(7820);
+            var stray = ScriptableObject.CreateInstance<SpellDefinition>();
+            stray.name = "NotInTheRegistry";
+            NewSpellPickup(stray, HostPosition + Vector3.right * 3f);
+
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("NotInTheRegistry.*not in the spell registry"));
+            SpawnHub();
+            yield return null;
+            Object.DestroyImmediate(stray);
+        }
+
+        [UnityTest]
+        public IEnumerator A_hub_with_no_registry_reports_every_spell_pickup()
+        {
+            yield return StartHost(7829);
+            var fire = Load<SpellDefinition>(FirePath);
+            NewSpellPickup(fire, HostPosition + Vector3.right * 3f);
+            _hubObject = Object.Instantiate(_hubPrefab);
+            SetField(_hubObject.GetComponent<NetworkPickups>(), "registryAsset", null);
+
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("no spell registry"));
+            _hubObject.GetComponent<NetworkObject>().Spawn();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator A_collect_request_with_no_hub_is_refused_and_the_owner_is_told()
+        {
+            yield return StartHost(7830);
+            var refusals = new List<PickupResult>();
+            _loadout.PickupRefused += (pickupId, result) => refusals.Add(result);
+            Assert.IsNull(NetworkPickups.Current);
+
+            Assert.AreEqual(PickupResult.UnknownPickup, _loadout.ReceiveCollect(3));
+            yield return WaitFor(() => refusals.Count > 0);
+
+            CollectionAssert.AreEqual(new[] { PickupResult.UnknownPickup }, refusals);
+        }
     }
 }
