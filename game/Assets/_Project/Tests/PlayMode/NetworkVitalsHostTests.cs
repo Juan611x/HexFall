@@ -7,6 +7,7 @@ using HexFall.Player;
 using HexFall.Player.Locomotion;
 using HexFall.Player.Server;
 using HexFall.Player.Spells;
+using HexFall.UI;
 using NUnit.Framework;
 using Unity.Cinemachine;
 using Unity.Netcode;
@@ -84,7 +85,7 @@ namespace HexFall.Net.Tests
 
         // A second wizard owned by the server, parked where the test wants it with its own movement switched off so
         // nothing moves it. Its server combatant is configured before it spawns.
-        private NetworkCombat SpawnWizard(Vector3 position, Action<CombatantSettings> configure = null)
+        private NetworkCombat SpawnWizard(Vector3 position, Action<CombatantSettings> configure = null, ulong? owner = null)
         {
             var go = Object.Instantiate(_prefab);
             _made.Add(go);
@@ -94,7 +95,8 @@ namespace HexFall.Net.Tests
                 var field = typeof(NetworkCombat).GetField("combatant", BindingFlags.NonPublic | BindingFlags.Instance);
                 configure((CombatantSettings)field.GetValue(combat));
             }
-            go.GetComponent<NetworkObject>().Spawn();
+            if (owner.HasValue) go.GetComponent<NetworkObject>().SpawnWithOwnership(owner.Value);
+            else go.GetComponent<NetworkObject>().Spawn();
             Assert.IsNotNull(combat.Combatant, "the second wizard has a server combatant");
             go.GetComponent<PlayerMotor>().enabled = false;
             go.GetComponent<CharacterController>().enabled = false;
@@ -258,6 +260,95 @@ namespace HexFall.Net.Tests
 
             vitals.TakeHit(new HitInfo(50, null, Vector3.zero, Vector3.up));
             Assert.AreEqual(expected, vitals.ShownHealth, "a client-side hit changes nothing");
+        }
+
+        [UnityTest]
+        public IEnumerator A_server_hit_on_a_second_wizard_plays_its_hit_shell_and_shows_the_damage_taken()
+        {
+            yield return StartHost(7861);
+            var target = SpawnWizard(HostMuzzle + HostForward * 20f);
+            GiveHurtbox(target, HostMuzzle + HostForward * 6f, HostForward);
+            var shell = target.GetComponent<HitShell>();
+            Assert.IsNotNull(shell, "the networked wizard carries a HitShell like the training dummy");
+            var popups = new List<(Vector3 At, int Amount)>();
+            Action<Vector3, int> collect = (at, amount) => popups.Add((at, amount));
+            DamageFeed.Dealt += collect;
+            try
+            {
+                Assert.AreEqual(CastRejection.None, _host.ReceiveCast(HostRequest(1)));
+                yield return WaitFor(() => popups.Count > 0 && shell.LastSlot >= 0);
+            }
+            finally { DamageFeed.Dealt -= collect; }
+
+            Assert.AreEqual(1, popups.Count, "one number per hit");
+            Assert.AreEqual(_registry.Base.Damage, popups[0].Amount, "the number is the damage the target took");
+            Assert.GreaterOrEqual(shell.LastSlot, 0, "the struck wizard plays its hit shell");
+        }
+
+        private static string HudHealth(GameObject hud) =>
+            UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.Label>(hud.GetComponent<UnityEngine.UIElements.UIDocument>().rootVisualElement, "player-health").text;
+
+        [UnityTest]
+        public IEnumerator The_hud_shows_the_owners_replicated_health_and_a_hit_on_another_wizard_does_not_touch_it()
+        {
+            GameObject hudPrefab = null;
+#if UNITY_EDITOR
+            hudPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/UI/Hud.prefab");
+#endif
+            Assert.IsNotNull(hudPrefab, "Prefabs/UI/Hud.prefab");
+            foreach (var other in Object.FindObjectsByType<PlayerHud>()) other.gameObject.SetActive(false);
+            var hud = Object.Instantiate(hudPrefab);
+            _made.Add(hud);
+            yield return StartHost(7862, withFloor: true);
+            var hostAt = _host.transform.position;
+
+            // Another client's wizard: not owned by the host's client, so the server places it on the spawn ring.
+            var remote = SpawnWizard(hostAt + Vector3.forward * 30f, owner: 99ul);
+            Assert.IsFalse(remote.GetComponent<NetworkObject>().IsOwner, "the host is not the owner of the remote wizard");
+            for (var i = 0; i < 5; i++) yield return null;
+            var towardHost = hostAt - remote.transform.position;
+            towardHost.y = 0f;
+            Assert.Greater(towardHost.magnitude, 2f, "the remote wizard stands apart from the host");
+            towardHost.Normalize();
+            GiveHurtbox(remote, remote.transform.position + Vector3.up * 1.3f + towardHost * 2f, towardHost);
+
+            // The attacker is a server-owned wizard beside the host. Like a remote copy on the host's screen, its own
+            // vitals view stays off: only the host's wizard may drive the HUD.
+            var side = Vector3.Cross(Vector3.up, towardHost).normalized;
+            var attacker = SpawnWizard(hostAt + side * 10f);
+            attacker.GetComponent<PlayerVitals>().enabled = false;
+            var direction = (hostAt + Vector3.up - (attacker.transform.position + Vector3.up * 1.3f)).normalized;
+            var hits = new List<ServerHit>();
+            attacker.HitDetected += hits.Add;
+
+            // The owner is hit: its HUD shows the server's number.
+            var expected = 100 - _registry.Base.Damage;
+            Assert.AreEqual(CastRejection.None, attacker.ReceiveCast(new CastRequestMsg
+            {
+                CastId = 1,
+                Spell = _registry.BaseId.Value,
+                Origin = attacker.transform.position + Vector3.up * 1.3f,
+                Direction = PackedDirection.From(direction),
+            }));
+            yield return WaitFor(() => hits.Count > 0);
+            yield return WaitFor(() => HudHealth(hud) == PlayerHudFormat.HealthLabel(expected, 100), 2f);
+            Assert.AreEqual(_host.CombatId, hits[0].Record.Target, "the attacker hit the host's wizard");
+            Assert.AreEqual(PlayerHudFormat.HealthLabel(expected, 100), HudHealth(hud), "the HUD shows the owner's replicated health");
+
+            // The host hits the other wizard: the HUD must not follow that wizard's health.
+            var remoteHits = new List<ServerHit>();
+            _host.HitDetected += remoteHits.Add;
+            var toRemote = HostRequest(2);
+            toRemote.Direction = PackedDirection.From((remote.transform.position + Vector3.up * 1.3f - HostMuzzle).normalized);
+            Assert.AreEqual(CastRejection.None, _host.ReceiveCast(toRemote));
+            yield return WaitFor(() => remoteHits.Count > 0);
+            yield return WaitFor(() => remote.Combatant.Health.Current < 100, 1f);
+            yield return null;
+            yield return null;
+
+            Assert.AreEqual(remote.CombatId, remoteHits[0].Record.Target, "the host hit the other wizard");
+            Assert.Less(remote.Combatant.Health.Current, 100, "the other wizard really was damaged");
+            Assert.AreEqual(PlayerHudFormat.HealthLabel(expected, 100), HudHealth(hud), "damaging another wizard leaves the owner's HUD alone");
         }
     }
 }

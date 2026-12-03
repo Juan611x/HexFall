@@ -119,16 +119,17 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void The_hit_message_is_32_bytes_and_reads_back()
+        public void The_hit_message_is_34_bytes_and_reads_back()
         {
             var message = new HitMsg
             {
                 CastId = 11, ShotIndex = 2, Target = 42ul, Point = new Vector3(7f, 8f, 9f), Normal = PackedDirection.From(Vector3.back),
-                Damage = 14, Result = (byte)HexFall.Player.ParryGrade.Partial,
+                Damage = 14, Result = (byte)HexFall.Player.ParryGrade.Partial, Spell = 9,
             };
 
-            Assert.AreEqual(32, SizeOf(message));
+            Assert.AreEqual(34, SizeOf(message));
             var read = RoundTrip(message);
+            Assert.AreEqual((ushort)9, read.Spell);
             Assert.AreEqual((ushort)14, read.Damage);
             Assert.AreEqual((byte)HexFall.Player.ParryGrade.Partial, read.Result);
             Assert.AreEqual(42ul, read.Target);

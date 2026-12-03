@@ -398,6 +398,7 @@ namespace HexFall.Net
                 Normal = PackedDirection.From(final.Normal),
                 Damage = (ushort)Mathf.Clamp(final.Damage, 0, ushort.MaxValue),
                 Result = (byte)final.Result,
+                Spell = spell.Value,
             });
         }
 
@@ -490,7 +491,12 @@ namespace HexFall.Net
             if (damageable && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(message.Target, out var struck))
             {
                 var vitals = struck.GetComponent<NetworkVitals>();
-                if (vitals != null) vitals.ShowHit((ParryGrade)message.Result, message.Damage);
+                if (vitals != null)
+                {
+                    SpellDefinition hitSpell = null;
+                    if (_registry != null) _registry.TryGet(new SpellId(message.Spell), out hitSpell);
+                    vitals.ShowHit((ParryGrade)message.Result, message.Damage, new HitInfo(message.Damage, gameObject, message.Point, normal, hitSpell));
+                }
             }
             if (_bolts.TryGetValue(BoltKey(message.CastId, message.ShotIndex), out var tracked))
             {

@@ -27,6 +27,7 @@ namespace HexFall.Net
         private PlayerVitals _view;
         private NetworkPlayerControl _control;
         private MagicShield _shield;
+        private HitFeedback _feedback;
         private bool _alive = true;
         private bool _guarding;
         // The renderers of the body this copy turned off while its player is dead (and only those).
@@ -46,6 +47,7 @@ namespace HexFall.Net
             _view = GetComponent<PlayerVitals>();
             _control = GetComponent<NetworkPlayerControl>();
             _shield = GetComponentInChildren<MagicShield>(true);
+            _feedback = GetComponent<HitFeedback>();
         }
 
         public override void OnNetworkSpawn()
@@ -127,9 +129,10 @@ namespace HexFall.Net
         }
 
         // Called on every client when the server confirmed a hit on this player.
-        public void ShowHit(ParryGrade grade, int damage)
+        public void ShowHit(ParryGrade grade, int damage, HitInfo hit)
         {
             if (grade != ParryGrade.None && _shield != null) _shield.Deflect();
+            if (_feedback != null) _feedback.Show(hit, damage);
             HitShown?.Invoke(grade, damage);
         }
     }

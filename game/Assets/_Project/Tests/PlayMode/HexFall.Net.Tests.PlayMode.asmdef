@@ -4,6 +4,7 @@
     "references": [
         "HexFall.Player",
         "HexFall.Net",
+        "HexFall.UI",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",
         "Unity.Cinemachine",
