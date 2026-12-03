@@ -6,6 +6,9 @@ namespace HexFall.Player.Server
     // (HitInfo keeps those for the offline game). Damage is what the target actually took after the shield.
     public readonly struct HitRecord
     {
+        // Target of a hit on something that is not a combatant (a wall, the floor): there is nobody to hurt.
+        public const ulong World = ulong.MaxValue;
+
         public readonly ulong Attacker;
         public readonly ulong Target;
         public readonly SpellId Spell;
@@ -24,6 +27,8 @@ namespace HexFall.Player.Server
             Normal = normal;
             Result = result;
         }
+
+        public bool HitsWorld => Target == World;
 
         public static HitRecord From(ulong attacker, ulong target, SpellId spell, HitOutcome outcome, Vector3 point, Vector3 normal) =>
             new HitRecord(attacker, target, spell, outcome.Taken, point, normal, outcome.Grade);

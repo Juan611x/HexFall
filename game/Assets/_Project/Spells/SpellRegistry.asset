@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99132dc2f2afc2c4687e4dfd8f102ef0, type: 3}
+  m_Name: SpellRegistry
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.Server.SpellRegistryAsset
+  baseSpell: {fileID: 11400000, guid: bd2bd9b68d313944bbd765af49a56ba8, type: 2}
+  spells:
+  - {fileID: 11400000, guid: bd2bd9b68d313944bbd765af49a56ba8, type: 2}
+  - {fileID: 11400000, guid: 1220f19908aae774cba4fa9a54e0e4e7, type: 2}
+  - {fileID: 11400000, guid: 0d5e70ba6df0f3043af4b909438372ea, type: 2}
+  - {fileID: 11400000, guid: 8412d9620d7aa7c4d8d755ad152145f3, type: 2}

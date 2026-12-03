@@ -62,6 +62,20 @@ namespace HexFall.Player
         // The action state machine; the IK, animator and audio adapters read it. Null before Awake.
         public ActionMachine Machine { get; private set; }
 
+        // Set by the networked game: shots, channels and parries go to the relay (the server) instead of dealing
+        // damage here. Null offline, where the combat is the whole game.
+        public ICombatRelay Relay { get; set; }
+
+        private bool Relayed => Relay != null && Relay.Relaying;
+
+        // Where the active spell starts from and where the crosshair points, as the relay streams them to the
+        // server while a channel runs. Owner-only: the aim reads the local camera.
+        public Vector3 CastPoint => CastOrigin();
+        public Vector3 AimTarget => AimPoint();
+
+        // The channelled-spell beam, for the replicas of other players' channels.
+        public SpellBeam Beam => beam;
+
         public int MaxShieldCharges => shieldCharges;
         public int ShieldCharges => Machine?.ShieldCharges(Now) ?? shieldCharges;
 
@@ -118,6 +132,7 @@ namespace HexFall.Player
             else if (to == ActionStateId.Parry)
             {
                 if (shield != null) shield.Flash(guardSeconds);
+                if (Relayed) Relay.ParryPressed();
             }
         }
 
@@ -251,9 +266,16 @@ namespace HexFall.Player
             var prefab = activeSpell != null ? activeSpell.ProjectileOr(boltPrefab) : boltPrefab;
             if (prefab == null) return;
             var origin = CastOrigin();
+            var direction = ShotAim.Offset(AimPoint() - origin, shot.SpreadDegrees);
+            if (Relayed)
+            {
+                // The server decides what the shot hits; this one only predicts how it looks.
+                var cosmetic = LaunchCosmetic(activeSpell, origin, direction, shot.Charge, BoltMode.Cosmetic, 0f);
+                if (cosmetic != null) Relay.ShotFired(activeSpell, origin, direction.normalized, shot.Charge, shot.Index, cosmetic);
+                return;
+            }
             var bolt = BoltPool.Get(prefab, origin, Quaternion.identity);
             var projectile = activeSpell != null ? activeSpell.Projectile : BaseProjectile;
-            var direction = ShotAim.Offset(AimPoint() - origin, shot.SpreadDegrees);
             try
             {
                 bolt.Launch(gameObject, direction, projectile, shot.Damage, activeSpell, shot.Charge);
@@ -267,6 +289,31 @@ namespace HexFall.Player
                 Instantiate(activeSpell.Effects.castEffect, origin, Quaternion.LookRotation(direction));
         }
 
+        // A bolt that looks like a shot of `spell` but deals no damage: the caster's prediction of its own shot or a
+        // replica of another player's (BoltMode). A null spell is the base spell. Null when there is no bolt to draw.
+        public Bolt LaunchCosmetic(SpellDefinition spell, Vector3 origin, Vector3 direction, float charge, BoltMode mode, float elapsedSeconds)
+        {
+            var prefab = spell != null ? spell.ProjectileOr(boltPrefab) : boltPrefab;
+            if (prefab == null) return null;
+            var bolt = BoltPool.Get(prefab, origin, Quaternion.identity);
+            var projectile = spell != null ? spell.Projectile : BaseProjectile;
+            try
+            {
+                bolt.Launch(gameObject, direction, projectile, 0, spell, charge, mode, elapsedSeconds);
+            }
+            catch
+            {
+                BoltPool.Release(bolt);
+                throw;
+            }
+            if (spell != null && spell.Effects.castEffect != null && direction.sqrMagnitude > 0f)
+                Instantiate(spell.Effects.castEffect, origin, Quaternion.LookRotation(direction));
+            return bolt;
+        }
+
+        // The default bolt of the wizard (the radius and life the server flies a spell without its own bolt by).
+        public Bolt ProjectilePrefabFor(SpellDefinition spell) => spell != null ? spell.ProjectileOr(boltPrefab) : boltPrefab;
+
         private Vector3 MuzzlePosition() => muzzle != null ? muzzle.position : transform.position + Vector3.up * 1.3f;
 
         // Where the active spell starts from: its cast anchor on the wizard (the muzzle, the staff orb, ...), or
@@ -278,11 +325,20 @@ namespace HexFall.Player
             return _anchors != null ? _anchors.PositionFor(activeSpell != null ? activeSpell.CastAnchor : CastAnchors.Muzzle, fallback) : fallback;
         }
 
-        private void OnChannelStarted() { if (beam != null) beam.Begin(gameObject, activeSpell, CastOrigin, AimPoint); }
+        private void OnChannelStarted()
+        {
+            if (beam != null) beam.Begin(gameObject, activeSpell, CastOrigin, AimPoint);
+            if (Relayed) Relay.ChannelStarted(activeSpell, CastOrigin(), AimPoint());
+        }
 
-        private void OnChannelTicked(int damage) { if (beam != null) beam.QueuePulse(damage); }
+        // Relayed, the server ticks the damage; the beam is only drawn here.
+        private void OnChannelTicked(int damage) { if (beam != null && !Relayed) beam.QueuePulse(damage); }
 
-        private void OnChannelEnded(float seconds) { if (beam != null) beam.End(); }
+        private void OnChannelEnded(float seconds)
+        {
+            if (beam != null) beam.End();
+            if (Relayed) Relay.ChannelEnded();
+        }
 
         // Ballistics of the default Base spell: 30 m/s, straight.
         private static readonly SpellDefinition.ProjectileSettings BaseProjectile = new SpellDefinition.ProjectileSettings

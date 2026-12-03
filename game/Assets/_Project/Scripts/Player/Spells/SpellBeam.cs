@@ -161,22 +161,8 @@ namespace HexFall.Player
             SpawnEffects(target != null, point, normal);
         }
 
-        private BeamSegment Trace(Vector3 origin, Vector3 direction, out RaycastHit nearest)
-        {
-            nearest = default;
-            var range = _spell != null ? _spell.Channel.rangeMeters : 0f;
-            if (direction == Vector3.zero || !(range > 0f)) return BeamTrace.Resolve(origin, direction, range, null);
-
-            float? distance = null;
-            foreach (var hit in Physics.RaycastAll(origin, direction, range, ~0, QueryTriggerInteraction.Ignore))
-            {
-                if (OwnerFilter.Owns(_owner, hit.collider.transform)) continue;
-                if (distance != null && hit.distance >= distance.Value) continue;
-                distance = hit.distance;
-                nearest = hit;
-            }
-            return BeamTrace.Resolve(origin, direction, range, distance);
-        }
+        private BeamSegment Trace(Vector3 origin, Vector3 direction, out RaycastHit nearest) =>
+            BeamCast.Trace(_owner, origin, direction, _spell != null ? _spell.Channel.rangeMeters : 0f, out nearest);
 
         private void ShowImpact(BeamSegment segment, RaycastHit nearest, Vector3 origin, Vector3 direction)
         {
