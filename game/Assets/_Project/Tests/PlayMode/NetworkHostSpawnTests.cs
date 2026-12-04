@@ -48,7 +48,7 @@ namespace HexFall.Net.Tests
             _managerObject = new GameObject("TestNetworkManager");
             var manager = _managerObject.AddComponent<NetworkManager>();
             var transport = _managerObject.AddComponent<UnityTransport>();
-            transport.SetConnectionData("127.0.0.1", 7791);
+            transport.SetConnectionData("127.0.0.1", TestPorts.For(7791));
             manager.NetworkConfig = new NetworkConfig
             {
                 NetworkTransport = transport,
