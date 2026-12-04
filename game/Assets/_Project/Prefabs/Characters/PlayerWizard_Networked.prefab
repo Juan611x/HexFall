@@ -65,6 +65,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6187745097025562582}
+    - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8941553343200600170}
   m_SourcePrefab: {fileID: 100100000, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
 --- !u!1 &3616121586918888468 stripped
 GameObject:
@@ -160,3 +163,16 @@ MonoBehaviour:
   spawnCentre: {x: 0, y: 0.1, z: 0}
   spawnRadius: 4
   spawnSlots: 8
+--- !u!114 &8941553343200600170
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3616121586918888468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ff8eb08e9a223548afd8bd71a99fd86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Net::HexFall.Net.NetworkLocomotionSync
+  ShowTopMostFoldoutHeaderGroup: 1

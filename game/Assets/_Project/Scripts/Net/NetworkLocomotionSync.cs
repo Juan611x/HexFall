@@ -1,0 +1,117 @@
+using HexFall.Player.Locomotion;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace HexFall.Net
+{
+    // Carries the owner's locomotion to the other copies of a player. The owner publishes a snapshot of its
+    // machine through an owner-written NetworkVariable; every other copy feeds it to its (non-simulating)
+    // motor, so PlayerAnimatorBridge, the IK driver and the rest keep reading the machine and stay the only
+    // writers of the animator. The copy also keeps a hurtbox with the mirrored capsule: its
+    // CharacterController is off, and the controller is what projectiles and beams hit offline.
+    [DisallowMultipleComponent]
+    public sealed class NetworkLocomotionSync : NetworkBehaviour
+    {
+        private readonly NetworkVariable<NetLocomotion> _state = new NetworkVariable<NetLocomotion>(
+            default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        private PlayerMotor _motor;
+        private CharacterController _controller;
+        private float _feetOffset;
+        private float _targetHeight;
+        private float _currentHeight;
+
+        // The collider that stands in for the disabled controller on a remote copy; null on the owner.
+        public CapsuleCollider Hurtbox { get; private set; }
+
+        private bool _resolved;
+
+        // Lazy so the component also works before Awake (EditMode prefab instances never get one).
+        private void Resolve()
+        {
+            if (_resolved) return;
+            _resolved = true;
+            _motor = GetComponent<PlayerMotor>();
+            _controller = GetComponent<CharacterController>();
+            _feetOffset = _controller.center.y - _controller.height * 0.5f;
+            _targetHeight = _currentHeight = _controller.height;
+        }
+
+        private void Awake() => Resolve();
+
+        public override void OnNetworkSpawn()
+        {
+            _state.OnValueChanged += OnStateChanged;
+            if (!IsOwner) Receive(_state.Value);
+        }
+
+        public override void OnNetworkDespawn() => _state.OnValueChanged -= OnStateChanged;
+
+        private void OnStateChanged(NetLocomotion previous, NetLocomotion current)
+        {
+            if (!IsOwner) Receive(current);
+        }
+
+        // Applies a published snapshot to this copy.
+        // Ignores a value the owner has not published yet (the variable's default) and one whose state is
+        // unknown (owner-writable data is not trusted): the copy keeps what it shows.
+        public void Receive(NetLocomotion wire)
+        {
+            Resolve();
+            if (!wire.IsPublished || !wire.HasKnownState) return;
+            var snapshot = wire.ToSnapshot();
+            _targetHeight = snapshot.BodyHeight > 0f ? snapshot.BodyHeight : _targetHeight;
+            if (_motor != null) _motor.Mirror(snapshot);
+        }
+
+        // Creates or removes the hurtbox: a remote copy has one, the owner (and an offline player) does not.
+        public void SetMirroring(bool mirrors)
+        {
+            Resolve();
+            if (!mirrors)
+            {
+                if (Hurtbox != null)
+                {
+                    if (Application.isPlaying) Destroy(Hurtbox);
+                    else DestroyImmediate(Hurtbox);
+                }
+                Hurtbox = null;
+                return;
+            }
+            if (Hurtbox != null) return;
+
+            _currentHeight = _controller.height;
+            Hurtbox = gameObject.AddComponent<CapsuleCollider>();
+            Hurtbox.radius = _controller.radius;
+            Hurtbox.direction = 1;
+            Fit();
+        }
+
+        // Moves the hurtbox toward the mirrored height at the owner's resize speed, feet fixed.
+        public void StepHurtbox(float deltaTime)
+        {
+            if (Hurtbox == null) return;
+            var speed = _motor != null ? _motor.CapsuleResizeSpeed : 8f;
+            _currentHeight = CapsuleShape.Step(_currentHeight, _targetHeight, speed, deltaTime);
+            Fit();
+        }
+
+        private void Fit()
+        {
+            var (height, centerY) = CapsuleShape.For(_currentHeight, _feetOffset);
+            Hurtbox.height = height;
+            Hurtbox.center = new Vector3(_controller.center.x, centerY, _controller.center.z);
+        }
+
+        private void Update() => StepHurtbox(Time.deltaTime);
+
+        // After the motor's Update, so the published snapshot is this frame's.
+        private void LateUpdate()
+        {
+            Resolve();
+            if (!IsSpawned || !IsOwner || _motor == null || _motor.Machine == null) return;
+            var wire = NetLocomotion.From(LocomotionSnapshot.From(_motor.Machine, _motor.IsGrounded));
+            if (!wire.Equals(_state.Value)) _state.Value = wire;
+        }
+    }
+}

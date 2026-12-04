@@ -92,6 +92,39 @@ namespace HexFall.Player.Locomotion
             return true;
         }
 
+        // Adopts what the owner published, for a copy that does not simulate: the values the animator and
+        // the capsule read are copied first, then the state switches (raising StateChanged, so the animator
+        // bridge cross-fades as it does offline). States are not entered or exited: they only matter to
+        // the simulation, and Enter would overwrite the mirrored values.
+        // A snapshot naming a state this machine does not have comes from outside (the wire) and is ignored
+        // whole, context included: returns false and changes nothing.
+        public bool Mirror(LocomotionSnapshot snapshot)
+        {
+            if (!Has(snapshot.State)) return false;
+
+            Context.PlanarSpeed = snapshot.PlanarSpeed;
+            Context.LastLandingSpeed = snapshot.LastLandingSpeed;
+            Context.BodyHeight = snapshot.BodyHeight;
+            Context.ClimbOverPhase = snapshot.ClimbOverPhase;
+            Context.ClimbOverDrop = snapshot.ClimbOverDrop;
+            Context.LandedFromClimbOver = snapshot.LandedFromClimbOver;
+
+            if (snapshot.State == _current.Id) return true;
+            var from = _current.Id;
+            _current = Find(snapshot.State);
+            StateChanged?.Invoke(from, snapshot.State);
+            return true;
+        }
+
+        private bool Has(LocomotionStateId id)
+        {
+            foreach (var state in _states)
+            {
+                if (state.Id == id) return true;
+            }
+            return false;
+        }
+
         private ILocomotionState Find(LocomotionStateId id)
         {
             foreach (var state in _states)

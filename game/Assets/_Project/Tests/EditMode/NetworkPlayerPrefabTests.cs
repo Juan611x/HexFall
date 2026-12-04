@@ -1,4 +1,5 @@
 using HexFall.Net;
+using HexFall.Player;
 using HexFall.Player.Locomotion;
 using NUnit.Framework;
 using Unity.Netcode;
@@ -86,6 +87,66 @@ namespace HexFall.UI.Tests
                 Assert.IsTrue(go.GetComponent<PlayerLook>().enabled);
                 Assert.IsTrue(go.GetComponent<PlayerMotor>().enabled);
                 Assert.IsTrue(go.GetComponent<CharacterController>().enabled);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        private static void AssertAll<T>(GameObject go, bool enabled) where T : Behaviour
+        {
+            var found = go.GetComponentsInChildren<T>(true);
+            Assert.IsNotEmpty(found, typeof(T).Name + " is not on the prefab");
+            foreach (var behaviour in found) Assert.AreEqual(enabled, behaviour.enabled, typeof(T).Name);
+        }
+
+        [Test]
+        public void The_networked_player_syncs_locomotion_and_the_base_player_does_not()
+        {
+            Assert.IsNotNull(Networked().GetComponent<NetworkLocomotionSync>());
+            Assert.IsNull(AssetDatabase.LoadAssetAtPath<GameObject>(BasePath).GetComponent<NetworkLocomotionSync>());
+        }
+
+        [Test]
+        public void A_remote_copy_switches_off_combat_hud_and_owner_feedback_and_a_local_one_keeps_them()
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(Networked());
+            try
+            {
+                var adapter = go.GetComponent<NetworkPlayerControl>();
+                adapter.Apply(PlayerControlRules.Resolve(isSpawned: true, isOwner: false));
+
+                AssertAll<PlayerCombat>(go, false);
+                AssertAll<PlayerVitals>(go, false);
+                AssertAll<SpellInteractor>(go, false);
+                AssertAll<InteractPromptHud>(go, false);
+                AssertAll<SpellRingHud>(go, false);
+                AssertAll<MagicShield>(go, false);
+                AssertAll<WizardSfx>(go, false);
+                AssertAll<ActionAnimatorBridge>(go, false);
+                AssertAll<PlayerFootsteps>(go, false);
+                AssertAll<PlayerLandings>(go, false);
+                AssertAll<PlayerSlideScrape>(go, false);
+                Assert.IsFalse(go.GetComponent<PlayerIKDriver>().AimsWithLocalCamera);
+                // The animator and IK keep running: they show the mirrored state.
+                AssertAll<PlayerAnimatorBridge>(go, true);
+                AssertAll<PlayerIKDriver>(go, true);
+
+                adapter.Apply(PlayerControlRules.Resolve(isSpawned: true, isOwner: true));
+
+                AssertAll<PlayerCombat>(go, true);
+                AssertAll<PlayerVitals>(go, true);
+                AssertAll<SpellInteractor>(go, true);
+                AssertAll<InteractPromptHud>(go, true);
+                AssertAll<SpellRingHud>(go, true);
+                AssertAll<MagicShield>(go, true);
+                AssertAll<WizardSfx>(go, true);
+                AssertAll<ActionAnimatorBridge>(go, true);
+                AssertAll<PlayerFootsteps>(go, true);
+                AssertAll<PlayerLandings>(go, true);
+                AssertAll<PlayerSlideScrape>(go, true);
+                Assert.IsTrue(go.GetComponent<PlayerIKDriver>().AimsWithLocalCamera);
             }
             finally
             {

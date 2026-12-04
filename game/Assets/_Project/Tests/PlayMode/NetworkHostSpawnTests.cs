@@ -1,5 +1,6 @@
 using System.Collections;
 using HexFall.Net;
+using HexFall.Player;
 using HexFall.Player.Locomotion;
 using NUnit.Framework;
 using Unity.Cinemachine;
@@ -72,6 +73,10 @@ namespace HexFall.Net.Tests
             Assert.IsTrue(player.GetComponent<PlayerMotor>().enabled);
             Assert.IsTrue(player.GetComponent<CharacterController>().enabled);
             Assert.AreSame(player.GetComponent<PlayerLook>().CameraTarget, camera.Follow);
+            Assert.IsTrue(player.GetComponent<PlayerCombat>().enabled, "owner keeps combat");
+            Assert.IsTrue(player.GetComponent<PlayerVitals>().enabled, "owner keeps vitals");
+            Assert.IsTrue(player.GetComponent<PlayerIKDriver>().AimsWithLocalCamera);
+            Assert.IsNull(player.GetComponent<NetworkLocomotionSync>().Hurtbox, "owner has no hurtbox");
 
             var motor = player.GetComponent<PlayerMotor>();
             var expected = SpawnLayout.PositionForSlot(0, 8, 4f, new Vector3(0f, 0.1f, 0f));
