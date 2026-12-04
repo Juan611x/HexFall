@@ -93,7 +93,7 @@ namespace HexFall.Net.Tests
         }
 
         [UnityTest]
-        public IEnumerator A_teleport_the_owner_declares_in_range_is_not_corrected()
+        public IEnumerator A_teleport_between_linked_rune_circles_is_not_corrected()
         {
             NetworkObject player = null;
             yield return StartHost(p => player = p);
@@ -103,11 +103,86 @@ namespace HexFall.Net.Tests
 
             var motor = player.GetComponent<PlayerMotor>();
             var target = motor.FeetPosition + new Vector3(0f, 0f, 20f);
+            validation.SetTeleportLinks(new[]
+            {
+                new TeleportLink(motor.FeetPosition, Quaternion.identity, 1.5f, -1f, 2f, target, 0.5f)
+            });
             Assert.IsTrue(motor.Teleport(target, motor.FacingYaw));
             for (var i = 0; i < 60; i++) yield return null;
 
             Assert.AreEqual(0, validation.Violations);
             Assert.Less(Mathf.Abs(player.transform.position.z - (target.z)), 1f);
+        }
+
+        [UnityTest]
+        public IEnumerator A_teleport_that_matches_no_rune_circle_is_corrected_back()
+        {
+            NetworkObject player = null;
+            yield return StartHost(p => player = p);
+            var validation = player.GetComponent<NetworkMovementValidation>();
+            validation.ValidateHost = true;
+            validation.SetTeleportLinks(new TeleportLink[0]);
+            for (var i = 0; i < 30; i++) yield return null;
+
+            var motor = player.GetComponent<PlayerMotor>();
+            var start = player.transform.position;
+            Assert.IsTrue(motor.Teleport(motor.FeetPosition + new Vector3(0f, 0f, 20f), motor.FacingYaw));
+            for (var i = 0; i < 90 && validation.Violations == 0; i++) yield return null;
+            for (var i = 0; i < 10; i++) yield return null;
+
+            Assert.GreaterOrEqual(validation.Violations, 1);
+            var flat = new Vector3(player.transform.position.x - start.x, 0f, player.transform.position.z - start.z);
+            Assert.Less(flat.magnitude, 1f, "the owner was not sent back");
+        }
+
+        [UnityTest]
+        public IEnumerator The_servers_slot_placement_accepts_the_owners_own_placement_without_a_violation()
+        {
+            NetworkObject player = null;
+            yield return StartHost(p => player = p);
+            var validation = player.GetComponent<NetworkMovementValidation>();
+            Assert.IsTrue(validation.IsPlacing, "the server did not open a placement for the assigned slot");
+
+            validation.ValidateHost = true;
+            for (var i = 0; i < 60; i++) yield return null;
+
+            Assert.IsFalse(validation.IsPlacing, "the owner's placement was not accepted");
+            Assert.AreEqual(0, validation.Violations);
+        }
+
+        [UnityTest]
+        public IEnumerator A_link_stall_in_the_air_is_not_a_hover_but_a_hover_with_updates_arriving_is()
+        {
+            NetworkObject player = null;
+            yield return StartHost(p => player = p);
+            var validation = player.GetComponent<NetworkMovementValidation>();
+            var here = player.transform.position;
+
+            Assert.AreEqual(MovementOutcome.Accepted, validation.ProcessSample(here, 100d, LocomotionStateId.Fall));
+            // Nothing at all arrives for 4 s: the link stalled, the body did not hover.
+            for (var t = 100.5d; t <= 104d; t += 0.5d)
+                Assert.AreEqual(MovementOutcome.Accepted, validation.ProcessSample(here, t, LocomotionStateId.Fall, false), "stalled at " + t);
+            Assert.AreEqual(0, validation.Violations);
+
+            // Updates keep arriving while the body stays put: that is a hover.
+            Assert.AreEqual(MovementOutcome.Accepted, validation.ProcessSample(here, 104.5d, LocomotionStateId.Fall, true));
+            Assert.AreEqual(MovementOutcome.Rejected, validation.ProcessSample(here, 106d, LocomotionStateId.Fall, true));
+        }
+
+        [UnityTest]
+        public IEnumerator A_still_body_in_the_air_is_sampled_and_flagged_as_hovering()
+        {
+            NetworkObject player = null;
+            yield return StartHost(p => player = p);
+            var validation = player.GetComponent<NetworkMovementValidation>();
+            var here = player.transform.position;
+
+            // Land the placement first, then hang at the same spot claiming to fall: nothing new arrives.
+            Assert.AreEqual(MovementOutcome.Accepted, validation.ProcessSample(here, 100d, LocomotionStateId.Fall));
+            Assert.AreEqual(MovementOutcome.Accepted, validation.ProcessSample(here, 100.5d, LocomotionStateId.Fall));
+            Assert.AreEqual(0, validation.Violations);
+            Assert.AreEqual(MovementOutcome.Rejected, validation.ProcessSample(here, 102d, LocomotionStateId.Fall));
+            Assert.AreEqual(1, validation.Violations);
         }
     }
 }

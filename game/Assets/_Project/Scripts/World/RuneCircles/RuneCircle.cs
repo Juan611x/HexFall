@@ -29,6 +29,8 @@ namespace HexFall.World.RuneCircles
 
         public RuneCircleGateSettings Gate => gate;
         public float Radius => radius;
+        public float MinHeight => minHeight;
+        public float MaxHeight => maxHeight;
 
         private RuneCircleGate TheGate => _gate ??= new RuneCircleGate(gate);
 

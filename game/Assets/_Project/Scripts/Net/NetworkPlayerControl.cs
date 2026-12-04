@@ -27,6 +27,7 @@ namespace HexFall.Net
         private const int NoSlot = -1;
         private bool _hadControl;
         private bool _placed;
+        private bool _placing;
 
         // Runs before the reader's own OnEnable (execution order), so a copy that is not ours never locks the
         // cursor before spawn decides who owns it. With no network running the wizard never spawns and keeps
@@ -93,7 +94,14 @@ namespace HexFall.Net
 
         public override void OnNetworkSpawn()
         {
-            if (IsServer) _slot.Value = FirstFreeSlot();
+            if (IsServer)
+            {
+                _slot.Value = FirstFreeSlot();
+                // The server places the player itself: its movement check starts at the slot and the owner's own
+                // placement lands there with no declaration.
+                var validation = GetComponent<NetworkMovementValidation>();
+                if (validation != null) validation.PlaceAt(SlotPosition(_slot.Value));
+            }
             _slot.OnValueChanged += OnSlotChanged;
             var motor = GetComponent<PlayerMotor>();
             if (motor != null) motor.Teleported += OnTeleported;
@@ -109,8 +117,9 @@ namespace HexFall.Net
             if (!PlayerControlRules.SyncsTeleport(IsSpawned, IsOwner, canCommit)) return;
             // The server learns the move is intended before the transform that carries it arrives (same
             // reliable stream, in this order), so its movement check does not take the jump for a violation.
+            // The slot placement is not announced: the server placed the player there itself.
             var validation = GetComponent<NetworkMovementValidation>();
-            if (validation != null) validation.AnnounceTeleport(position);
+            if (validation != null && !_placing) validation.AnnounceTeleport(position);
             syncedTransform.Teleport(position, rotation, transform.localScale);
         }
 
@@ -135,14 +144,15 @@ namespace HexFall.Net
             if (!IsOwner || _placed || _slot.Value == NoSlot) return;
             _placed = true;
 
-            // The motor announces the teleport and OnTeleported replicates it.
+            // OnTeleported replicates the move; it is not declared, the server already expects it (PlaceAt).
             var motor = GetComponent<PlayerMotor>();
-            if (motor != null)
-            {
-                motor.Teleport(SpawnLayout.PositionForSlot(_slot.Value, spawnSlots, spawnRadius, spawnCentre),
-                    SpawnLayout.YawForSlot(_slot.Value, spawnSlots));
-            }
+            if (motor == null) return;
+            _placing = true;
+            try { motor.Teleport(SlotPosition(_slot.Value), SpawnLayout.YawForSlot(_slot.Value, spawnSlots)); }
+            finally { _placing = false; }
         }
+
+        private Vector3 SlotPosition(int slot) => SpawnLayout.PositionForSlot(slot, spawnSlots, spawnRadius, spawnCentre);
 
         public override void OnNetworkDespawn()
         {

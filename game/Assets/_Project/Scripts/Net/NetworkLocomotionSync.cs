@@ -15,6 +15,23 @@ namespace HexFall.Net
         private readonly NetworkVariable<NetLocomotion> _state = new NetworkVariable<NetLocomotion>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
+        // Liveness of the owner's link: a counter the owner bumps a few times a second even when nothing else
+        // changes. The server cannot tell "the owner stands still in the air" from "nothing arrived for a
+        // while" by position alone (NetworkTransform sends only changes, and NGO does not expose the receive
+        // time of a transform update to gameplay code), but a counter that keeps arriving proves the link is up.
+        // NetworkMovementValidation reads UpdatesReceived to hold the hover clock through a stall.
+        private readonly NetworkVariable<byte> _beat = new NetworkVariable<byte>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        [Tooltip("Seconds between the owner's liveness beats while nothing else changes. Low on purpose: 1 byte each.")]
+        [SerializeField] private float beatIntervalSeconds = 0.25f;
+
+        private float _nextBeat;
+
+        // How many owner updates (a published state or a beat) this copy has received. Only meaningful on a copy
+        // the owner does not own, i.e. on the server for a remote player.
+        public int UpdatesReceived { get; private set; }
+
         private PlayerMotor _motor;
         private CharacterController _controller;
         private float _feetOffset;
@@ -42,14 +59,26 @@ namespace HexFall.Net
         public override void OnNetworkSpawn()
         {
             _state.OnValueChanged += OnStateChanged;
+            _beat.OnValueChanged += OnBeat;
             if (!IsOwner) Receive(_state.Value);
         }
 
-        public override void OnNetworkDespawn() => _state.OnValueChanged -= OnStateChanged;
+        public override void OnNetworkDespawn()
+        {
+            _state.OnValueChanged -= OnStateChanged;
+            _beat.OnValueChanged -= OnBeat;
+        }
 
         private void OnStateChanged(NetLocomotion previous, NetLocomotion current)
         {
-            if (!IsOwner) Receive(current);
+            if (IsOwner) return;
+            UpdatesReceived++;
+            Receive(current);
+        }
+
+        private void OnBeat(byte previous, byte current)
+        {
+            if (!IsOwner) UpdatesReceived++;
         }
 
         // The state the owner last published, for the server's movement check; false until the first publish
@@ -121,6 +150,12 @@ namespace HexFall.Net
             if (!IsSpawned || !IsOwner || _motor == null || _motor.Machine == null) return;
             var wire = NetLocomotion.From(LocomotionSnapshot.From(_motor.Machine, _motor.IsGrounded));
             if (!wire.Equals(_state.Value)) _state.Value = wire;
+
+            if (Time.unscaledTime >= _nextBeat)
+            {
+                _nextBeat = Time.unscaledTime + Mathf.Max(0.05f, beatIntervalSeconds);
+                _beat.Value = unchecked((byte)(_beat.Value + 1));
+            }
         }
     }
 }
