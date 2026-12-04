@@ -108,7 +108,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: HexFall.UI::HexFall.UI.MatchHud
   skull: {fileID: 2800000, guid: 3a30300a306dc571ddfac5b7259cb1a0, type: 3}
   maxLines: 5
-  lineSeconds: 6
+  lineSeconds: 3
 --- !u!114 &6620118417662250882
 MonoBehaviour:
   m_ObjectHideFlags: 0
