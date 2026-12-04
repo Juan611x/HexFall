@@ -9,7 +9,7 @@
 Wizards fight in an arcane arena. **Every player for themselves, 3-minute rounds, most eliminations wins.**
 
 - **Spells are pickups:** every wizard starts with a basic bolt; powerful spells spawn around the map and must be fought over.
-- **Twin-stick controls:** move with `WASD`, aim and cast with the mouse.
+- **Third-person controls:** move with `WASD` relative to the camera, look and aim with the mouse; sprint, jump, crouch, slide and climb ledges.
 - **2–8 players** per match, server-authoritative.
 - **Look:** low-poly 3D characters and arena, low-resolution rendering, point-filtered textures (retro PSX aesthetic).
 

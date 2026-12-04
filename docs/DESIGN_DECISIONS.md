@@ -6,7 +6,7 @@ This log records the meaningful decisions behind HexFall: what was decided, why,
 
 | ID | Decision | Status |
 |---|---|---|
-| [DD-001](#dd-001-free-for-all-wizard-arena) | Free-for-all wizard arena | Accepted |
+| [DD-001](#dd-001-free-for-all-wizard-arena) | Free-for-all wizard arena | Superseded by DD-022 |
 | [DD-002](#dd-002-spells-as-map-pickups) | Spells as map pickups | Accepted |
 | [DD-003](#dd-003-low-poly-3d-with-a-retro-psx-look) | Low-poly 3D with a retro PSX look | Accepted |
 | [DD-004](#dd-004-unity-webgl-client) | Unity WebGL client | Accepted |
@@ -27,12 +27,15 @@ This log records the meaningful decisions behind HexFall: what was decided, why,
 | [DD-019](#dd-019-persistent-session-with-a-stored-refresh-token) | Persistent session with a stored refresh token | Accepted |
 | [DD-020](#dd-020-password-reset-through-cognitos-forgot-password-flow) | Password reset through Cognito's forgot-password flow | Accepted |
 | [DD-021](#dd-021-guest-names-checked-through-a-public-lambda-function-url) | Guest names checked through a public Lambda Function URL | Accepted |
+| [DD-022](#dd-022-third-person-wizard-arena-with-full-3d-movement) | Third-person wizard arena with full 3D movement | Accepted |
+| [DD-023](#dd-023-netcode-for-gameobjects-over-websockets-with-a-headless-unity-server) | Netcode for GameObjects over WebSockets with a headless Unity server | Accepted |
+| [DD-024](#dd-024-owner-authoritative-movement-server-authoritative-combat) | Owner-authoritative movement, server-authoritative combat | Accepted |
 
 ---
 
 ## DD-001: Free-for-all wizard arena
 
-- **Status:** Accepted
+- **Status:** Superseded by DD-022
 - **Context:** The project must be achievable as a course final project yet strong enough for a portfolio.
 - **Decision:** Free-for-all deathmatch between wizards, 2–8 players, 3-minute rounds, most eliminations wins. Top-down twin-stick controls.
 - **Rationale:** One mode, one map, and a short round keep the scope small. Twin-stick movement happens on a single plane, so network state is just position (`x, z`) and facing angle.
@@ -217,3 +220,31 @@ This log records the meaningful decisions behind HexFall: what was decided, why,
 
   A Function URL is the smallest public HTTPS endpoint: no extra service, and the Lambda and its table already exist. The permission pair follows the AWS rule that new URLs with auth type `NONE` need both statements (AWS docs, "Control access to Lambda function URLs", October 2025 note); the provider schema exposes `invoked_via_function_url` for the second one. The unit tests cover the Terraform side with a mocked provider, so only the real apply can confirm that the lab account accepts them.
 - **Trade-offs:** The endpoint is public and unauthenticated, so anyone with the URL can learn whether a given name is registered. Names are shown to other players anyway, and no account data is exposed. There is no rate limiting beyond Lambda concurrency, so a script could generate load (a cost, not a data risk). Two guests can still pick the same free name, and a name registered after the check can still be taken by a guest. CORS is a browser rule, not authentication: other clients can call the URL. If the lab denies the Function URL or its permissions, switch to an API Gateway HTTP API over the same Lambda.
+
+## DD-022: Third-person wizard arena with full 3D movement
+
+- **Status:** Accepted
+- **Context:** DD-001 chose top-down twin-stick controls so that each player's network state would be just position (`x, z`) and facing. The prototype took another direction: a third-person wizard whose movement follows the camera yaw, with sprint, jump, crouch, slide, ledge climbing and a short teleport, plus charged casts, a parry shield and spells swapped from pickups with interact (DD-002). Multiplayer is the next step, so the record must describe the game that is actually being networked.
+- **Decision:** The match format from DD-001 stays: free-for-all, 2–8 players, 3-minute rounds, most eliminations wins. The controls become third-person: `WASD` moves relative to the camera, the mouse looks and aims, and `Sprint`, `Jump`, `Crouch` (slide when sprinting), `Attack`, `Parry` and `Interact` are actions in `HexFallControls`. Each player's network state is full 3D: position, yaw, locomotion state (Grounded, Jump, Fall, Crouch, Slide, Climb), capsule height, and the animator parameters that remote players must see. This entry supersedes DD-001.
+- **Rationale:** Vertical play (jumping, climbing onto ledges, sliding under cover) is what the prototype's movement is built around, and it gives the arena more ways to contest pickups than a flat plane. Keeping the match format unchanged keeps the scope the same.
+- **Trade-offs:** More state per player than two floats and an angle, and hits must be resolved in 3D. Climbing and teleporting move the body along scripted paths that remote players must see without smoothing across them. The locomotion is too rich to re-implement in a non-Unity server, which drives DD-023.
+
+## DD-023: Netcode for GameObjects over WebSockets with a headless Unity server
+
+- **Status:** Accepted
+- **Context:** The client is a WebGL build (DD-004), so real-time traffic must use WebSockets (DD-005), and the server is authoritative on ECS Fargate (DD-006). The movement, collision, spells and hit shapes from DD-022 live in Unity code and physics. GameLift is not available in the lab account.
+- **Decision:** Use Unity's Netcode for GameObjects (NGO) in the client-server topology over Unity Transport with WebSockets (`UnityTransport.UseWebSockets`; it is selected automatically in WebGL builds). The game server is a headless Linux build of the same Unity project (Dedicated Server build target), packaged as a container in `server/` and run on Fargate. TLS ends at the ALB: browsers on the HTTPS client page connect with WSS to the ALB, and the ALB forwards plain WebSocket traffic to the task, so the container holds no certificate. Unity Relay and Unity Gaming Services are not used.
+- **Rationale:** One codebase runs the same locomotion, physics and spell logic on the client and the server, so the server can validate and resolve gameplay with the code that the tests already cover. NGO is Unity's supported high-level netcode and ships the pieces this game needs (network objects, `NetworkTransform`, `NetworkAnimator`, network variables, RPCs). Unity Transport supports WebSockets on both the WebGL client and the server (Unity Transport manual, "WebSockets"). Terminating TLS at the ALB matches DD-005 and keeps certificates in AWS Certificate Manager.
+  Alternatives considered:
+  - **Mirror or FishNet with a WebSocket transport:** comparable features, but third-party packages; NGO is maintained by Unity alongside the engine and its Multiplayer Play Mode tooling.
+  - **A custom server outside Unity (Go, Node):** small and fast, but the locomotion, climbing, hit shapes and spell rules would have to be rewritten and kept in sync with the client.
+- **Trade-offs:** A Unity server image is larger and uses more memory than a hand-written one, which costs more Fargate capacity per match. NGO has no built-in client-side prediction, which DD-024 avoids needing. WebSockets run over TCP, so packet loss causes head-of-line stalls (accepted in DD-005).
+
+## DD-024: Owner-authoritative movement, server-authoritative combat
+
+- **Status:** Accepted
+- **Context:** DD-006 makes the server own game state, including movement validation. Full server-simulated movement needs client-side prediction and reconciliation for the input to feel immediate, and NGO does not provide it; with jump, slide, climb and teleport that is a large piece of work. Cheating on combat outcomes (damage, eliminations, pickups) hurts a match far more than small movement cheats.
+- **Decision:** Each client simulates its own wizard's movement and is the authority over its transform (`NetworkTransform` in owner authority mode). The server validates every update against the locomotion rules (maximum speed per state, teleport range and cooldown) and corrects or rejects violations. Everything that decides a match is server-authoritative: cast requests go to the server as RPCs, and the server spawns spells, resolves hits and parries, applies damage, counts eliminations, owns pickup spawns and swaps, and keeps the round clock and score.
+- **Rationale:** Owner authority makes the local wizard respond with no added latency and reuses the existing locomotion unchanged; NGO documents it as the common model for player objects. Server validation catches impossible movement, and the rules that matter most for fairness stay on the server.
+  Alternative considered: **server-simulated movement with client prediction and reconciliation.** It is stronger against movement cheats, but it would need a prediction layer for every locomotion state, which is out of scope for this project.
+- **Trade-offs:** A modified client can still move within the validated limits in ways a server simulation would block (for example, perfect strafing). Hits are resolved on the server against positions that are one network trip old, so a player may be hit just after reaching cover on their own screen. Validation thresholds need tuning so that legitimate movement under lag is not corrected.
