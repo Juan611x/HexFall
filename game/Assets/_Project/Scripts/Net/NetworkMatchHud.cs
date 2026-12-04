@@ -1,25 +1,25 @@
 using System.Collections.Generic;
 using HexFall.Player.Server;
-using Unity.Netcode;
+using HexFall.UI;
 using UnityEngine;
 
 namespace HexFall.Net
 {
-    // The match panel of the player in front of the screen, made by its NetworkScore (dev style, like the sandbox
-    // panel: OnGUI, no assets). Top right: your kills and deaths, the standings of everyone spawned (ScoreBoard
-    // order) and the last eliminations; bottom centre: a notice while you are dead. No timer or match end here
-    // (the match lifecycle owns those).
+    // The networked game's side of the match HUD, made by the NetworkScore of the player in front of the screen.
+    // It feeds the shared Hud prefab's MatchHud (kill feed, TAB scoreboard, hint, eliminated notice) with what the
+    // network replicates: eliminations as they are announced, the standings of everyone spawned while the
+    // scoreboard is open, and whether the local player is alive. The drawing and the rules are MatchHud's; this
+    // only translates network objects into names, glyphs and numbers. No timer or match end here (T8).
     public sealed class NetworkMatchHud : MonoBehaviour
     {
-        private const int FeedLines = 5;
-        private const float FeedSeconds = 8f;
-        private const float PanelWidth = 300f;
+        private const int HudSearchEveryFrames = 10;
 
-        private readonly List<(string Text, float Until)> _feed = new List<(string, float)>();
-        private readonly List<ScoreEntry> _standings = new List<ScoreEntry>();
+        private readonly List<ScoreInput> _standings = new List<ScoreInput>();
         private NetworkScore _local;
-        private GUIStyle _label;
-        private GUIStyle _notice;
+        private MatchHud _hud;
+        private MatchHudPresenter _bound;
+        private int _searchIn;
+        private bool _aliveSent = true;
 
         public static NetworkMatchHud Create(NetworkScore local)
         {
@@ -31,56 +31,89 @@ namespace HexFall.Net
 
         private void OnEnable() => NetworkScore.EliminationShown += OnElimination;
 
-        private void OnDisable() => NetworkScore.EliminationShown -= OnElimination;
-
-        private void OnElimination(ulong attackerClient, ulong victimClient, ushort spell)
+        private void OnDisable()
         {
-            var manager = NetworkManager.Singleton;
-            var localClient = manager != null ? manager.LocalClientId : ulong.MaxValue - 1;
-            _feed.Add((MatchText.Elimination(attackerClient, victimClient, localClient), Time.unscaledTime + FeedSeconds));
-            if (_feed.Count > FeedLines) _feed.RemoveAt(0);
+            NetworkScore.EliminationShown -= OnElimination;
+            Unbind();
         }
 
-        private void OnGUI()
+        private void Update()
         {
             if (_local == null) return;
-            EnsureStyles();
-            var left = Screen.width - PanelWidth - 10f;
-            var line = _label.fontSize * 1.5f;
-            var y = 10f;
-
-            GUI.Label(new Rect(left, y, PanelWidth, line), $"Kills {_local.Kills}   Deaths {_local.Deaths}", _label);
-            y += line * 1.4f;
-
-            _standings.Clear();
-            foreach (var score in NetworkScore.Spawned)
-                if (score != null && score.IsSpawned) _standings.Add(new ScoreEntry(score.OwnerClientId, score.Kills, score.Deaths));
-            ScoreBoard.Sort(_standings);
-            for (var i = 0; i < _standings.Count; i++)
+            var presenter = Presenter();
+            if (presenter == null) return;
+            if (presenter != _bound)
             {
-                var entry = _standings[i];
-                GUI.Label(new Rect(left, y, PanelWidth, line),
-                    MatchText.Standing(i + 1, entry.PlayerId, entry.Kills, entry.Deaths, entry.PlayerId == _local.OwnerClientId), _label);
-                y += line;
+                _bound = presenter;
+                _aliveSent = true;
+                presenter.SetMatchActive(true);
+                presenter.SetLocalAlive(true);
             }
-
-            y += line * 0.5f;
-            _feed.RemoveAll(item => item.Until < Time.unscaledTime);
-            foreach (var item in _feed)
+            var alive = _local.IsAlive;
+            if (alive != _aliveSent)
             {
-                GUI.Label(new Rect(left, y, PanelWidth, line), item.Text, _label);
-                y += line;
+                _aliveSent = alive;
+                presenter.SetLocalAlive(alive);
             }
-
-            if (!_local.IsAlive)
-                GUI.Label(new Rect(0f, Screen.height * 0.7f, Screen.width, _notice.fontSize * 2f), "ELIMINATED - respawning...", _notice);
+            if (presenter.WantsStandings) presenter.SetStandings(CollectStandings());
         }
 
-        private void EnsureStyles()
+        // The HUD can load after the player (or reload): look for it every so often until it is there.
+        private MatchHudPresenter Presenter()
         {
-            if (_label != null) return;
-            _label = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 45), alignment = TextAnchor.UpperLeft };
-            _notice = new GUIStyle(_label) { fontSize = Mathf.Max(18, Screen.height / 24), alignment = TextAnchor.MiddleCenter };
+            if (_hud == null)
+            {
+                if (--_searchIn > 0) return null;
+                _searchIn = HudSearchEveryFrames;
+                _hud = FindFirstObjectByType<MatchHud>();
+            }
+            return _hud != null ? _hud.Presenter : null;
+        }
+
+        private void Unbind()
+        {
+            if (_bound != null)
+            {
+                _bound.SetMatchActive(false);
+                _bound.SetLocalAlive(true);
+            }
+            _bound = null;
+            _hud = null;
+        }
+
+        private IReadOnlyList<ScoreInput> CollectStandings()
+        {
+            _standings.Clear();
+            foreach (var score in NetworkScore.Spawned)
+                if (score != null && score.IsSpawned)
+                    _standings.Add(new ScoreInput(NameOf(score), score.Kills, score.Deaths, score == _local));
+            return _standings;
+        }
+
+        private void OnElimination(NetworkScore attacker, NetworkScore victim, ushort spell)
+        {
+            if (_bound == null || victim == null) return;
+            var now = Time.unscaledTime;
+            var victimName = NameOf(victim);
+            var victimIsLocal = victim == _local;
+            if (attacker == null || attacker == victim)
+                _bound.Fall(victimName, victimIsLocal, now);
+            else
+                _bound.Kill(NameOf(attacker), attacker == _local, GlyphOf(attacker, spell), victimName, victimIsLocal, now);
+        }
+
+        private static string NameOf(NetworkScore score)
+        {
+            var name = score.GetComponent<NetworkPlayerName>();
+            return name != null ? name.Display : PlayerNames.DefaultFor(score.OwnerClientId);
+        }
+
+        // The glyph of the spell the attacker killed with; null when it is unknown (the feed then shows the skull).
+        private static Texture2D GlyphOf(NetworkScore attacker, ushort spell)
+        {
+            var combat = attacker.GetComponent<NetworkCombat>();
+            if (combat == null || combat.Registry == null) return null;
+            return combat.Registry.TryGet(new SpellId(spell), out var definition) ? definition.HudGlyph : null;
         }
     }
 }

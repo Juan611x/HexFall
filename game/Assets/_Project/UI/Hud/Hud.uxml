@@ -1,5 +1,8 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:hf="HexFall.UI">
     <Style src="Hud.uss" />
+    <ui:Template name="KillFeed" src="KillFeed.uxml" />
+    <ui:Template name="Scoreboard" src="Scoreboard.uxml" />
+    <ui:Template name="MatchNotices" src="MatchNotices.uxml" />
     <ui:VisualElement name="hud-root" class="hud-root" picking-mode="Ignore">
         <hf:HexCrosshairElement name="crosshair" class="hud-crosshair" />
         <hf:SpellRingElement name="spell-ring" class="hud-spell-ring" />
@@ -12,5 +15,8 @@
             <ui:Label name="interact-key" text="E" class="hud-prompt__key" picking-mode="Ignore" />
             <ui:Label name="interact-text" text="Swap spell" class="hud-prompt__text" picking-mode="Ignore" />
         </hf:InkPromptElement>
+        <ui:Instance template="KillFeed" class="hud-block" picking-mode="Ignore" />
+        <ui:Instance template="MatchNotices" class="hud-block" picking-mode="Ignore" />
+        <ui:Instance template="Scoreboard" class="hud-block" picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

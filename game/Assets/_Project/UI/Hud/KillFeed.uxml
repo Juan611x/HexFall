@@ -1,0 +1,4 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="KillFeed.uss" />
+    <ui:VisualElement name="kill-feed" class="kill-feed" picking-mode="Ignore" />
+</ui:UXML>

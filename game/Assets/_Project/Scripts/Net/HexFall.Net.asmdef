@@ -3,8 +3,10 @@
     "rootNamespace": "HexFall.Net",
     "references": [
         "HexFall.Player",
+        "HexFall.UI",
         "HexFall.World",
         "Unity.Netcode.Runtime",
+        "Unity.Collections",
         "Unity.Networking.Transport",
         "Unity.Cinemachine",
         "Unity.InputSystem"

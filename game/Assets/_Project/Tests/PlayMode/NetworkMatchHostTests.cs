@@ -7,6 +7,7 @@ using HexFall.Player;
 using HexFall.Player.Locomotion;
 using HexFall.Player.Server;
 using HexFall.Player.Spells;
+using HexFall.UI;
 using NUnit.Framework;
 using Unity.Cinemachine;
 using Unity.Netcode;
@@ -15,6 +16,8 @@ using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 #endif
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -34,12 +37,16 @@ namespace HexFall.Net.Tests
         private GameObject _floor;
         private GameObject _prefab;
         private readonly List<GameObject> _made = new List<GameObject>();
+        private readonly List<GameObject> _extraObjects = new List<GameObject>();
         private NetworkCombat _host;
         private SpellRegistry _registry;
 
         [TearDown]
         public void TearDown()
         {
+            LocalPlayerName.Source = null;
+            foreach (var extra in _extraObjects) if (extra != null) Object.DestroyImmediate(extra);
+            _extraObjects.Clear();
             if (NetworkManager.Singleton != null) NetworkManager.Singleton.Shutdown();
             if (_managerObject != null) Object.DestroyImmediate(_managerObject);
             if (_cameraObject != null) Object.DestroyImmediate(_cameraObject);
@@ -70,7 +77,7 @@ namespace HexFall.Net.Tests
             _managerObject = new GameObject("TestNetworkManager");
             var manager = _managerObject.AddComponent<NetworkManager>();
             var transport = _managerObject.AddComponent<UnityTransport>();
-            transport.SetConnectionData("127.0.0.1", (ushort)port);
+            transport.SetConnectionData("127.0.0.1", TestPorts.For(port));
             manager.NetworkConfig = new NetworkConfig { NetworkTransport = transport, PlayerPrefab = _prefab };
             Assert.IsTrue(manager.StartHost());
 
@@ -184,8 +191,8 @@ namespace HexFall.Net.Tests
         {
             yield return StartHost(7822);
             var victim = NearlyDeadVictim(respawnDelay: 60f);
-            var events = new List<(ulong Attacker, ulong Victim, ushort Spell)>();
-            Action<ulong, ulong, ushort> record = (attacker, victimClient, spell) => events.Add((attacker, victimClient, spell));
+            var events = new List<(NetworkScore Attacker, NetworkScore Victim, ushort Spell)>();
+            Action<NetworkScore, NetworkScore, ushort> record = (attacker, victimScore, spell) => events.Add((attacker, victimScore, spell));
             NetworkScore.EliminationShown += record;
             try
             {
@@ -196,8 +203,8 @@ namespace HexFall.Net.Tests
             finally { NetworkScore.EliminationShown -= record; }
 
             Assert.AreEqual(1, events.Count, "once");
-            Assert.AreEqual(_host.OwnerClientId, events[0].Attacker);
-            Assert.AreEqual(victim.OwnerClientId, events[0].Victim);
+            Assert.AreSame(_host.GetComponent<NetworkScore>(), events[0].Attacker, "the attacker's score");
+            Assert.AreSame(victim.GetComponent<NetworkScore>(), events[0].Victim, "the victim's score");
             Assert.AreEqual(_registry.BaseId.Value, events[0].Spell);
         }
 
@@ -317,6 +324,170 @@ namespace HexFall.Net.Tests
 
             sync.SetHurtboxActive(true);
             Assert.IsTrue(sync.Hurtbox.enabled);
+        }
+
+        private const string HudPath = "Assets/_Project/Prefabs/UI/Hud.prefab";
+
+        // The shared Hud prefab, as a scene has it: the match HUD part binds to the host's own player.
+        private IEnumerator ShowHud()
+        {
+            var hud = Object.Instantiate(Load<GameObject>(HudPath));
+            _extraObjects.Add(hud);
+            yield return null;
+            // The match part of the player looks for the HUD every few frames: wait until it has switched it on.
+            yield return WaitFor(() => TheHud() != null && TheHud().Presenter != null && TheHud().Presenter.MatchActive);
+            Assert.IsTrue(TheHud().Presenter.MatchActive, "the player's match HUD found the shared Hud");
+        }
+
+        private static MatchHud TheHud() => Object.FindFirstObjectByType<MatchHud>();
+
+        [UnityTest]
+        public IEnumerator A_players_name_is_replicated_cleaned_and_numbered_when_it_is_taken()
+        {
+            LocalPlayerName.Source = () => "Merlin";
+            yield return StartHost(7850);
+            var second = SpawnWizard(HostMuzzle + HostForward * 20f, respawnDelay: 60f);
+            var hostName = _host.GetComponent<NetworkPlayerName>();
+            var secondName = second.GetComponent<NetworkPlayerName>();
+            yield return WaitFor(() => hostName.Display == "Merlin" && secondName.Display == "Merlin2");
+
+            Assert.AreEqual("Merlin", hostName.Display);
+            Assert.AreEqual("Merlin2", secondName.Display, "the same name asked twice gets a number");
+        }
+
+        [UnityTest]
+        public IEnumerator Without_a_signed_in_name_the_server_gives_wizard_and_the_client_number()
+        {
+            LocalPlayerName.Source = null;
+            yield return StartHost(7851);
+            var hostName = _host.GetComponent<NetworkPlayerName>();
+            yield return WaitFor(() => hostName.Display == "Wizard 1");
+
+            Assert.AreEqual("Wizard 1", hostName.Display);
+        }
+
+        [UnityTest]
+        public IEnumerator An_invalid_name_asked_for_is_replaced_by_the_default()
+        {
+            LocalPlayerName.Source = () => "bad name!";
+            yield return StartHost(7852);
+            var hostName = _host.GetComponent<NetworkPlayerName>();
+            yield return WaitFor(() => hostName.Display == "Wizard 1");
+
+            Assert.AreEqual("Wizard 1", hostName.Display);
+        }
+
+        [UnityTest]
+        public IEnumerator An_elimination_puts_both_names_and_the_spell_glyph_on_the_kill_feed()
+        {
+            LocalPlayerName.Source = () => "Merlin";
+            yield return StartHost(7853);
+            yield return ShowHud();
+            var victim = NearlyDeadVictim(respawnDelay: 60f);
+            var hud = TheHud();
+            Assert.IsNotNull(hud?.Presenter, "the hud is up");
+            yield return WaitFor(() => victim.GetComponent<NetworkPlayerName>().Display == "Merlin2");
+
+            _host.ReceiveCast(HostRequest(1));
+            yield return WaitFor(() => hud.Presenter.Feed.Count > 0);
+
+            var lines = hud.Presenter.Feed.Lines(Time.unscaledTime);
+            Assert.AreEqual(1, lines.Count);
+            var entry = lines[0].Entry;
+            Assert.AreEqual("Merlin", entry.Killer);
+            Assert.AreEqual("Merlin2", entry.Victim);
+            Assert.IsTrue(entry.KillerIsLocal, "the host's own player did it");
+            Assert.IsFalse(entry.VictimIsLocal);
+            Assert.IsNotNull(_registry.Base.HudGlyph);
+            Assert.AreSame(_registry.Base.HudGlyph, entry.Glyph, "the glyph of the spell that did it");
+        }
+
+        [UnityTest]
+        public IEnumerator A_self_or_environment_elimination_is_a_skull_and_the_victim_only()
+        {
+            LocalPlayerName.Source = () => "Merlin";
+            yield return StartHost(7854);
+            yield return ShowHud();
+            var hud = TheHud();
+            var hostScore = _host.GetComponent<NetworkScore>();
+            _host.Combatant.Health.TakeDamage(1000);
+
+            hostScore.RecordElimination(ScoreBoard.EnvironmentId, SpellId.None);
+            yield return WaitFor(() => hud.Presenter.Feed.Count > 0);
+
+            var entry = hud.Presenter.Feed.Lines(Time.unscaledTime)[0].Entry;
+            Assert.IsFalse(entry.HasKiller);
+            Assert.AreEqual("Merlin", entry.Victim);
+            Assert.IsTrue(entry.VictimIsLocal);
+            Assert.AreSame(hud.Skull, entry.Glyph);
+        }
+
+        [UnityTest]
+        public IEnumerator Holding_tab_opens_the_scoreboard_with_everyones_kills_deaths_and_score_and_releasing_closes_it()
+        {
+            LocalPlayerName.Source = () => "Merlin";
+            yield return StartHost(7855);
+            yield return ShowHud();
+            var victim = NearlyDeadVictim(respawnDelay: 60f);
+            var hud = TheHud();
+            var victimScore = victim.GetComponent<NetworkScore>();
+            _host.ReceiveCast(HostRequest(1));
+            yield return WaitFor(() => victimScore.Deaths == 1);
+            Assert.IsFalse(hud.Presenter.ScoreboardVisible, "closed until TAB is held");
+
+            // A key made by the test must reach the game even though the editor window is not focused: use settings
+            // of our own for the duration (the project's settings asset is never touched).
+            var previousSettings = InputSystem.settings;
+            var settings = ScriptableObject.CreateInstance<InputSettings>();
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            InputSystem.settings = settings;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Tab));
+                yield return WaitFor(() => hud.Presenter.ScoreboardVisible);
+                Assert.IsTrue(hud.Presenter.ScoreboardVisible, "held");
+                yield return WaitFor(() => hud.Presenter.Rows.Count == 2);
+
+                var rows = hud.Presenter.Rows;
+                Assert.AreEqual(2, rows.Count);
+                Assert.AreEqual("Merlin (you)", rows[0].Name, "the winner is first and is you");
+                Assert.AreEqual(1, rows[0].Kills);
+                Assert.AreEqual(100, rows[0].Score);
+                Assert.IsTrue(rows[0].IsLocal);
+                Assert.AreEqual("Merlin2", rows[1].Name);
+                Assert.AreEqual(1, rows[1].Deaths);
+                Assert.AreEqual(0, rows[1].Score);
+
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return WaitFor(() => !hud.Presenter.ScoreboardVisible);
+                Assert.IsFalse(hud.Presenter.ScoreboardVisible, "released");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings = previousSettings;
+                Object.DestroyImmediate(settings);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator The_match_hud_goes_idle_when_the_network_stops()
+        {
+            yield return StartHost(7856);
+            yield return ShowHud();
+            var hud = TheHud();
+            hud.Presenter.SetScoreboardHeld(true);
+            Assert.IsTrue(hud.Presenter.ScoreboardVisible, "a match is running");
+
+            NetworkManager.Singleton.Shutdown();
+            yield return null;
+            yield return null;
+
+            Assert.IsFalse(hud.Presenter.ScoreboardVisible, "no match, nothing to show");
         }
 
         [UnityTest]

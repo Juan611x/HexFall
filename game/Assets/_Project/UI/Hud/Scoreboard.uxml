@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Scoreboard.uss" />
+    <ui:VisualElement name="scoreboard" class="scoreboard" picking-mode="Ignore">
+        <ui:VisualElement class="scoreboard__panel" picking-mode="Ignore">
+            <ui:VisualElement class="scoreboard__header" picking-mode="Ignore">
+                <ui:Label text="Standings" class="scoreboard__title" picking-mode="Ignore" />
+                <ui:Label text="Free for all" class="scoreboard__mode" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="scoreboard__divider" picking-mode="Ignore" />
+            <ui:VisualElement class="scoreboard__columns" picking-mode="Ignore">
+                <ui:Label text="#" class="scoreboard__head scoreboard__rank" picking-mode="Ignore" />
+                <ui:Label text="WIZARD" class="scoreboard__head scoreboard__name" picking-mode="Ignore" />
+                <ui:Label text="KILLS" class="scoreboard__head scoreboard__num scoreboard__kills" picking-mode="Ignore" />
+                <ui:Label text="DEATHS" class="scoreboard__head scoreboard__num scoreboard__deaths" picking-mode="Ignore" />
+                <ui:Label text="SCORE" class="scoreboard__head scoreboard__num scoreboard__score" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="scoreboard-rows" class="scoreboard__rows" picking-mode="Ignore" />
+            <ui:Label name="scoreboard-footer" text="100 points per elimination · release TAB to close" class="scoreboard__footer" picking-mode="Ignore" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

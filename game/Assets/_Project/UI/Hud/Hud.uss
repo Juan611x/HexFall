@@ -4,6 +4,15 @@
     justify-content: center;
 }
 
+/* A template block (kill feed, scoreboard, notices) that covers the screen so its parts can be placed absolutely. */
+.hud-block {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
 .hud-crosshair {
     width: 48px;
     height: 48px;
