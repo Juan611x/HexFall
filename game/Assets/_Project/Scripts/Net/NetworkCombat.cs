@@ -83,6 +83,9 @@ namespace HexFall.Net
 
         public SpellRegistryAsset RegistryAsset => registryAsset;
 
+        // The spells this match knows, built from the asset once the player spawned. Null before that.
+        public SpellRegistry Registry => _registry;
+
         // The id this player has in a HitRecord (a server-side combatant id).
         public ulong CombatId => NetworkObjectId;
 
