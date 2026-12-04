@@ -13,18 +13,22 @@ Wizards fight in an arcane arena. **Every player for themselves, 3-minute rounds
 - **2–8 players** per match, server-authoritative.
 - **Look:** low-poly 3D characters and arena, low-resolution rendering, point-filtered textures (retro PSX aesthetic).
 
-## Architecture (planned)
+## Architecture (target)
 
 ```
 Player browser (Unity WebGL)
-  ├── HTTPS ─► CloudFront ─► S3                  static game client
-  ├── HTTPS ─► API Gateway ─► Lambda ─► DynamoDB  profiles, leaderboard, matchmaking
-  └── WSS   ─► ALB ─► ECS Fargate                authoritative game server
-                         └─► DynamoDB             match results
-Cognito (auth) · CloudWatch (logs, metrics, alarms) · Terraform (all infrastructure)
+  ├── HTTPS ─► CloudFront ─► S3                       static game client
+  ├── HTTPS ─► Cognito                                accounts and sign-in
+  ├── HTTPS ─► API Gateway ─► matchmaker Lambda       "Find match": groups players,
+  │                             ├─► DynamoDB          tickets and matches
+  │                             └─► ECS RunTask       starts one server per match
+  └── WSS   ─► ALB ─► ECS Fargate task (one per match, headless Unity server)
+Terraform (all infrastructure)
 ```
 
-Built so far: the static client on CloudFront + S3, Cognito accounts with a Pre Sign-up trigger that keeps wizard names unique, and a public name-check Lambda for guests (the diagram of what runs today is [docs/diagrams/architecture.drawio](docs/diagrams/architecture.drawio)). The rationale for each choice is recorded in [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md).
+This is the target system, not what runs today: the matchmaker, the ECR image, the ALB and the per-match server tasks are designed ([DD-026](docs/DESIGN_DECISIONS.md#dd-026-matchmaker-service-with-one-fargate-task-per-match), [journal](docs/journal/matchmaking.md)) but not built yet. How the WSS certificate and the per-match routing work in the lab account is still to be verified. The whole target is drawn in [docs/diagrams/architecture.drawio](docs/diagrams/architecture.drawio).
+
+Built so far: the static client on CloudFront + S3, Cognito accounts with a Pre Sign-up trigger that keeps wizard names unique, and a public name-check Lambda for guests. The networking code (Netcode for GameObjects) exists in the Unity project, but no server or matchmaker is deployed. The rationale for each choice is recorded in [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md).
 
 ## Repository layout
 
@@ -32,7 +36,7 @@ Built so far: the static client on CloudFront + S3, Cognito accounts with a Pre 
 |---|---|
 | `game/` | Unity project (the WebGL client; a headless server build is planned) |
 | `art/` | Source art (`.blend` files, generator scripts); exports land in `game/Assets` |
-| `server/` | Game server container (planned) |
+| `server/` | Game server container (planned; one task is started per match) |
 | `services/` | Lambda functions: the Cognito Pre Sign-up trigger (`wizard_names`) and the guest name check (`name_check`) |
 | `infra/bootstrap/` | One-time Terraform state backend |
 | `infra/modules/` | Reusable Terraform modules |
