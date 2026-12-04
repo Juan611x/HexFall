@@ -4,6 +4,12 @@ using UnityEngine;
 
 namespace HexFall.Player
 {
+    // How a bolt behaves in a networked game. Live is the offline bolt: it sweeps and damages. Cosmetic is the
+    // caster's own prediction of a shot the server simulates: it flies and sweeps so its impact is instant,
+    // but it never damages. Replica draws someone else's shot: no sweep, it flies until the server cuts it
+    // at the hit point (CutAt) or its life ends.
+    public enum BoltMode { Live, Cosmetic, Replica }
+
     // A spell projectile. Flies a ProjectileFlight (speed, weight x world gravity, drag, curve, lifetime from the spell) and
     // sweeps a sphere along each frame's segment so it cannot tunnel through thin targets; the first
     // collider that does not belong to its owner ends it, hitting it with a HitInfo when that collider
@@ -21,14 +27,13 @@ namespace HexFall.Player
         [SerializeField, Tooltip("Tint the renderers and trails with the spell colour. Off keeps the prefab's own materials and particles.")]
         private bool tintWithSpell = true;
 
-        // Speed used when a spell gives none that is usable (zero, negative or not a number).
-        private const float FallbackSpeed = 30f;
-
         private GameObject _owner;
         private SpellDefinition _spell;
         private ProjectileFlight _flight;
         private int _damage;
         private float _sweepRadius;
+        private BoltMode _mode;
+        private int _launchId;
 
         private bool _cached;
         private Vector3 _baseScale;
@@ -50,6 +55,15 @@ namespace HexFall.Player
 
         public AudioClip ImpactClip => impactClip;
 
+        // Radius and life the prefab gives a bolt before the spell scales them; the server flies the same shot.
+        public float BaseRadius => radius;
+        public float DefaultLifetimeSeconds => lifetimeSeconds;
+
+        // Counts launches of this (pooled) object: a message about an earlier flight must not touch a later one.
+        public int LaunchId => _launchId;
+
+        public bool IsFlying => _flight != null && !IsLingering;
+
         // Radius of the sphere the bolt sweeps for hits: base radius x spell size scale x charge scale.
         internal float SweepRadius => _sweepRadius;
 
@@ -67,27 +81,59 @@ namespace HexFall.Player
 
         // Launches with the spell's ballistics, size and colour. A null spell keeps the prefab look. A charged
         // spell's charge (0..1) scales the bolt, shifts its colour and speeds it up per the spell's feedback settings.
+        // A mode other than Live makes the bolt cosmetic (see BoltMode). elapsedSeconds joins a flight already
+        // under way: a replica of a shot the server started that long ago.
         public void Launch(GameObject owner, Vector3 direction, SpellDefinition.ProjectileSettings projectile, int damage,
-            SpellDefinition spell, float charge = 0f)
+            SpellDefinition spell, float charge = 0f, BoltMode mode = BoltMode.Live, float elapsedSeconds = 0f)
         {
             Cache();
+            _launchId++;
+            _mode = mode;
             _owner = owner;
             _damage = damage;
             _spell = spell;
-            var look = spell != null ? spell.LookAtCharge(charge) : new ChargeLook(1f, default, 1f);
-            var scale = (projectile.sizeScale > 0f ? projectile.sizeScale : 1f) * look.Scale;
+            var look = BoltBallistics.LookOf(spell, charge);
+            var scale = BoltBallistics.ScaleOf(projectile, look);
             _sweepRadius = radius * scale;
-            var velocity = direction.normalized * (Usable(projectile.speed, FallbackSpeed) * look.SpeedScale);
-            // The domain takes an acceleration: the spell's weight times the world gravity (read here, not in the domain).
-            _flight = new ProjectileFlight(transform.position, velocity, projectile.weight * Physics.gravity.magnitude,
-                projectile.curveDegreesPerSecond, Usable(projectile.lifetimeSeconds, lifetimeSeconds), projectile.drag);
-            if (velocity.sqrMagnitude > 0f) transform.rotation = Quaternion.LookRotation(velocity);
+            _flight = BoltBallistics.FlightOf(transform.position, direction, projectile, look, lifetimeSeconds);
+            if (_flight.Velocity.sqrMagnitude > 0f) transform.rotation = Quaternion.LookRotation(_flight.Velocity);
             ApplyLook(scale, spell, new Color(look.Color.R, look.Color.G, look.Color.B, spell != null ? spell.Color.a : 1f));
+            if (elapsedSeconds > 0f) FastForward(elapsedSeconds);
             if (_flightAudio != null) _flightAudio.Play();
         }
 
-        // A positive finite value, else the fallback: a spell with no speed or lifetime must not fire nothing or hover.
-        private static float Usable(float value, float fallback) => value > 0f && !float.IsInfinity(value) ? value : fallback;
+        // Moves the flight on without any hit test (a replica joins where the server's shot already is).
+        private void FastForward(float seconds)
+        {
+            const float step = 0.05f;
+            while (seconds > 0f && !_flight.IsExpired)
+            {
+                var dt = Mathf.Min(step, seconds);
+                _flight.Step(dt);
+                seconds -= dt;
+            }
+            transform.position = _flight.Position;
+            if (_flight.Velocity.sqrMagnitude > 0f) transform.rotation = Quaternion.LookRotation(_flight.Velocity);
+        }
+
+        // The server says this flight struck here: stop at the point, show the impact and end. False when the
+        // launch is not the current flight (a reused bolt) or the bolt already ended.
+        public bool CutAt(int launchId, Vector3 point, Vector3 normal, bool damageable)
+        {
+            if (launchId != _launchId || !IsFlying) return false;
+            transform.position = point;
+            Impact(damageable, point, normal);
+            Finish();
+            return true;
+        }
+
+        // The server refused the shot: the bolt vanishes with no impact. False when it is not that flight.
+        public bool Cancel(int launchId)
+        {
+            if (launchId != _launchId || !IsFlying) return false;
+            Finish();
+            return true;
+        }
 
         private void Cache()
         {
@@ -183,7 +229,7 @@ namespace HexFall.Player
             var (from, to) = _flight.Step(dt);
             var delta = to - from;
             var distance = delta.magnitude;
-            if (distance > 1e-6f && TrySweep(from, delta / distance, distance))
+            if (_mode != BoltMode.Replica && distance > 1e-6f && TrySweep(from, delta / distance, distance))
             {
                 Finish();
                 return;
@@ -197,26 +243,20 @@ namespace HexFall.Player
         // Sweeps the segment; true when it hit something that is not the owner.
         private bool TrySweep(Vector3 from, Vector3 direction, float distance)
         {
-            var hits = Physics.SphereCastAll(from, _sweepRadius, direction, distance, ~0, QueryTriggerInteraction.Ignore);
-            RaycastHit? nearest = null;
-            foreach (var hit in hits)
-            {
-                if (OwnerFilter.Owns(_owner, hit.collider.transform)) continue;
-                if (nearest == null || hit.distance < nearest.Value.distance) nearest = hit;
-            }
-
-            if (nearest == null) return false;
-            var best = nearest.Value;
-            // A sweep that starts inside a collider reports no useful point or normal.
-            var point = best.distance <= 0f ? from : best.point;
-            var normal = best.distance <= 0f ? -direction : best.normal;
+            if (!ProjectileSweep.TryNearest(_owner, from, direction, distance, _sweepRadius, out var best)) return false;
             var target = best.collider.GetComponentInParent<IDamageable>();
-            target?.TakeHit(new HitInfo(_damage, _owner, point, normal, _spell));
-            SpawnEffects(target != null, point, normal);
-            // Any impact (target or world) is heard where it lands; SpatialSfx applies the effects level.
-            var sound = HitSoundPlan.Select(target != null, _spell != null ? _spell.Effects : default, impactClip, impactVolume);
-            SpatialSfx.Play(sound.clip, point, sound.volume);
+            if (_mode == BoltMode.Live) target?.TakeHit(new HitInfo(_damage, _owner, best.point, best.normal, _spell));
+            Impact(target != null, best.point, best.normal);
             return true;
+        }
+
+        // What an impact looks and sounds like, wherever the decision to end the bolt came from.
+        private void Impact(bool damageable, Vector3 point, Vector3 normal)
+        {
+            SpawnEffects(damageable, point, normal);
+            // Any impact (target or world) is heard where it lands; SpatialSfx applies the effects level.
+            var sound = HitSoundPlan.Select(damageable, _spell != null ? _spell.Effects : default, impactClip, impactVolume);
+            SpatialSfx.Play(sound.clip, point, sound.volume);
         }
 
         // The spell's optional effect prefabs; they clean themselves up. None are set yet.

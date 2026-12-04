@@ -71,6 +71,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2478486407379142084}
+    - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 9104088767135070810}
   m_SourcePrefab: {fileID: 100100000, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
 --- !u!1 &3616121586918888468 stripped
 GameObject:
@@ -179,6 +182,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Net::HexFall.Net.NetworkLocomotionSync
   ShowTopMostFoldoutHeaderGroup: 1
+  beatIntervalSeconds: 0.25
 --- !u!114 &2478486407379142084
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -209,5 +213,48 @@ MonoBehaviour:
     hoverBandMeters: 0.5
     correctionLandTolerance: 0.5
     correctionTimeoutSeconds: 1
+    placementTimeoutSeconds: 5
+    placementResendSeconds: 5
+    hoverStallCreditSeconds: 5
+    linkStaleAfterSeconds: 0.6
+    teleportSourceTolerance: 1.5
+    teleportDestinationTolerance: 0.5
+    teleportCircleCooldownFactor: 0.8
+    teleportLinkRefreshSeconds: 1
+    groundContactTolerance: 0.75
+    groundProbeRadius: 0.3
   validateHost: 0
   strikeLimit: 5
+--- !u!114 &9104088767135070810
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3616121586918888468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a56130e09245f8c44a3f6fdb39dda71a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Net::HexFall.Net.NetworkCombat
+  ShowTopMostFoldoutHeaderGroup: 1
+  registryAsset: {fileID: 11400000, guid: 9fb1b27751ee9bb40af26d8576f76590, type: 2}
+  validation:
+    originToleranceMeters: 2
+    directionLengthTolerance: 0.01
+    cooldownSlackSeconds: 0.05
+  combatant:
+    maxHealth: 100
+    shieldCharges: 3
+    chargeRechargeSeconds: 6
+    perfectParrySeconds: 0.15
+    guardSeconds: 0.4
+    partialBlock: 0.5
+    parryToleranceSeconds: 0.05
+  caster:
+    burstLeadSeconds: 0.15
+    burstLagSeconds: 1
+  serverMuzzleHeight: 1.3
+  channelAimIntervalSeconds: 0.1
+  maxProjectiles: 32
+  maxReplicaCatchUpSeconds: 2
