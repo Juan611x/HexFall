@@ -91,3 +91,4 @@ MonoBehaviour:
   castAnchor: StaffOrb
   projectilePrefab: {fileID: 0}
   pickupVisual: {fileID: 8417971663092475999, guid: f943762dd26f92943bd2d5113084f03e, type: 3}
+  hudGlyph: {fileID: 2800000, guid: 7c7ef3a94d6d37a3a8b50585fbda956e, type: 3}
