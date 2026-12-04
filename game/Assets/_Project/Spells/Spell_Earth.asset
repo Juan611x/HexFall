@@ -91,3 +91,4 @@ MonoBehaviour:
   castAnchor: Muzzle
   projectilePrefab: {fileID: 6345237362024692722, guid: f6e03cc2c4d4c8d45a794ec79b0f846c, type: 3}
   pickupVisual: {fileID: 3483748995464990042, guid: 1313891cfd5933b4a83b88b7f8178c33, type: 3}
+  hudGlyph: {fileID: 2800000, guid: 9f47f1bb12f6b1b52fd0bf0b41f202f1, type: 3}

@@ -12,6 +12,8 @@ GameObject:
   - component: {fileID: 9058700228337398235}
   - component: {fileID: 2266962333877771093}
   - component: {fileID: 2250548711938258484}
+  - component: {fileID: 1759225309818745301}
+  - component: {fileID: 6620118417662250882}
   m_Layer: 0
   m_Name: Hud
   m_TagString: Untagged
@@ -92,3 +94,31 @@ MonoBehaviour:
   popSeconds: 0.15
   fadeSeconds: 0.3
   driftSpacing: 0.35
+--- !u!114 &1759225309818745301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5858711698218713707}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3c78bc52be610a4883e7d3c43e7ad48, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.UI::HexFall.UI.MatchHud
+  skull: {fileID: 2800000, guid: 3a30300a306dc571ddfac5b7259cb1a0, type: 3}
+  maxLines: 5
+  lineSeconds: 3
+--- !u!114 &6620118417662250882
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5858711698218713707}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9f4366701c792e409ab2fa6f6e09bc7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.ScoreboardInput
+  controls: {fileID: -944628639613478452, guid: 5db0b7b979ce95a40912d96148896858, type: 3}

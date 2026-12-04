@@ -92,6 +92,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3093554292803979417}
+    - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4818263550194077163}
   m_SourcePrefab: {fileID: 100100000, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
 --- !u!1 &3616121586918888468 stripped
 GameObject:
@@ -359,3 +362,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bdedacc0a163a164f9b89677a956ccf3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.HitFeedback
+--- !u!114 &4818263550194077163
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3616121586918888468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e4d8e4cd9ea07d43aaf62c0b0d22b4b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Net::HexFall.Net.NetworkPlayerName
+  ShowTopMostFoldoutHeaderGroup: 1

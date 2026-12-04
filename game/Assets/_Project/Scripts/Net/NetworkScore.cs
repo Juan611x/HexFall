@@ -11,7 +11,7 @@ namespace HexFall.Net
     //    last health of another player is an elimination: the server's one ScoreBoard (shared by every player's
     //    NetworkScore, ScoreBoard rules: every elimination is a death for the victim, a kill only for another
     //    player) is updated, the attacker's and the victim's counters are written, and the clients are told once
-    //    (EliminationRpc, 10 bytes, server-only invoke) so a kill feed can show it. RecordElimination is also the
+    //    (EliminationRpc, 10 bytes: the attacker's combat id and the spell id, server-only invoke) so a kill feed can show it. RecordElimination is also the
     //    entry for a death with nobody behind it (pass ScoreBoard.EnvironmentId).
     //  - Everyone: the counters are NetworkVariable<ushort> (2 bytes each, sent only when they change). Spawned
     //    lists every score on this machine, which is all the standings need; the owner also gets the match HUD.
@@ -37,9 +37,9 @@ namespace HexFall.Net
         private bool _holdsBoard;
         private bool _deathCounted;
 
-        // An elimination was announced to this machine: the attacker's client id (ScoreBoard.EnvironmentId when no
-        // player is behind it), the victim's client id and the spell id (0 for none).
-        public static event Action<ulong, ulong, ushort> EliminationShown;
+        // An elimination was announced to this machine: the attacker's score (null when no player is behind it, the
+        // victim itself for a self-elimination), the victim's score and the spell id (0 for none).
+        public static event Action<NetworkScore, NetworkScore, ushort> EliminationShown;
 
         // Every networked wizard's score spawned on this machine.
         public static IReadOnlyList<NetworkScore> Spawned => SpawnedScores;
@@ -98,10 +98,10 @@ namespace HexFall.Net
             }
         }
 
-        // Only the screen's own player sees the match panel; a dedicated server has no screen.
+        // Only the screen's own player (not a wizard the server happens to own) sees the match HUD; a dedicated server has no screen.
         private void RefreshHud()
         {
-            var wanted = IsSpawned && IsClient && IsOwner;
+            var wanted = IsSpawned && IsClient && IsLocalPlayer;
             if (wanted && _hud == null) _hud = NetworkMatchHud.Create(this);
             else if (!wanted && _hud != null)
             {
@@ -128,7 +128,7 @@ namespace HexFall.Net
             _board.RecordElimination(attackerCombatId, victimId);
             Publish(victimId);
             if (attackerCombatId != victimId && attackerCombatId != ScoreBoard.EnvironmentId) Publish(attackerCombatId);
-            EliminationRpc(ClientOf(attackerCombatId), spell.Value);
+            EliminationRpc(attackerCombatId, spell.Value);
         }
 
         // Server: the player is back; its next death is a new one.
@@ -144,18 +144,17 @@ namespace HexFall.Net
             score._deaths.Value = Clamp(_board.DeathsOf(combatId));
         }
 
-        private ulong ClientOf(ulong combatId)
-        {
-            if (combatId == ScoreBoard.EnvironmentId) return ScoreBoard.EnvironmentId;
-            return NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(combatId, out var spawned)
-                ? spawned.OwnerClientId
-                : ScoreBoard.EnvironmentId;
-        }
-
         private static ushort Clamp(int value) => (ushort)Mathf.Clamp(value, 0, ushort.MaxValue);
 
         // To every client (the host included), sent by the victim's score object: the victim is its owner.
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
-        private void EliminationRpc(ulong attackerClient, ushort spell) => EliminationShown?.Invoke(attackerClient, OwnerClientId, spell);
+        private void EliminationRpc(ulong attackerCombatId, ushort spell)
+        {
+            NetworkScore attacker = null;
+            if (attackerCombatId != ScoreBoard.EnvironmentId
+                && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(attackerCombatId, out var spawned))
+                attacker = spawned.GetComponent<NetworkScore>();
+            EliminationShown?.Invoke(attacker, this, spell);
+        }
     }
 }

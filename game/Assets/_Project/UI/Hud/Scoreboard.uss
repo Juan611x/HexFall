@@ -1,0 +1,152 @@
+/* Standings overlay, shown while TAB is held: a dimmed screen with a centred 720px ink panel. */
+.scoreboard {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(8, 6, 14, 0.55);
+}
+
+.scoreboard__panel {
+    width: 720px;
+    padding: 28px 32px 24px 32px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: #c9973f;
+    background-color: rgba(14, 10, 24, 0.92);
+}
+
+.scoreboard__header {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.scoreboard__title {
+    margin: 0;
+    padding: 0;
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/CinzelDecorative-Bold.ttf");
+    font-size: 26px;
+    color: #f5dca6;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+}
+
+.scoreboard__mode {
+    margin: 0 0 3px 0;
+    padding: 0;
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/PixelifySans-Regular.ttf");
+    font-size: 14px;
+    color: #c9b98f;
+}
+
+.scoreboard__divider {
+    height: 1px;
+    margin-bottom: 10px;
+    background-color: #c9973f;
+}
+
+.scoreboard__columns {
+    flex-direction: row;
+    height: 24px;
+    align-items: center;
+    padding: 0 12px;
+}
+
+.scoreboard__head {
+    margin: 0;
+    padding: 0;
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/PixelifySans-Regular.ttf");
+    font-size: 13px;
+    color: #c9b98f;
+}
+
+.scoreboard__rows {
+    margin-bottom: 14px;
+}
+
+.scoreboard__row {
+    flex-direction: row;
+    align-items: center;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.scoreboard__row--zebra {
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+/* The local player's row: warm fill, gold border. */
+.scoreboard__row--local {
+    background-color: rgba(42, 30, 12, 0.88);
+    border-color: #c9973f;
+}
+
+.scoreboard__cell {
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+}
+
+/* Column widths are shared by the header and the rows. */
+.scoreboard__rank {
+    width: 40px;
+}
+
+.scoreboard__name {
+    flex-grow: 1;
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/CinzelDecorative-Bold.ttf");
+    font-size: 16px;
+    color: #f5dca6;
+}
+
+.scoreboard__head.scoreboard__name {
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/PixelifySans-Regular.ttf");
+    font-size: 13px;
+    color: #c9b98f;
+}
+
+.scoreboard__num {
+    width: 90px;
+    -unity-text-align: middle-right;
+}
+
+.scoreboard__row .scoreboard__rank {
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/PixelifySans-Bold.ttf");
+    font-size: 16px;
+    color: #c9b98f;
+}
+
+.scoreboard__row .scoreboard__num {
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/PixelifySans-Bold.ttf");
+    font-size: 16px;
+}
+
+.scoreboard__row .scoreboard__kills {
+    color: #f5dca6;
+}
+
+.scoreboard__row .scoreboard__deaths {
+    color: #fda4af;
+}
+
+.scoreboard__row .scoreboard__score {
+    font-size: 20px;
+    color: #fde68a;
+}
+
+.scoreboard__footer {
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/PixelifySans-Regular.ttf");
+    font-size: 13px;
+    color: #c9b98f;
+}

@@ -1,0 +1,52 @@
+/* Kill feed, top left: one 34px strip per elimination, newest on top. Lines are built in code (MatchHudView). */
+.kill-feed {
+    position: absolute;
+    left: 20px;
+    top: 20px;
+    width: 380px;
+}
+
+.kill-feed__line {
+    flex-direction: row;
+    align-items: center;
+    height: 34px;
+    margin: 0 0 6px 0;
+    padding: 0 14px;
+    border-radius: 3px;
+    background-color: rgba(14, 10, 24, 0.82);
+    border-width: 1px;
+    border-color: rgba(201, 151, 63, 0.35);
+}
+
+/* A line that involves the local player: warm fill, solid gold border. */
+.kill-feed__line--local {
+    background-color: rgba(42, 30, 12, 0.88);
+    border-color: #c9973f;
+}
+
+.kill-feed__name {
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/CinzelDecorative-Bold.ttf");
+    font-size: 15px;
+    color: #f5dca6;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+}
+
+.kill-feed__name--you-killer {
+    color: #fde68a;
+}
+
+.kill-feed__name--you-victim {
+    color: #fda4af;
+}
+
+/* The 16x16 pixel glyph drawn at 2x; the texture is point filtered so it stays crisp. */
+.kill-feed__glyph {
+    width: 32px;
+    height: 32px;
+    margin: 0 10px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}

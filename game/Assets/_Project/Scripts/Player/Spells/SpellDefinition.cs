@@ -156,11 +156,16 @@ namespace HexFall.Player.Spells
         [Tooltip("The look of this spell lying on the ground as a pickup (shown under the floating model). Empty keeps the sphere tinted with the spell colour.")]
         [SerializeField] private GameObject pickupVisual;
 
+        [Tooltip("The 16x16 pixel glyph the kill feed draws for a kill made with this spell (point filtered, drawn at 2x).")]
+        [SerializeField] private Texture2D hudGlyph;
+
         // The spell's own projectile, or the caster's default when it has none.
         public Bolt ProjectilePrefab => projectilePrefab;
         public Bolt ProjectileOr(Bolt fallback) => projectilePrefab != null ? projectilePrefab : fallback;
 
         public GameObject PickupVisual => pickupVisual;
+
+        public Texture2D HudGlyph => hudGlyph;
 
         public string DisplayName => displayName;
         public Color Color => color;
