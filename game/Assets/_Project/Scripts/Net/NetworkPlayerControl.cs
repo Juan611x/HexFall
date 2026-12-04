@@ -24,10 +24,16 @@ namespace HexFall.Net
         // players never share a slot even when their client ids collide modulo the slot count.
         private readonly NetworkVariable<int> _slot = new NetworkVariable<int>(NoSlot);
 
+        // Bumped by the server every time it places the player on a slot again (a respawn). Declared after _slot on
+        // purpose: both change in one update and are applied in declaration order, so the owner sees the new slot
+        // by the time it sees a new count.
+        private readonly NetworkVariable<byte> _placeCount = new NetworkVariable<byte>(0);
+
         private const int NoSlot = -1;
+        private const int NotPlaced = -1;
         private bool _hadControl;
         private bool _alive = true;
-        private bool _placed;
+        private int _placedCount = NotPlaced;
         private bool _placing;
 
         // Runs before the reader's own OnEnable (execution order), so a copy that is not ours never locks the
@@ -107,6 +113,7 @@ namespace HexFall.Net
                 if (validation != null) validation.PlaceAt(SlotPosition(_slot.Value));
             }
             _slot.OnValueChanged += OnSlotChanged;
+            _placeCount.OnValueChanged += OnPlaceCountChanged;
             var motor = GetComponent<PlayerMotor>();
             if (motor != null) motor.Teleported += OnTeleported;
             ApplyCurrent();
@@ -137,33 +144,55 @@ namespace HexFall.Net
 
         private void OnSlotChanged(int previous, int current) => PlaceOwner();
 
+        private void OnPlaceCountChanged(byte previous, byte current) => PlaceOwner();
+
         // Runs after every behaviour (NetworkTransform included) has spawned, so the owner can place its wizard
         // and teleport the synced transform with it.
         protected override void OnNetworkPostSpawn() => PlaceOwner();
 
-        // Places the owner once the server-assigned slot is known (immediately on the host, after the first
-        // value sync on a client).
+        // Places the owner on its slot once per placement the server made: at spawn, once the slot is known
+        // (immediately on the host, after the first value sync on a client) and again for each respawn placement.
         private void PlaceOwner()
         {
-            if (!IsOwner || _placed || _slot.Value == NoSlot) return;
-            _placed = true;
+            if (!IsOwner || _slot.Value == NoSlot || _placedCount == _placeCount.Value) return;
+            _placedCount = _placeCount.Value;
 
             // OnTeleported replicates the move; it is not declared, the server already expects it (PlaceAt).
             var motor = GetComponent<PlayerMotor>();
             if (motor == null) return;
             _placing = true;
-            try { motor.Teleport(SlotPosition(_slot.Value), SpawnLayout.YawForSlot(_slot.Value, spawnSlots)); }
+            try { motor.ForceTeleport(SlotPosition(_slot.Value), SpawnLayout.YawForSlot(_slot.Value, spawnSlots)); }
             finally { _placing = false; }
         }
 
         private Vector3 SlotPosition(int slot) => SpawnLayout.PositionForSlot(slot, spawnSlots, spawnRadius, spawnCentre);
 
+        public int SlotCount => spawnSlots;
+
+        public Vector3 PositionOfSlot(int slot) => SlotPosition(slot);
+
+        // The slot the server last put this player on (-1 before the server assigned one).
+        public int Slot => _slot.Value;
+
+        // Server: puts the player on `slot` again (a respawn) through the same path as the first placement: the
+        // slot is written, the movement check is moved with PlaceAt (a remote owner that does not arrive is
+        // corrected there) and the new count tells the owner to place itself, with no teleport declaration.
+        public void ServerPlaceAt(int slot)
+        {
+            if (!IsServer || !IsSpawned || slot < 0) return;
+            _slot.Value = slot;
+            var validation = GetComponent<NetworkMovementValidation>();
+            if (validation != null) validation.PlaceAt(SlotPosition(slot));
+            _placeCount.Value = (byte)(_placeCount.Value + 1);
+        }
+
         public override void OnNetworkDespawn()
         {
             _slot.OnValueChanged -= OnSlotChanged;
+            _placeCount.OnValueChanged -= OnPlaceCountChanged;
             var motor = GetComponent<PlayerMotor>();
             if (motor != null) motor.Teleported -= OnTeleported;
-            _placed = false;
+            _placedCount = NotPlaced;
             ReleaseCamera();
         }
 

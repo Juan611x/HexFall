@@ -33,6 +33,15 @@ namespace HexFall.Player.Server
             if (!_deaths.ContainsKey(playerId)) _deaths[playerId] = 0;
         }
 
+        public bool Contains(ulong playerId) => _kills.ContainsKey(playerId);
+
+        // A player who left: its entry goes, kills it gave to others stay with them.
+        public void Remove(ulong playerId)
+        {
+            _kills.Remove(playerId);
+            _deaths.Remove(playerId);
+        }
+
         public int KillsOf(ulong playerId) => _kills.TryGetValue(playerId, out var n) ? n : 0;
 
         public int DeathsOf(ulong playerId) => _deaths.TryGetValue(playerId, out var n) ? n : 0;
@@ -58,13 +67,18 @@ namespace HexFall.Player.Server
         {
             var list = new List<ScoreEntry>(_kills.Count);
             foreach (var pair in _kills) list.Add(new ScoreEntry(pair.Key, pair.Value, DeathsOf(pair.Key)));
-            list.Sort((a, b) =>
-            {
-                if (a.Kills != b.Kills) return b.Kills.CompareTo(a.Kills);
-                if (a.Deaths != b.Deaths) return a.Deaths.CompareTo(b.Deaths);
-                return a.PlayerId.CompareTo(b.PlayerId);
-            });
+            Sort(list);
             return list;
+        }
+
+        // The standings order for any list of entries (the HUD ranks the replicated scores with it).
+        public static void Sort(List<ScoreEntry> entries) => entries.Sort(Rank);
+
+        private static int Rank(ScoreEntry a, ScoreEntry b)
+        {
+            if (a.Kills != b.Kills) return b.Kills.CompareTo(a.Kills);
+            if (a.Deaths != b.Deaths) return a.Deaths.CompareTo(b.Deaths);
+            return a.PlayerId.CompareTo(b.PlayerId);
         }
     }
 }

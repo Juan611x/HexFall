@@ -125,6 +125,50 @@ namespace HexFall.UI.Tests
                 }
             });
         }
+        private const string HudPrefabPath = "Assets/_Project/Prefabs/UI/Hud.prefab";
+
+        [Test]
+        public void The_scene_has_the_player_hud_with_its_damage_popup_layer()
+        {
+            WithScene(scene =>
+            {
+                var hud = Find<HexFall.UI.PlayerHud>(scene);
+                Assert.IsNotNull(hud, "without a PlayerHud nothing shows the owner's health, spell ring or prompt");
+                Assert.IsNotNull(hud.GetComponent<HexFall.UI.DamagePopupLayer>(), "damage numbers need their layer");
+                Assert.IsNotNull(hud.GetComponent<UnityEngine.UIElements.UIDocument>().panelSettings);
+                Assert.IsNotNull(hud.GetComponent<UnityEngine.UIElements.UIDocument>().visualTreeAsset);
+            });
+        }
+
+        [Test]
+        public void The_hud_is_the_same_prefab_in_the_network_sandbox_the_sandbox_and_the_map_template()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(HudPrefabPath);
+            Assert.IsNotNull(prefab, "Prefabs/UI/Hud.prefab");
+            foreach (var path in new[] { ScenePath, "Assets/_Project/Scenes/Sandbox.unity", "Assets/_Project/Scenes/Templates/MapTemplate.unity" })
+            {
+                var scene = SceneManager.GetSceneByPath(path);
+                var openedHere = !scene.isLoaded;
+                if (openedHere) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+                try
+                {
+                    var hud = Find<HexFall.UI.PlayerHud>(scene);
+                    Assert.IsNotNull(hud, path + " has no PlayerHud");
+                    Assert.AreEqual(prefab, PrefabUtility.GetCorrespondingObjectFromSource(hud.gameObject), path + " must use the shared Hud prefab so the scenes cannot drift");
+                    Assert.IsNotNull(hud.GetComponent<HexFall.UI.DamagePopupLayer>(), path);
+                }
+                finally { if (openedHere) EditorSceneManager.CloseScene(scene, true); }
+            }
+        }
+
+        [Test]
+        public void The_networked_wizard_can_show_a_hit_on_itself()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(NetworkedPath);
+            Assert.IsNotNull(prefab.GetComponent<HexFall.Player.HitShell>());
+            Assert.IsNotNull(prefab.GetComponent<HexFall.Player.HitFeedback>());
+        }
+
         [Test]
         public void The_dev_scene_does_not_take_over_the_build_entry_scene()
         {

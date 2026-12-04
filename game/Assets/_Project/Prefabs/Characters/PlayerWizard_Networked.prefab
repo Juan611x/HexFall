@@ -80,6 +80,18 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6964157354710761218}
+    - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3648797811297065769}
+    - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4527822616648540128}
+    - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2066091867911394648}
+    - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3093554292803979417}
   m_SourcePrefab: {fileID: 100100000, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
 --- !u!1 &3616121586918888468 stripped
 GameObject:
@@ -292,3 +304,58 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Net::HexFall.Net.NetworkLoadout
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &3648797811297065769
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3616121586918888468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef214f7673f2f8a439471ab366a6705b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Net::HexFall.Net.NetworkScore
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &4527822616648540128
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3616121586918888468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3aada4ebcd823b445b8d9056916e271e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Net::HexFall.Net.NetworkRespawn
+  ShowTopMostFoldoutHeaderGroup: 1
+  delaySeconds: 3
+--- !u!114 &2066091867911394648
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3616121586918888468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7ab588302c0106a48ba48b92fb016cd5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.HitShell
+  slots: 3
+  spreadSeconds: 0.15
+  holdSeconds: 0.25
+  fadeSeconds: 0.4
+--- !u!114 &3093554292803979417
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3616121586918888468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bdedacc0a163a164f9b89677a956ccf3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.HitFeedback

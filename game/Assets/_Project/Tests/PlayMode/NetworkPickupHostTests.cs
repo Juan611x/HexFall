@@ -72,7 +72,7 @@ namespace HexFall.Net.Tests
             _managerObject = new GameObject("TestNetworkManager");
             var manager = _managerObject.AddComponent<NetworkManager>();
             var transport = _managerObject.AddComponent<UnityTransport>();
-            transport.SetConnectionData("127.0.0.1", (ushort)port);
+            transport.SetConnectionData("127.0.0.1", TestPorts.For(port));
             manager.NetworkConfig = new NetworkConfig { NetworkTransport = transport, PlayerPrefab = _prefab };
             _hubPrefab = Load<GameObject>(HubPath);
             Assert.IsNotNull(_hubPrefab, "pickup hub prefab missing");

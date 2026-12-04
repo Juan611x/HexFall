@@ -17,7 +17,15 @@ namespace HexFall.Player
 
         private PlayerCombat _combat;
         private Health _health;
-        private PlayerHud _hud;
+        private IPlayerStatusView _hud;
+        private bool _hasStatus;
+
+        // Finds the HUD to drive; the default looks the PlayerHud up in the scene. A test seam.
+        internal System.Func<IPlayerStatusView> ViewFinder;
+
+        // While no HUD is bound (a networked wizard spawns after the scene, the HUD may come later), look again.
+        private const int RetryEveryFrames = 15;
+        private int _unboundFrames;
         private int _shownCharges = -1;
         private bool _view;
         private PlayerStatus _status;
@@ -38,8 +46,17 @@ namespace HexFall.Player
 
         private void Start()
         {
-            _hud = FindAnyObjectByType<PlayerHud>();
-            Push();
+            TryBind();
+            // A view is shown the server's numbers; before the first one arrives there is nothing to show.
+            if (!_view) Push();
+        }
+
+        // Only an enabled copy drives the HUD: a networked remote copy keeps this component disabled.
+        private void TryBind()
+        {
+            if (_hud != null || !isActiveAndEnabled) return;
+            _hud = ViewFinder != null ? ViewFinder() : FindAnyObjectByType<PlayerHud>();
+            if (_hud != null && _hasStatus) _hud.Show(_status);
         }
 
         // Switches between local health (offline) and a view of the replicated state.
@@ -84,6 +101,7 @@ namespace HexFall.Player
 
         private void Update()
         {
+            if (_hud == null && _unboundFrames++ % RetryEveryFrames == 0) TryBind();
             if (!_view && _combat.ShieldCharges != _shownCharges) Push();
         }
 
@@ -96,7 +114,8 @@ namespace HexFall.Player
         private void Show(PlayerStatus status)
         {
             _status = status;
-            if (_hud != null) _hud.Show(status);
+            _hasStatus = true;
+            if (_hud != null && isActiveAndEnabled) _hud.Show(status);
         }
     }
 }

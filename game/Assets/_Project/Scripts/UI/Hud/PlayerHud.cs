@@ -6,7 +6,7 @@ namespace HexFall.UI
     // Fills the HUD's player cluster. Until health and shield systems exist, it shows the serialized
     // values; gameplay code will call Show with the live status.
     [RequireComponent(typeof(UIDocument))]
-    public class PlayerHud : MonoBehaviour, IInteractPromptView, ISpellRingView
+    public class PlayerHud : MonoBehaviour, IInteractPromptView, ISpellRingView, IPlayerStatusView
     {
         [SerializeField] private string playerName = "Wizard";
         [SerializeField] private int health = 100;

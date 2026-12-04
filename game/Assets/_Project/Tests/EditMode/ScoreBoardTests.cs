@@ -75,5 +75,48 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(0, board.KillsOf(1ul));
             Assert.AreEqual(2, board.Standings().Count);
         }
+
+        [Test]
+        public void A_player_who_leaves_is_removed_and_the_others_keep_their_scores()
+        {
+            var board = new ScoreBoard();
+            board.RecordElimination(1ul, 2ul);
+            board.RecordElimination(2ul, 3ul);
+
+            board.Remove(2ul);
+
+            Assert.IsFalse(board.Contains(2ul));
+            Assert.AreEqual(0, board.KillsOf(2ul));
+            Assert.AreEqual(0, board.DeathsOf(2ul));
+            Assert.AreEqual(1, board.KillsOf(1ul), "the kill of the one who stayed counts");
+            Assert.AreEqual(1, board.DeathsOf(3ul));
+            Assert.AreEqual(2, board.Standings().Count);
+        }
+
+        [Test]
+        public void Removing_a_player_who_is_not_there_is_harmless_and_a_rejoining_id_starts_from_zero()
+        {
+            var board = new ScoreBoard();
+            board.Remove(9ul);
+            board.RecordElimination(1ul, 2ul);
+            board.Remove(1ul);
+            board.Register(1ul);
+
+            Assert.IsTrue(board.Contains(1ul));
+            Assert.AreEqual(0, board.KillsOf(1ul));
+        }
+
+        [Test]
+        public void Sort_orders_any_list_of_entries_like_the_standings()
+        {
+            var list = new System.Collections.Generic.List<ScoreEntry>
+            {
+                new ScoreEntry(4ul, 1, 2), new ScoreEntry(2ul, 3, 0), new ScoreEntry(1ul, 1, 1), new ScoreEntry(3ul, 1, 1),
+            };
+
+            ScoreBoard.Sort(list);
+
+            CollectionAssert.AreEqual(new[] { 2ul, 1ul, 3ul, 4ul }, list.ConvertAll(e => e.PlayerId));
+        }
     }
 }

@@ -137,6 +137,15 @@ namespace HexFall.UI.Tests
             Assert.IsNull(AssetDatabase.LoadAssetAtPath<GameObject>(BasePath).GetComponent<NetworkVitals>());
         }
 
+
+        [Test]
+        public void The_networked_player_keeps_score_and_respawns_and_the_base_player_does_not()
+        {
+            Assert.IsNotNull(Networked().GetComponent<NetworkScore>());
+            Assert.IsNotNull(Networked().GetComponent<NetworkRespawn>());
+            Assert.IsNull(AssetDatabase.LoadAssetAtPath<GameObject>(BasePath).GetComponent<NetworkScore>());
+            Assert.IsNull(AssetDatabase.LoadAssetAtPath<GameObject>(BasePath).GetComponent<NetworkRespawn>());
+        }
         [Test]
         public void The_networked_player_syncs_locomotion_and_the_base_player_does_not()
         {

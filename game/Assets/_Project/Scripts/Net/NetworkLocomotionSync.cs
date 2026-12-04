@@ -41,6 +41,16 @@ namespace HexFall.Net
         // The collider that stands in for the disabled controller on a remote copy; null on the owner.
         public CapsuleCollider Hurtbox { get; private set; }
 
+        private bool _hurtboxActive = true;
+
+        // A dead player is not a hit target: its hurtbox stays but collides with nothing until it respawns, and one
+        // made while the player is dead starts off.
+        public void SetHurtboxActive(bool active)
+        {
+            _hurtboxActive = active;
+            if (Hurtbox != null) Hurtbox.enabled = active;
+        }
+
         private bool _resolved;
 
         // Lazy so the component also works before Awake (EditMode prefab instances never get one).
@@ -122,6 +132,7 @@ namespace HexFall.Net
             Hurtbox = gameObject.AddComponent<CapsuleCollider>();
             Hurtbox.radius = _controller.radius;
             Hurtbox.direction = 1;
+            Hurtbox.enabled = _hurtboxActive;
             Fit();
         }
 
