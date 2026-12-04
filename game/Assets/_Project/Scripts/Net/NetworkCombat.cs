@@ -18,7 +18,8 @@ namespace HexFall.Net
     //    ServerCombatant and starts the cast on its own SpellCaster, which owns the cooldown and the channel
     //    ticks. An accepted shot becomes a ServerProjectile flown with the pure ProjectileFlight and swept
     //    against the server's physics each network tick; a channel traces its beam along the owner's streamed
-    //    aim at the spell's tick rate. A hit raises HitDetected (the hook for applying damage, U3) and is broadcast.
+    //    aim at the spell's tick rate. A hit is applied to the target's combatant (HitResolution), raises HitDetected (the hook
+    //    for eliminations and score, U4) and is broadcast with the damage taken and the shield grade (NetworkVitals).
     //  - Other clients: the accepted cast is broadcast (CastBroadcastMsg 28 bytes, server-only invoke) and each
     //    draws a replica bolt fast-forwarded by the time since the server tick it started on, cut where the server
     //    says it struck (HitMsg 29 bytes). A channel's replica beam follows the aim the server forwards.
@@ -93,8 +94,8 @@ namespace HexFall.Net
         // Server: how many of this player's shots are in the air.
         public int ProjectilesInFlight => _projectiles.Count;
 
-        // Server: a cast of this player struck something. Raised before the hit is broadcast; a handler may
-        // replace hit.Record (U3 applies the damage and records what the target took).
+        // Server: a cast of this player struck something. Raised after the damage was applied and before the hit is
+        // broadcast; hit.Record says what the target took and hit.Outcome whether it was eliminated.
         public event Action<ServerHit> HitDetected;
 
         // Server: a cast was refused, with the reason (the owner is told as well).
@@ -105,7 +106,14 @@ namespace HexFall.Net
         // ICombatRelay: only a spawned owner relays; offline and every other copy leave PlayerCombat alone.
         public bool Relaying => Roles.Relays;
 
-        private float ServerNow => _clock.Now(NetworkManager.ServerTime.Time);
+        // Server: seconds on the shared combat clock; 0 where there is no server simulation.
+        public float ServerNow => _clock != null ? _clock.Now(NetworkManager.ServerTime.Time) : 0f;
+
+        // How long this player's shield guard stays up (the server's setting; clients use it to draw the sphere).
+        public float GuardSeconds => combatant.guardSeconds;
+
+        public NetworkVitals Vitals => _vitals != null ? _vitals : (_vitals = GetComponent<NetworkVitals>());
+        private NetworkVitals _vitals;
 
         public override void OnNetworkSpawn()
         {
@@ -297,7 +305,12 @@ namespace HexFall.Net
 
         public bool ReceiveChannelEnd(ushort castId) => _caster != null && _caster.EndChannel(castId, ServerNow);
 
-        public bool ReceiveParry() => _caster != null && _caster.Parry(ServerNow);
+        public bool ReceiveParry()
+        {
+            if (_caster == null || !_caster.Parry(ServerNow)) return false;
+            if (Vitals != null) Vitals.Refresh(); // the guard and the spent charge reach everyone now, not on the next tick
+            return true;
+        }
 
         public bool ReceiveChargeStart()
         {
@@ -365,7 +378,12 @@ namespace HexFall.Net
         {
             var target = collider != null ? collider.GetComponentInParent<ICombatTarget>() : null;
             var record = new HitRecord(CombatId, target != null ? target.CombatId : HitRecord.World, spell, damage, point, normal, ParryGrade.None);
-            var hit = new ServerHit(record, target, castId, shotIndex);
+            // The server applies the hit: the target's combatant judges the shield at server time and takes the
+            // damage, and the record carries what it took and the grade (a hit on the world changes nothing).
+            var struck = target as NetworkCombat;
+            record = HitResolution.Resolve(record, struck != null ? struck.Combatant : null, ServerNow, out var outcome);
+            if (struck != null && struck.Vitals != null) struck.Vitals.Refresh();
+            var hit = new ServerHit(record, target, castId, shotIndex) { Outcome = outcome };
             HitDetected?.Invoke(hit);
             var final = hit.Record;
             HitRpc(new HitMsg
@@ -375,6 +393,8 @@ namespace HexFall.Net
                 Target = final.Target,
                 Point = final.Point,
                 Normal = PackedDirection.From(final.Normal),
+                Damage = (ushort)Mathf.Clamp(final.Damage, 0, ushort.MaxValue),
+                Result = (byte)final.Result,
             });
         }
 
@@ -463,6 +483,12 @@ namespace HexFall.Net
             if (!IsClient) return;
             var normal = message.Normal.ToVector3();
             var damageable = message.Target != HitRecord.World;
+            // The victim's feedback (parry pulse, hit numbers): every client tells the struck player's view.
+            if (damageable && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(message.Target, out var struck))
+            {
+                var vitals = struck.GetComponent<NetworkVitals>();
+                if (vitals != null) vitals.ShowHit((ParryGrade)message.Result, message.Damage);
+            }
             if (_bolts.TryGetValue(BoltKey(message.CastId, message.ShotIndex), out var tracked))
             {
                 _bolts.Remove(BoltKey(message.CastId, message.ShotIndex));

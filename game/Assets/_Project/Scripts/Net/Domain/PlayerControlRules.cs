@@ -4,10 +4,17 @@ namespace HexFall.Net
     public readonly struct PlayerControl
     {
         public PlayerControl(bool readsInput, bool simulatesMotor, bool drivesCamera)
+            : this(readsInput, simulatesMotor, drivesCamera, readsInput, !simulatesMotor)
+        {
+        }
+
+        public PlayerControl(bool readsInput, bool simulatesMotor, bool drivesCamera, bool runsOwnerSystems, bool mirrorsNetworkState)
         {
             ReadsInput = readsInput;
             SimulatesMotor = simulatesMotor;
             DrivesCamera = drivesCamera;
+            RunsOwnerSystems = runsOwnerSystems;
+            MirrorsNetworkState = mirrorsNetworkState;
         }
 
         public bool ReadsInput { get; }
@@ -16,21 +23,24 @@ namespace HexFall.Net
 
         // Combat, spells, pickups, vitals, the HUD bindings and the owner's own feedback (sounds, the local
         // crosshair aim) belong to the player in front of this screen, which is the one that reads input.
-        // Server-authoritative combat (T6) will drive what remote copies show; until then they stay passive.
-        public bool RunsOwnerSystems => ReadsInput;
+        // A dead owner keeps them (the HUD still shows its vitals) though it no longer reads input.
+        public bool RunsOwnerSystems { get; }
 
         // A copy that does not simulate shows what the owner published instead: the mirrored locomotion and
-        // a hurtbox with the mirrored capsule.
-        public bool MirrorsNetworkState => !SimulatesMotor;
+        // a hurtbox with the mirrored capsule. A dead owner is not mirrored: it is still the one publishing.
+        public bool MirrorsNetworkState { get; }
     }
 
     // Offline (not spawned on a network) the player is a plain local player and keeps full control.
     // Once spawned, only the owner controls it; every other copy is passive and follows the network.
     public static class PlayerControlRules
     {
-        public static PlayerControl Resolve(bool isSpawned, bool isOwner)
+        public static PlayerControl Resolve(bool isSpawned, bool isOwner, bool alive = true)
         {
             var local = !isSpawned || isOwner;
+            // Only the server says a spawned player died; offline there is nobody to say it.
+            if (isSpawned && isOwner && !alive)
+                return new PlayerControl(readsInput: false, simulatesMotor: false, drivesCamera: true, runsOwnerSystems: true, mirrorsNetworkState: false);
             return new PlayerControl(local, local, local);
         }
 

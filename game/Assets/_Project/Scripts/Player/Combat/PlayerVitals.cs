@@ -3,9 +3,12 @@ using UnityEngine;
 
 namespace HexFall.Player
 {
-    // The player's health. Incoming hits go through the shield first (PlayerCombat), the rest is taken
-    // from health, and the HUD is kept in sync. Until there is a death flow the wizard is simply
-    // restored to full health and shield charges when defeated.
+    // The player's health. Offline, incoming hits go through the shield first (PlayerCombat), the rest is taken
+    // from health, and the HUD is kept in sync. Until there is a death flow the wizard is simply restored to full
+    // health and shield charges when defeated.
+    // In a networked match the server owns health and shield (DD-024): the net layer switches this component to a
+    // view with UseReplicatedState and feeds it the server's numbers through ApplyReplicated. A view never applies
+    // damage or healing itself, so a client-side TakeHit can not double-apply a hit the server already resolved.
     [RequireComponent(typeof(PlayerCombat))]
     public class PlayerVitals : MonoBehaviour, IDamageable
     {
@@ -16,6 +19,16 @@ namespace HexFall.Player
         private Health _health;
         private PlayerHud _hud;
         private int _shownCharges = -1;
+        private bool _view;
+        private PlayerStatus _status;
+
+        // What the HUD was last given.
+        public PlayerStatus Status => _status;
+
+        public int ShownHealth => _status.Health;
+
+        // True while the server's numbers are shown instead of local ones.
+        public bool UsesReplicatedState => _view;
 
         private void Awake()
         {
@@ -29,8 +42,25 @@ namespace HexFall.Player
             Push();
         }
 
+        // Switches between local health (offline) and a view of the replicated state.
+        public void UseReplicatedState(bool on)
+        {
+            if (_view == on) return;
+            _view = on;
+            if (!on) Push();
+        }
+
+        // The server's health and shield, shown on the HUD. Ignored unless this is a view.
+        public void ApplyReplicated(int health, int maxHealth, int shieldCharges, int maxShieldCharges)
+        {
+            if (!_view) return;
+            _shownCharges = shieldCharges;
+            Show(new PlayerStatus(displayName, health, maxHealth, shieldCharges, maxShieldCharges));
+        }
+
         public void TakeHit(HitInfo hit)
         {
+            if (_view) return;
             var result = _combat.ResolveHit(hit.Damage);
             _health.TakeDamage(result.Taken);
             Debug.Log($"[Player] hit {hit.Damage}: {result.Grade}, took {result.Taken}, health {_health.Current}/{_health.Max}");
@@ -46,6 +76,7 @@ namespace HexFall.Player
         // Restores up to `amount` health. False when nothing was healed (already full).
         public bool Heal(int amount)
         {
+            if (_view) return false;
             if (_health.Heal(amount) == 0) return false;
             Push();
             return true;
@@ -53,14 +84,19 @@ namespace HexFall.Player
 
         private void Update()
         {
-            if (_combat.ShieldCharges != _shownCharges) Push();
+            if (!_view && _combat.ShieldCharges != _shownCharges) Push();
         }
 
         private void Push()
         {
             _shownCharges = _combat.ShieldCharges;
-            if (_hud != null)
-                _hud.Show(new PlayerStatus(displayName, _health.Current, _health.Max, _shownCharges, _combat.MaxShieldCharges));
+            Show(new PlayerStatus(displayName, _health.Current, _health.Max, _shownCharges, _combat.MaxShieldCharges));
+        }
+
+        private void Show(PlayerStatus status)
+        {
+            _status = status;
+            if (_hud != null) _hud.Show(status);
         }
     }
 }

@@ -15,8 +15,11 @@ namespace HexFall.Net
             ShotIndex = shotIndex;
         }
 
-        // Starts as the cast's full damage with no shield result (Result None); a handler may replace it.
+        // What the target took after its shield, with the shield's grade (a hit on the world is left as it was).
         public HitRecord Record { get; set; }
+
+        // What the hit did to the target's combatant; Eliminated is true on the hit that took the last health.
+        public HitOutcome Outcome { get; set; }
 
         // The combatant that was struck; null for the world.
         public ICombatTarget Target { get; }

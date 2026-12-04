@@ -73,6 +73,10 @@ namespace HexFall.Player.Server
 
         public int ShieldCharges(float now) => _shield.Charges(now);
 
+        public int MaxShieldCharges => _shield.MaxCharges;
+
+        public bool IsGuarding(float now) => IsAlive && _shield.IsGuarding(now);
+
         public bool RaiseShield(float now) => IsAlive && _shield.TryRaise(now);
 
         // Holds another registered spell; the running cooldown carries over. False for an unknown id.

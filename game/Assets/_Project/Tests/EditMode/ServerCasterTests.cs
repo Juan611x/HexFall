@@ -187,6 +187,132 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(0.5f, tight.TryShot(1, 0, Request(_fire, 1f), Muzzle, 10.5f).Charge, 1e-3f);
         }
 
+        // ---- a charge start belongs to one charge: every way of ending it without a shot spends it ----
+
+        [Test]
+        public void A_parry_cancels_the_charge_so_a_later_instant_tap_gets_the_minimum()
+        {
+            Hold(_fire);
+            _caster.ChargeStarted(9f);
+
+            Assert.IsTrue(_caster.Parry(9.5f));
+
+            Assert.IsFalse(_caster.ChargeSeen);
+            Assert.AreEqual(0f, _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 12f).Charge);
+        }
+
+        [Test]
+        public void A_spell_swap_cancels_the_charge()
+        {
+            Hold(_fire);
+            _caster.ChargeStarted(9f);
+
+            Hold(_earth);
+            Hold(_fire);
+
+            Assert.AreEqual(0f, _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 12f).Charge);
+        }
+
+        [Test]
+        public void A_charge_started_after_a_swap_counts()
+        {
+            Hold(_earth);
+            _caster.ChargeStarted(9f);
+            Hold(_fire);
+            _caster.ChargeStarted(11.5f);
+
+            Assert.IsTrue(_caster.ChargeSeen);
+            Assert.AreEqual(1f, _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 12.4f).Charge, 1e-4f);
+        }
+
+        [Test]
+        public void A_refused_shot_spends_the_charge_start()
+        {
+            Hold(_fire);
+            Assert.IsTrue(_caster.TryShot(1, 0, Request(_fire, 0f), Muzzle, 10f).Accepted);
+            _caster.ChargeStarted(10.1f);
+
+            Assert.AreEqual(CastRejection.NotReady, _caster.TryShot(2, 0, Request(_fire, 1f), Muzzle, 10.3f).Rejection);
+
+            Assert.IsFalse(_caster.ChargeSeen);
+            Assert.AreEqual(0f, _caster.TryShot(3, 0, Request(_fire, 1f), Muzzle, 20f).Charge, "the stale start is gone");
+        }
+
+        [Test]
+        public void A_dead_player_cannot_leave_a_charge_start_behind()
+        {
+            Hold(_fire);
+            _combatant.Health.TakeDamage(100);
+
+            _caster.ChargeStarted(9f);
+
+            Assert.IsFalse(_caster.ChargeSeen);
+        }
+
+        [Test]
+        public void A_charge_started_before_dying_does_not_survive_the_respawn()
+        {
+            Hold(_fire);
+            _caster.ChargeStarted(9f);
+            _combatant.Health.TakeDamage(100);
+            Assert.AreEqual(CastRejection.Dead, _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 9.5f).Rejection);
+
+            _combatant.Respawn(10f);
+            Hold(_fire);
+
+            Assert.AreEqual(0f, _caster.TryShot(2, 0, Request(_fire, 1f), Muzzle, 12f).Charge);
+        }
+
+        [Test]
+        public void A_respawn_without_a_dead_shot_in_between_also_clears_the_charge()
+        {
+            Hold(_fire);
+            _caster.ChargeStarted(9f);
+
+            _combatant.Respawn(10f);
+            Hold(_fire);
+
+            Assert.AreEqual(0f, _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 12f).Charge);
+        }
+
+        [Test]
+        public void A_charge_start_older_than_the_maximum_age_is_discarded()
+        {
+            Hold(_fire);
+            _caster.ChargeStarted(0f);
+
+            Assert.AreEqual(0f, _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 31f).Charge, "30 s default");
+        }
+
+        [Test]
+        public void A_long_but_recent_hold_still_counts_as_full()
+        {
+            Hold(_fire);
+            _caster.ChargeStarted(0f);
+
+            Assert.AreEqual(1f, _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 20f).Charge, 1e-4f);
+        }
+
+        [Test]
+        public void The_maximum_charge_age_is_tunable()
+        {
+            var tight = new ServerCaster(_combatant, new CastValidator(), new ServerCasterSettings { maxChargeAgeSeconds = 2f });
+            Hold(_fire);
+            tight.ChargeStarted(10f);
+
+            Assert.AreEqual(0f, tight.TryShot(1, 0, Request(_fire, 1f), Muzzle, 12.5f).Charge);
+        }
+
+        [Test]
+        public void A_newer_charge_start_replaces_an_early_one_so_sending_early_gains_nothing()
+        {
+            Hold(_fire);
+            _caster.ChargeStarted(5f);
+            _caster.ChargeStarted(10f);
+
+            Assert.AreEqual(0.31f, _caster.TryShot(1, 0, Request(_fire, 1f), Muzzle, 10.01f).Charge, 1e-3f);
+        }
+
         [Test]
         public void A_shot_of_a_channel_spell_is_refused_as_the_wrong_pattern()
         {
