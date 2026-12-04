@@ -40,6 +40,7 @@ namespace HexFall.UI.Tests
             Assert.IsNull(basePrefab.GetComponent<NetworkObject>());
             Assert.IsNull(basePrefab.GetComponent<NetworkTransform>());
             Assert.IsNull(basePrefab.GetComponent<NetworkPlayerControl>());
+            Assert.IsNull(basePrefab.GetComponent<NetworkMovementValidation>());
         }
 
         [Test]
@@ -87,6 +88,34 @@ namespace HexFall.UI.Tests
                 Assert.IsTrue(go.GetComponent<PlayerLook>().enabled);
                 Assert.IsTrue(go.GetComponent<PlayerMotor>().enabled);
                 Assert.IsTrue(go.GetComponent<CharacterController>().enabled);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void The_networked_player_validates_its_owners_movement_on_the_server_and_the_base_player_does_not()
+        {
+            var validation = Networked().GetComponent<NetworkMovementValidation>();
+
+            Assert.IsNotNull(validation);
+            Assert.IsFalse(validation.ValidateHost, "the host's own player is not validated by default");
+            Assert.IsNull(AssetDatabase.LoadAssetAtPath<GameObject>(BasePath).GetComponent<NetworkMovementValidation>());
+        }
+
+        [Test]
+        public void The_validation_limits_follow_the_motors_tuning()
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(Networked());
+            try
+            {
+                var limits = go.GetComponent<NetworkMovementValidation>().BuildLimits();
+                var settings = go.GetComponent<PlayerMotor>().Settings;
+
+                Assert.AreEqual(settings.sprintSpeed, limits.HorizontalSpeed(LocomotionStateId.Grounded), 1e-4f);
+                Assert.AreEqual(settings.crouchSpeed, limits.HorizontalSpeed(LocomotionStateId.Crouch), 1e-4f);
             }
             finally
             {

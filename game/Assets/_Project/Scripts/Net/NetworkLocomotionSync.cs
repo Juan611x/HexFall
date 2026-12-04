@@ -52,6 +52,15 @@ namespace HexFall.Net
             if (!IsOwner) Receive(current);
         }
 
+        // The state the owner last published, for the server's movement check; false until the first publish
+        // or when the byte is not a state this build knows.
+        public bool TryGetPublishedState(out LocomotionStateId state)
+        {
+            var wire = _state.Value;
+            state = (LocomotionStateId)wire.State;
+            return wire.IsPublished && wire.HasKnownState;
+        }
+
         // Applies a published snapshot to this copy.
         // Ignores a value the owner has not published yet (the variable's default) and one whose state is
         // unknown (owner-writable data is not trusted): the copy keeps what it shows.

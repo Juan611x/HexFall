@@ -71,7 +71,15 @@ namespace HexFall.Player.Locomotion
         public bool Teleport(Vector3 position, float yaw, bool grounded)
         {
             if (_current.Id == LocomotionStateId.Climb) return false;
+            return Place(position, yaw, grounded);
+        }
 
+        // Same placement, but also taking the body out of a climb (the climb state is exited like any other).
+        // For a move the server imposes, which cannot wait for the climb to end.
+        public bool ForceTeleport(Vector3 position, float yaw, bool grounded) => Place(position, yaw, grounded);
+
+        private bool Place(Vector3 position, float yaw, bool grounded)
+        {
             var turn = Mathf.DeltaAngle(Context.FacingYaw, yaw);
             var planar = Quaternion.Euler(0f, turn, 0f) * new Vector3(Context.Velocity.x, 0f, Context.Velocity.z);
             Context.Position = position;

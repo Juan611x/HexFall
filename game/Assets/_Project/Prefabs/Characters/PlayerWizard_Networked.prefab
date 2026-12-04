@@ -68,6 +68,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8941553343200600170}
+    - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2478486407379142084}
   m_SourcePrefab: {fileID: 100100000, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
 --- !u!1 &3616121586918888468 stripped
 GameObject:
@@ -176,3 +179,35 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Net::HexFall.Net.NetworkLocomotionSync
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &2478486407379142084
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3616121586918888468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f27abd22190026458c6fca05c5ecf3f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Net::HexFall.Net.NetworkMovementValidation
+  ShowTopMostFoldoutHeaderGroup: 1
+  tuning:
+    speedTolerance: 0.25
+    positionSlack: 0.5
+    errorRecoveryPerSecond: 0.25
+    maxGapSeconds: 3
+    minSampleSeconds: 0.02
+    stateGraceSeconds: 0.5
+    maxLaunchHeight: 12
+    teleportMaxRange: 60
+    teleportMinCooldown: 0.25
+    teleportArrivalTolerance: 0.25
+    teleportIntentLifetime: 1
+    groundedSlope: 1
+    hoverGraceSeconds: 1
+    hoverBandMeters: 0.5
+    correctionLandTolerance: 0.5
+    correctionTimeoutSeconds: 1
+  validateHost: 0
+  strikeLimit: 5
