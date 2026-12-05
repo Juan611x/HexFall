@@ -8,15 +8,24 @@ namespace HexFall.UI
         private readonly ScreenRouter _router;
         private readonly IAuthService _auth;
         private readonly SessionState _session;
+        private readonly IMatchmaker _matchmaker;
+        private readonly IMatchLauncher _launcher;
         private readonly MatchSearchTimer _timer = new MatchSearchTimer();
         private string _shownTime;
+        // Identifies the running search; 0 when idle. Answers from an older search are ignored.
+        private int _search;
+        private int _nextSearch;
+        private bool _launched;
 
-        public LobbyPresenter(ILobbyView view, ScreenRouter router, IAuthService auth, SessionState session)
+        public LobbyPresenter(ILobbyView view, ScreenRouter router, IAuthService auth, SessionState session,
+            IMatchmaker matchmaker, IMatchLauncher launcher)
         {
             _view = view;
             _router = router;
             _auth = auth;
             _session = session;
+            _matchmaker = matchmaker;
+            _launcher = launcher;
             _view.FindMatchRequested += OnFindMatch;
             _view.CancelSearchRequested += OnCancel;
             _view.LogOutRequested += OnLogOut;
@@ -27,6 +36,7 @@ namespace HexFall.UI
 
         public void Dispose()
         {
+            StopSearch();
             _view.FindMatchRequested -= OnFindMatch;
             _view.CancelSearchRequested -= OnCancel;
             _view.LogOutRequested -= OnLogOut;
@@ -48,21 +58,58 @@ namespace HexFall.UI
 
         private void OnFindMatch()
         {
+            var search = ++_nextSearch;
+            _search = search;
+            _launched = false;
             _timer.Start();
             _shownTime = null;
+            _view.ClearError();
             _view.ShowSearching(true);
             ShowTime();
+            _matchmaker.FindMatch(_session.Current, result => OnMatchAnswer(search, result));
+        }
+
+        private void OnMatchAnswer(int search, MatchResult result)
+        {
+            if (search != _search) return;
+            if (!result.Success)
+            {
+                Fail(search, result.Error);
+                return;
+            }
+
+            // The launcher takes the player out of the menu; the searching state stays until then.
+            _launched = true;
+            _launcher.Launch(result.Ticket, _session.Current, error => Fail(search, error));
+        }
+
+        private void Fail(int search, string error)
+        {
+            if (search != _search) return;
+            _search = 0;
+            _timer.Cancel();
+            _view.ShowSearching(false);
+            _view.ShowError(error);
         }
 
         private void OnCancel()
         {
-            _timer.Cancel();
+            StopSearch();
             _view.ShowSearching(false);
+        }
+
+        // Abandons a running search; a finished one (match found, launch under way) has nothing to cancel.
+        private void StopSearch()
+        {
+            _timer.Cancel();
+            if (_search == 0) return;
+            _search = 0;
+            if (!_launched) _matchmaker.Cancel();
         }
 
         private void OnLogOut()
         {
-            _timer.Cancel();
+            StopSearch();
             // The local session is forgotten at once; revoking it on the server is best effort.
             _auth.LogOut(() => { });
             _session.Clear();

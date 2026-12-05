@@ -135,3 +135,6 @@ infra/modules/**/.terraform.lock.hcl
 
 # draw.io backup files
 *.drawio.bkp
+
+# Local runtime config read by the Editor (see RuntimeConfig.LocalPathFor)
+/game/config.json
