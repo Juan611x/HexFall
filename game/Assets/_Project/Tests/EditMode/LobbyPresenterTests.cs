@@ -72,6 +72,9 @@ namespace HexFall.UI.Tests
             public MatchTicket Ticket;
             public PlayerSession Player;
             public Action<string> Failed;
+            public int Cancels;
+
+            public void Cancel() => Cancels++;
 
             public void Launch(MatchTicket ticket, PlayerSession player, Action<string> failed)
             {
@@ -285,12 +288,77 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void DisposeAfterLaunchKeepsTheConnectionAttempt()
+        public void DisposeAfterLaunchCancelsTheLaunchNotTheMatchmaker()
         {
             _view.RaiseFind();
             _matchmaker.Answer(MatchResult.Ok(new MatchTicket("127.0.0.1", 7777)));
             _presenter.Dispose();
             Assert.AreEqual(0, _matchmaker.Cancels);
+            Assert.AreEqual(1, _launcher.Cancels);
+        }
+
+        [Test]
+        public void CancelAfterLaunchCancelsTheLaunchAndReturnsToIdle()
+        {
+            _view.RaiseFind();
+            _matchmaker.Answer(MatchResult.Ok(new MatchTicket("127.0.0.1", 7777)));
+            _view.RaiseCancel();
+            Assert.AreEqual(1, _launcher.Cancels);
+            Assert.AreEqual(0, _matchmaker.Cancels);
+            Assert.IsFalse(_view.Searching);
+        }
+
+        [Test]
+        public void LogOutAfterLaunchCancelsTheLaunch()
+        {
+            _view.RaiseFind();
+            _matchmaker.Answer(MatchResult.Ok(new MatchTicket("127.0.0.1", 7777)));
+            _view.RaiseLogOut();
+            Assert.AreEqual(1, _launcher.Cancels);
+        }
+
+        [Test]
+        public void CancelBeforeAnyLaunchDoesNotTouchTheLauncher()
+        {
+            _view.RaiseFind();
+            _view.RaiseCancel();
+            Assert.AreEqual(0, _launcher.Cancels);
+        }
+
+        [Test]
+        public void LauncherFailureAfterCancelIsIgnored()
+        {
+            _view.RaiseFind();
+            _matchmaker.Answer(MatchResult.Ok(new MatchTicket("127.0.0.1", 7777)));
+            _view.RaiseCancel();
+            _launcher.Failed("late");
+            Assert.IsNull(_view.Error);
+        }
+
+        [Test]
+        public void ALauncherFailureEndsTheLaunchSoDisposeDoesNotCancelIt()
+        {
+            _view.RaiseFind();
+            _matchmaker.Answer(MatchResult.Ok(new MatchTicket("127.0.0.1", 7777)));
+            _launcher.Failed("Could not connect.");
+            _presenter.Dispose();
+            Assert.AreEqual(0, _launcher.Cancels);
+        }
+
+        [Test]
+        public void ANoticeGivenAtStartIsShown()
+        {
+            _presenter.Dispose();
+            _view = new FakeLobbyView();
+            _presenter = new LobbyPresenter(_view, _router, _auth, _state, _matchmaker, _launcher, "Disconnected from the match server.");
+            Assert.AreEqual("Disconnected from the match server.", _view.Error);
+            Assert.IsFalse(_view.Searching);
+        }
+
+        [Test]
+        public void WithoutANoticeNoErrorIsShown()
+        {
+            Assert.IsNull(_view.Error);
         }
 
         [Test]

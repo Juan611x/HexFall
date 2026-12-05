@@ -12,5 +12,7 @@ namespace HexFall.UI
             UnityEngine.Debug.LogWarning("Match launch requested but no IMatchLauncher is installed.");
             failed(Message);
         }
+
+        public void Cancel() { }
     }
 }

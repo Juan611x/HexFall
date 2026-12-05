@@ -18,7 +18,7 @@ namespace HexFall.UI
         private bool _launched;
 
         public LobbyPresenter(ILobbyView view, ScreenRouter router, IAuthService auth, SessionState session,
-            IMatchmaker matchmaker, IMatchLauncher launcher)
+            IMatchmaker matchmaker, IMatchLauncher launcher, string notice = null)
         {
             _view = view;
             _router = router;
@@ -32,6 +32,7 @@ namespace HexFall.UI
 
             _view.ShowPlayer(_session.Current);
             _view.ShowSearching(false);
+            if (!string.IsNullOrEmpty(notice)) _view.ShowError(notice);
         }
 
         public void Dispose()
@@ -98,13 +99,14 @@ namespace HexFall.UI
             _view.ShowSearching(false);
         }
 
-        // Abandons a running search; a finished one (match found, launch under way) has nothing to cancel.
+        // Abandons a running search: the matchmaker's while it looks, the launcher's once a match was found.
         private void StopSearch()
         {
             _timer.Cancel();
             if (_search == 0) return;
             _search = 0;
-            if (!_launched) _matchmaker.Cancel();
+            if (_launched) _launcher.Cancel();
+            else _matchmaker.Cancel();
         }
 
         private void OnLogOut()
