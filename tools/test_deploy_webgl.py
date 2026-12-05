@@ -222,6 +222,19 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(d.DeployError):
             d.build_config({"HEXFALL_MATCH_SERVER_PORT": "abc"})
 
+    def test_match_server_port_must_be_within_the_port_range(self):
+        for bad in ("0", "65536", "-1", "99999"):
+            with self.subTest(port=bad):
+                with self.assertRaises(d.DeployError):
+                    d.build_config({"HEXFALL_MATCH_SERVER_PORT": bad})
+
+    def test_match_server_port_accepts_the_range_limits(self):
+        for good in (1, 65535):
+            with self.subTest(port=good):
+                self.assertEqual(
+                    d.build_config({"HEXFALL_MATCH_SERVER_PORT": str(good)})["matchServer"], {"port": good}
+                )
+
 
 class FakeRunner:
     def __init__(self, remote_keys=None):

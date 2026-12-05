@@ -152,9 +152,12 @@ def _match_server(env):
     port = env.get("HEXFALL_MATCH_SERVER_PORT", "").strip()
     if port:
         try:
-            section["port"] = int(port)
+            number = int(port)
         except ValueError:
             raise DeployError(f"HEXFALL_MATCH_SERVER_PORT must be a number, got '{port}'.") from None
+        if not 1 <= number <= 65535:
+            raise DeployError(f"HEXFALL_MATCH_SERVER_PORT must be between 1 and 65535, got '{port}'.")
+        section["port"] = number
     return section
 
 
