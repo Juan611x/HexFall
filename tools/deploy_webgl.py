@@ -123,8 +123,12 @@ def invalidation_command(distribution_id):
 
 
 def build_config(env):
-    """Runtime config the client fetches at startup. Unset values become ''."""
-    return {
+    """Runtime config the client fetches at startup. Unset values become ''.
+
+    The optional matchServer section holds only the values that are set; the client
+    falls back to a server on the local machine for the rest.
+    """
+    config = {
         "environment": env.get("HEXFALL_ENVIRONMENT", ""),
         "region": env.get("HEXFALL_REGION", ""),
         "apiBaseUrl": env.get("HEXFALL_API_BASE_URL", ""),
@@ -134,6 +138,24 @@ def build_config(env):
             "clientId": env.get("HEXFALL_COGNITO_CLIENT_ID", ""),
         },
     }
+    match_server = _match_server(env)
+    if match_server:
+        config["matchServer"] = match_server
+    return config
+
+
+def _match_server(env):
+    section = {}
+    address = env.get("HEXFALL_MATCH_SERVER_ADDRESS", "").strip()
+    if address:
+        section["address"] = address
+    port = env.get("HEXFALL_MATCH_SERVER_PORT", "").strip()
+    if port:
+        try:
+            section["port"] = int(port)
+        except ValueError:
+            raise DeployError(f"HEXFALL_MATCH_SERVER_PORT must be a number, got '{port}'.") from None
+    return section
 
 
 def collect_keys(build_dir):

@@ -164,6 +164,10 @@ Order of operations: assets, then `config.json` and `index.html` (never cached),
 
 `config.json` is generated from `HEXFALL_ENVIRONMENT`, `HEXFALL_REGION`, `HEXFALL_API_BASE_URL`, `HEXFALL_REALTIME_URL`, `HEXFALL_COGNITO_USER_POOL_ID` and `HEXFALL_COGNITO_CLIENT_ID`; unset values become empty strings. The client fetches it at startup, next to `index.html`. When `region`, `cognito.userPoolId` and `cognito.clientId` are all set it signs players in through Amazon Cognito; otherwise (and in the Unity Editor) it uses the in-memory fake accounts. Backend URLs can be changed without rebuilding the game.
 
+An optional `matchServer` section (`{"address": "192.168.1.20", "port": 7777}`) tells the lobby which game server "Find match" connects to. It is written only when `HEXFALL_MATCH_SERVER_ADDRESS` and/or `HEXFALL_MATCH_SERVER_PORT` are set (the port must be a number); a missing address or port falls back to `127.0.0.1` and `7777`, and an older `config.json` without the section behaves the same way.
+
+Outside WebGL the game reads `config.json` from disk instead of fetching it: next to the executable in a standalone build, and in the `game/` project folder (git-ignored) in the Editor. The file is optional; without it the defaults above apply and the in-memory fake accounts are used.
+
 ## 5. Check
 
 Open the `url` output. CloudFront can take a few minutes to serve a brand-new distribution and to apply an invalidation. Audio starts after the first click.
