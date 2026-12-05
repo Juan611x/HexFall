@@ -201,5 +201,34 @@ namespace HexFall.Net.Tests
             Assert.IsNull(_loadedScene);
             Assert.IsFalse(MenuReturn.TryTake(out _, out _));
         }
+
+        [UnityTest]
+        public IEnumerator A_disconnect_of_another_client_does_not_end_the_local_match()
+        {
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            var attempt = new ConnectionAttempt(3f);
+            var connection = MatchConnection.Attach(manager, _player, attempt, error => { });
+            attempt.OnApproved();
+            connection.OnDisconnected(manager.LocalClientId + 5);
+            yield return null;
+
+            Assert.AreEqual(ConnectionOutcome.None, attempt.Outcome);
+            Assert.IsNull(_loadedScene);
+            Assert.IsNotNull(NetworkManager.Singleton, "the match goes on");
+        }
+
+        [UnityTest]
+        public IEnumerator A_disconnect_of_the_local_client_ends_the_match()
+        {
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            var attempt = new ConnectionAttempt(3f);
+            var connection = MatchConnection.Attach(manager, _player, attempt, error => { });
+            attempt.OnApproved();
+            connection.OnDisconnected(manager.LocalClientId);
+            yield return null;
+
+            Assert.AreEqual(ConnectionOutcome.Lost, attempt.Outcome);
+            Assert.AreEqual(MatchConnection.MenuScene, _loadedScene);
+        }
     }
 }

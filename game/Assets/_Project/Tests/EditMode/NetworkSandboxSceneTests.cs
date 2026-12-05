@@ -78,6 +78,12 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void The_scene_can_turn_the_process_into_the_match_server()
+        {
+            WithScene(scene => Assert.IsNotNull(Find<DedicatedServerBootstrap>(scene), "without it a server build would sit idle"));
+        }
+
+        [Test]
         public void The_scene_has_a_dev_bootstrap_a_camera_rig_and_ground()
         {
             WithScene(scene =>

@@ -50,7 +50,14 @@ namespace HexFall.Net
             Resolve();
         }
 
-        private void OnDisconnected(ulong clientId) => _attempt.OnDisconnected(_manager.DisconnectReason);
+        // Netcode raises this on the server for every client that leaves and on a client for itself only, with its own
+        // id (NetworkConnectionManager maps the server's id to LocalClientId before invoking). The match only ends
+        // when the local client is the one that left, so any other id is ignored.
+        public void OnDisconnected(ulong clientId)
+        {
+            if (clientId != _manager.LocalClientId) return;
+            _attempt.OnDisconnected(_manager.DisconnectReason);
+        }
 
         private void OnTransportFailure() => _attempt.OnTransportFailure();
 

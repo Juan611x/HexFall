@@ -13,10 +13,15 @@ namespace HexFall.Net
 
         private string _error;
 
+        // Only for a developer who opened the arena scene alone: never on the match server, and never for a client the
+        // menu started (its manager carries a MatchConnection).
+        public static bool ShouldShow(NetworkManager manager, bool serverMode) =>
+            manager != null && !serverMode && !manager.TryGetComponent<MatchConnection>(out _);
+
         private void OnGUI()
         {
             var manager = NetworkManager.Singleton;
-            if (manager == null) return;
+            if (!ShouldShow(manager, ProcessLaunch.Current.IsServer)) return;
 
             GUILayout.BeginArea(new Rect(10f, 10f, 260f, 220f));
             if (manager.IsListening)

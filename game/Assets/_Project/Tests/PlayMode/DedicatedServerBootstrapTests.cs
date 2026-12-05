@@ -1,0 +1,140 @@
+using System.Collections;
+using HexFall.UI;
+using NUnit.Framework;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEngine;
+using UnityEngine.TestTools;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
+using Object = UnityEngine.Object;
+
+namespace HexFall.Net.Tests
+{
+    // The arena bootstrap that turns a process into the match server. The decision comes from launch options, which
+    // the tests inject, so no real command line or batch mode is needed.
+    public class DedicatedServerBootstrapTests
+    {
+        private const string ManagerPrefabPath = "Assets/_Project/Prefabs/Net/NetworkManager.prefab";
+
+        private GameObject _prefab;
+        private GameObject _bootstrapObject;
+        private DedicatedServerBootstrap _bootstrap;
+        private int _originalFrameRate;
+
+        [SetUp]
+        public void SetUp()
+        {
+#if UNITY_EDITOR
+            _prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ManagerPrefabPath);
+#endif
+            Assert.IsNotNull(_prefab, "NetworkManager prefab missing");
+            _originalFrameRate = Application.targetFrameRate;
+            // Inactive until a test has injected its options: the component starts on the first frame after it is enabled.
+            _bootstrapObject = new GameObject("TestServerBootstrap");
+            _bootstrapObject.SetActive(false);
+            _bootstrap = _bootstrapObject.AddComponent<DedicatedServerBootstrap>();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Application.targetFrameRate = _originalFrameRate;
+            if (NetworkManager.Singleton != null)
+            {
+                var manager = NetworkManager.Singleton;
+                manager.Shutdown();
+                Object.DestroyImmediate(manager.gameObject);
+            }
+
+            if (_bootstrapObject != null) Object.DestroyImmediate(_bootstrapObject);
+        }
+
+        private static ServerLaunchOptions Options(params string[] args) => ServerLaunchOptions.Parse(args, false);
+
+        private void Launch(ServerLaunchOptions options)
+        {
+            _bootstrap.Configure(options);
+            _bootstrapObject.SetActive(true);
+        }
+
+        [UnityTest]
+        public IEnumerator A_server_launch_listens_on_all_interfaces_with_websockets()
+        {
+            var port = TestPorts.For(7870);
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            LogAssert.Expect(LogType.Log, $"[Server] Listening on 0.0.0.0:{port} (WebSockets)");
+            Launch(Options("-server", "-port", port.ToString()));
+            yield return null;
+
+            Assert.IsTrue(manager.IsServer);
+            Assert.IsTrue(manager.IsListening);
+            Assert.IsFalse(manager.IsClient);
+            var transport = manager.GetComponent<UnityTransport>();
+            Assert.IsTrue(transport.UseWebSockets);
+            Assert.AreEqual("0.0.0.0", transport.ConnectionData.ServerListenAddress);
+            Assert.AreEqual(port, transport.ConnectionData.Port);
+        }
+
+        [UnityTest]
+        public IEnumerator The_listen_address_option_is_used()
+        {
+            var port = TestPorts.For(7871);
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            LogAssert.Expect(LogType.Log, $"[Server] Listening on 127.0.0.1:{port} (WebSockets)");
+            Launch(Options("-server", "-port", port.ToString(), "-listen", "127.0.0.1"));
+            yield return null;
+
+            Assert.IsTrue(manager.IsListening);
+            Assert.AreEqual("127.0.0.1", manager.GetComponent<UnityTransport>().ConnectionData.ServerListenAddress);
+        }
+
+        [UnityTest]
+        public IEnumerator Option_warnings_are_logged_and_the_server_still_starts()
+        {
+            var port = TestPorts.For(7872);
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            LogAssert.Expect(LogType.Warning, "[Server] -listen 'localhost' is not an IP address; using 0.0.0.0.");
+            LogAssert.Expect(LogType.Log, $"[Server] Listening on 0.0.0.0:{port} (WebSockets)");
+            Launch(Options("-server", "-port", port.ToString(), "-listen", "localhost"));
+            yield return null;
+
+            Assert.IsTrue(manager.IsListening);
+        }
+
+        [UnityTest]
+        public IEnumerator A_server_runs_at_the_network_tick_rate_so_a_headless_loop_does_not_spin()
+        {
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            LogAssert.Expect(LogType.Log, $"[Server] Listening on 0.0.0.0:{TestPorts.For(7873)} (WebSockets)");
+            Launch(Options("-server", "-port", TestPorts.For(7873).ToString()));
+            yield return null;
+
+            Assert.AreEqual((int)manager.NetworkConfig.TickRate, Application.targetFrameRate);
+        }
+
+        [UnityTest]
+        public IEnumerator Without_server_mode_nothing_starts_and_the_frame_rate_is_untouched()
+        {
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            Application.targetFrameRate = 144;
+            Launch(Options("-port", "9000"));
+            yield return null;
+
+            Assert.IsFalse(manager.IsListening);
+            Assert.IsFalse(manager.IsServer);
+            Assert.AreEqual(144, Application.targetFrameRate);
+        }
+
+        [UnityTest]
+        public IEnumerator A_server_launch_without_a_network_manager_reports_it()
+        {
+            LogAssert.Expect(LogType.Error, "[Server] There is no NetworkManager in the scene; cannot start the server.");
+            Launch(Options("-server"));
+            yield return null;
+
+            Assert.IsNull(NetworkManager.Singleton);
+        }
+    }
+}
