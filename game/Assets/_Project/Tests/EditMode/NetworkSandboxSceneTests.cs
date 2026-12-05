@@ -28,30 +28,52 @@ namespace HexFall.UI.Tests
         private static T Find<T>(Scene scene) where T : Component =>
             scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<T>(true)).FirstOrDefault();
 
+        private const string ManagerPrefabPath = "Assets/_Project/Prefabs/Net/NetworkManager.prefab";
+
+        // The manager lives in a prefab so the menu can create it before the arena loads; the arena scene only makes
+        // one when nobody has (see NetworkManagerSpawner).
         [Test]
-        public void The_scene_has_a_network_manager_with_the_networked_player_prefab()
+        public void The_network_manager_prefab_has_the_networked_player_prefab()
         {
-            WithScene(scene =>
-            {
-                var manager = Find<NetworkManager>(scene);
-                Assert.IsNotNull(manager);
-                var expected = AssetDatabase.LoadAssetAtPath<GameObject>(NetworkedPath);
-                Assert.AreEqual(expected, manager.NetworkConfig.PlayerPrefab);
-            });
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ManagerPrefabPath);
+            Assert.IsNotNull(prefab, ManagerPrefabPath);
+            var manager = prefab.GetComponent<NetworkManager>();
+            Assert.IsNotNull(manager);
+            var expected = AssetDatabase.LoadAssetAtPath<GameObject>(NetworkedPath);
+            Assert.AreEqual(expected, manager.NetworkConfig.PlayerPrefab);
+            Assert.IsTrue(manager.NetworkConfig.EnableSceneManagement, "the server brings clients into the arena through scene management");
         }
 
         [Test]
-        public void The_transport_listens_on_websockets_at_localhost_7777()
+        public void The_manager_transport_listens_on_websockets_at_localhost_7777()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ManagerPrefabPath);
+            var manager = prefab.GetComponent<NetworkManager>();
+            var transport = prefab.GetComponent<UnityTransport>();
+            Assert.IsNotNull(transport);
+            Assert.AreSame(transport, manager.NetworkConfig.NetworkTransport);
+            Assert.IsTrue(transport.UseWebSockets);
+            Assert.AreEqual("127.0.0.1", transport.ConnectionData.Address);
+            Assert.AreEqual(7777, transport.ConnectionData.Port);
+        }
+
+        [Test]
+        public void The_manager_prefab_carries_no_dev_panel_so_a_menu_client_shows_none()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ManagerPrefabPath);
+            Assert.IsNull(prefab.GetComponent<NetworkDevBootstrap>());
+        }
+
+        [Test]
+        public void The_scene_makes_its_manager_from_the_prefab_and_holds_none_itself()
         {
             WithScene(scene =>
             {
-                var manager = Find<NetworkManager>(scene);
-                var transport = manager.GetComponent<UnityTransport>();
-                Assert.IsNotNull(transport);
-                Assert.AreSame(transport, manager.NetworkConfig.NetworkTransport);
-                Assert.IsTrue(transport.UseWebSockets);
-                Assert.AreEqual("127.0.0.1", transport.ConnectionData.Address);
-                Assert.AreEqual(7777, transport.ConnectionData.Port);
+                Assert.IsNull(Find<NetworkManager>(scene), "a manager in the scene would duplicate the one a menu client brings along");
+                var spawner = Find<NetworkManagerSpawner>(scene);
+                Assert.IsNotNull(spawner);
+                var assigned = new SerializedObject(spawner).FindProperty("networkManagerPrefab").objectReferenceValue;
+                Assert.AreEqual(AssetDatabase.LoadAssetAtPath<GameObject>(ManagerPrefabPath), assigned);
             });
         }
 
