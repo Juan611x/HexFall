@@ -89,9 +89,24 @@ namespace HexFall.UI.Tests
             Assert.IsEmpty(options.Warnings);
         }
 
+        [TestCase("::1")]
+        [TestCase("fe80::1")]
+        [TestCase("2001:db8::8a2e:370:7334")]
+        public void An_ipv6_literal_is_accepted(string value)
+        {
+            var options = Parse(false, "-server", "-listen", value);
+            Assert.AreEqual(value, options.ListenAddress);
+            Assert.IsEmpty(options.Warnings);
+        }
+
         [TestCase("localhost")]
         [TestCase("not an ip")]
         [TestCase("999.1.1.1")]
+        [TestCase("10.1")]
+        [TestCase("1.2.3")]
+        [TestCase("127.1")]
+        [TestCase("1.2.3.4.5")]
+        [TestCase("1.2.3.")]
         public void A_listen_address_that_is_not_an_ip_falls_back_and_warns(string value)
         {
             var options = Parse(false, "-server", "-listen", value);

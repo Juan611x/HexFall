@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 
 namespace HexFall.Net
 {
@@ -88,15 +89,32 @@ namespace HexFall.Net
         private static string ReadListen(string value, List<string> warnings)
         {
             // The transport only accepts an IP address here, not a host name.
-            if (value != null
-                && (value.IndexOf('.') >= 0 || value.IndexOf(':') >= 0)
-                && IPAddress.TryParse(value, out _))
-                return value;
+            if (IsFullIPv4(value) || IsIPv6(value)) return value;
 
             warnings.Add(value == null
                 ? $"{ListenFlag} needs an IP address; using {DefaultListenAddress}."
                 : $"{ListenFlag} '{value}' is not an IP address; using {DefaultListenAddress}.");
             return DefaultListenAddress;
         }
+
+        // Four dotted decimal octets. The platform parser would also take "10.1" or "127.1" as shorthand, which the
+        // transport does not understand.
+        private static bool IsFullIPv4(string value)
+        {
+            if (value == null) return false;
+            var parts = value.Split('.');
+            if (parts.Length != 4) return false;
+            foreach (var part in parts)
+            {
+                if (part.Length == 0 || part.Length > 3) return false;
+                foreach (var c in part)
+                    if (c < '0' || c > '9') return false;
+            }
+            return IPAddress.TryParse(value, out var address) && address.AddressFamily == AddressFamily.InterNetwork;
+        }
+
+        private static bool IsIPv6(string value) =>
+            value != null && value.IndexOf(':') >= 0 && IPAddress.TryParse(value, out var address)
+            && address.AddressFamily == AddressFamily.InterNetworkV6;
     }
 }

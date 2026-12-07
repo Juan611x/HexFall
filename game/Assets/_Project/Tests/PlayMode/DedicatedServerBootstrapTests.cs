@@ -31,6 +31,7 @@ namespace HexFall.Net.Tests
 #endif
             Assert.IsNotNull(_prefab, "NetworkManager prefab missing");
             _originalFrameRate = Application.targetFrameRate;
+            _quitCode = null;
             // Inactive until a test has injected its options: the component starts on the first frame after it is enabled.
             _bootstrapObject = new GameObject("TestServerBootstrap");
             _bootstrapObject.SetActive(false);
@@ -53,9 +54,11 @@ namespace HexFall.Net.Tests
 
         private static ServerLaunchOptions Options(params string[] args) => ServerLaunchOptions.Parse(args, false);
 
+        private int? _quitCode;
+
         private void Launch(ServerLaunchOptions options)
         {
-            _bootstrap.Configure(options);
+            _bootstrap.Configure(options, code => _quitCode = code);
             _bootstrapObject.SetActive(true);
         }
 
@@ -135,6 +138,42 @@ namespace HexFall.Net.Tests
             yield return null;
 
             Assert.IsNull(NetworkManager.Singleton);
+        }
+
+        [UnityTest]
+        public IEnumerator A_server_that_cannot_listen_logs_it_and_quits_with_a_failure_code()
+        {
+            var port = TestPorts.For(7874);
+            var blocker = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Any, port);
+            blocker.Start();
+            try
+            {
+                NetworkManagerProvider.Ensure(_prefab);
+                LogAssert.Expect(LogType.Error, $"[Server] Could not listen on 0.0.0.0:{port}; is the port in use?");
+                LogAssert.ignoreFailingMessages = true;
+                Launch(Options("-server", "-port", port.ToString()));
+                yield return null;
+
+                Assert.AreEqual(DedicatedServerBootstrap.StartFailedExitCode, _quitCode);
+                Assert.AreNotEqual(0, _quitCode);
+            }
+            finally
+            {
+                LogAssert.ignoreFailingMessages = false;
+                blocker.Stop();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator A_server_that_listens_does_not_quit()
+        {
+            var port = TestPorts.For(7875);
+            NetworkManagerProvider.Ensure(_prefab);
+            LogAssert.Expect(LogType.Log, $"[Server] Listening on 0.0.0.0:{port} (WebSockets)");
+            Launch(Options("-server", "-port", port.ToString()));
+            yield return null;
+
+            Assert.IsNull(_quitCode);
         }
     }
 }
