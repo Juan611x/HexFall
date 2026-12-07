@@ -120,6 +120,20 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void The_scene_has_the_match_hub_that_holds_the_match_in_a_waiting_room()
+        {
+            WithScene(scene =>
+            {
+                var state = Find<NetworkMatchState>(scene);
+                Assert.IsNotNull(state, "without the hub a joining player spawns straight into a running fight");
+                Assert.IsNotNull(state.GetComponent<NetworkObject>());
+                Assert.AreEqual(MatchPhaseRules.DefaultMinimumPlayers, new SerializedObject(state).FindProperty("minimumPlayers").intValue);
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Net/MatchHub.prefab");
+                Assert.AreEqual(prefab, PrefabUtility.GetCorrespondingObjectFromSource(state.gameObject));
+            });
+        }
+
+        [Test]
         public void The_scene_offers_a_spell_of_each_kind_and_something_to_heal_with()
         {
             WithScene(scene =>

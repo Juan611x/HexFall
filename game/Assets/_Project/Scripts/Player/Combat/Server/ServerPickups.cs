@@ -22,6 +22,8 @@ namespace HexFall.Player.Server
         Unavailable = 4,
         // Available and in reach, but it would change nothing (the spell is already held, health or shield is full).
         NothingToGive = 5,
+        // The match has not started (it waits for players): nothing can be taken yet.
+        MatchNotRunning = 6,
     }
 
     // Tunables of the server's reach check. A player touches a pickup's trigger on its own machine; the server

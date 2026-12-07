@@ -258,7 +258,7 @@ namespace HexFall.Net
         // wizard asks the server, and not about a pickup that is gone or was asked about a moment ago.
         public void Touched(Pickup pickup, GameObject collector)
         {
-            if (!IsSpawned || collector == null) return;
+            if (!IsSpawned || collector == null || !NetworkMatchState.PlayAllowed) return;
             var loadout = collector.GetComponentInParent<NetworkLoadout>();
             if (loadout == null || !loadout.IsSpawned || !loadout.IsOwner) return;
             var id = IdOf(pickup);

@@ -73,15 +73,25 @@ namespace HexFall.Net
         // Server: the player comes back now.
         public void Respawn(float now)
         {
+            if (Revive(now, _control != null ? ChooseSlot() : -1)) Respawns++;
+        }
+
+        // Server: a match begins and the player starts it afresh on `slot` (any number; it wraps round the ring) with
+        // full vitals, dead or alive. It is not a respawn, so the respawn count is untouched.
+        public void ServerRestart(float now, int slot) =>
+            Revive(now, _control != null && _control.SlotCount > 0 ? Mathf.Abs(slot) % _control.SlotCount : -1);
+
+        private bool Revive(float now, int slot)
+        {
             var combatant = _combat.Combatant;
-            if (combatant == null) return;
+            if (combatant == null) return false;
             _schedule.Clear();
-            if (_control != null) _control.ServerPlaceAt(ChooseSlot());
+            if (_control != null && slot >= 0) _control.ServerPlaceAt(slot);
             combatant.Respawn(now);
-            Respawns++;
             if (_score != null) _score.ServerRespawned();
             if (_loadout != null) _loadout.RefreshHeld();
             if (_combat.Vitals != null) _combat.Vitals.Refresh();
+            return true;
         }
 
         private int ChooseSlot()

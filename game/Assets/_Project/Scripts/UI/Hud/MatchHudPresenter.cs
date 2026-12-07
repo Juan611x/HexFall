@@ -11,6 +11,8 @@ namespace HexFall.UI
         void SetScoreboardVisible(bool visible);
         void SetHintVisible(bool visible);
         void SetNoticeVisible(bool visible);
+        // The line shown while the match waits for players; null or empty hides it.
+        void SetWaitingText(string text);
     }
 
     // Decides what the match HUD shows (kill feed, TAB scoreboard, hint, eliminated notice) and keeps the view in
@@ -26,6 +28,9 @@ namespace HexFall.UI
         private bool _matchActive;
         private bool _held;
         private bool _alive = true;
+        private bool _waiting;
+        private int _players;
+        private int _required;
 
         public MatchHudPresenter(IMatchHudView view, Texture2D skull, KillFeedSettings settings)
         {
@@ -55,6 +60,15 @@ namespace HexFall.UI
         public void SetScoreboardHeld(bool held)
         {
             _held = held;
+            Refresh();
+        }
+
+        // While the match waits for players the HUD says how many are here (shown only while the match HUD is on).
+        public void SetWaiting(bool waiting, int players, int required)
+        {
+            _waiting = waiting;
+            _players = players;
+            _required = required;
             Refresh();
         }
 
@@ -96,11 +110,18 @@ namespace HexFall.UI
             return true;
         }
 
+        private static string WaitingText(int players, int required)
+        {
+            required = Mathf.Max(1, required);
+            return $"Waiting for players ({Mathf.Clamp(players, 0, required)}/{required})";
+        }
+
         private void Refresh()
         {
             _view.SetHintVisible(_matchActive);
             _view.SetScoreboardVisible(ScoreboardVisible);
             _view.SetNoticeVisible(_matchActive && !_alive);
+            _view.SetWaitingText(_matchActive && _waiting ? WaitingText(_players, _required) : null);
         }
     }
 }

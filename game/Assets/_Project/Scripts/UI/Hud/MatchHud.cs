@@ -44,6 +44,8 @@ namespace HexFall.UI
 
         public void SetMatchActive(bool active) => _presenter?.SetMatchActive(active);
 
+        public void SetWaiting(bool waiting, int players, int required) => _presenter?.SetWaiting(waiting, players, required);
+
         public void SetLocalAlive(bool alive) => _presenter?.SetLocalAlive(alive);
 
         public void SetScoreboardHeld(bool held) => _presenter?.SetScoreboardHeld(held);
