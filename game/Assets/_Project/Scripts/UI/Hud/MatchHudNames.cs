@@ -9,6 +9,5 @@ namespace HexFall.UI
         public const string ScoreboardFooter = "scoreboard-footer";
         public const string Hint = "standings-hint";
         public const string Notice = "elimination-notice";
-        public const string Waiting = "waiting-notice";
     }
 }

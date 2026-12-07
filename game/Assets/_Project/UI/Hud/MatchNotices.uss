@@ -29,22 +29,3 @@
     color: #f5dca6;
     text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
 }
-
-/* Upper centre: the line shown while the match waits for players. */
-.match-waiting {
-    position: absolute;
-    left: 50%;
-    top: 22%;
-    translate: -50% 0;
-    margin: 0;
-    padding: 10px 28px;
-    border-radius: 3px;
-    border-width: 1px;
-    border-color: rgba(201, 151, 63, 0.35);
-    background-color: rgba(14, 10, 24, 0.82);
-    white-space: nowrap;
-    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/CinzelDecorative-Bold.ttf");
-    font-size: 24px;
-    color: #f5dca6;
-    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
-}

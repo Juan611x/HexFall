@@ -15,7 +15,6 @@ using UnityEditor;
 #endif
 using UnityEngine;
 using UnityEngine.TestTools;
-using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace HexFall.Net.Tests
@@ -27,7 +26,6 @@ namespace HexFall.Net.Tests
     {
         private const string PrefabPath = "Assets/_Project/Prefabs/Characters/PlayerWizard_Networked.prefab";
         private const string HubPath = "Assets/_Project/Prefabs/Net/MatchHub.prefab";
-        private const string HudPath = "Assets/_Project/Prefabs/UI/Hud.prefab";
 
         private GameObject _managerObject;
         private GameObject _cameraObject;
@@ -35,7 +33,6 @@ namespace HexFall.Net.Tests
         private GameObject _prefab;
         private GameObject _hubPrefab;
         private GameObject _hubObject;
-        private GameObject _hudObject;
         private readonly List<GameObject> _made = new List<GameObject>();
         private NetworkCombat _host;
         private NetworkMatchState _state;
@@ -45,7 +42,6 @@ namespace HexFall.Net.Tests
         public void TearDown()
         {
             LocalPlayerName.Source = null;
-            if (_hudObject != null) Object.DestroyImmediate(_hudObject);
             if (NetworkManager.Singleton != null) NetworkManager.Singleton.Shutdown();
             if (_hubObject != null) Object.DestroyImmediate(_hubObject);
             if (_managerObject != null) Object.DestroyImmediate(_managerObject);
@@ -64,7 +60,8 @@ namespace HexFall.Net.Tests
 #endif
         }
 
-        private IEnumerator StartHost(int port)
+        // `hostPlaysAlone` false stands in for a dedicated server (the real one never has a host).
+        private IEnumerator StartHost(int port, bool hostPlaysAlone = false)
         {
             _prefab = Load<GameObject>(PrefabPath);
             Assert.IsNotNull(_prefab, "networked wizard prefab missing");
@@ -96,6 +93,7 @@ namespace HexFall.Net.Tests
             // The scene-level hub, spawned the way an in-scene object is: after the host started.
             _hubObject = Object.Instantiate(_hubPrefab);
             _state = _hubObject.GetComponent<NetworkMatchState>();
+            _state.HostPlaysAlone = hostPlaysAlone;
             _hubObject.GetComponent<NetworkObject>().Spawn();
             Assert.IsTrue(_state.IsSpawned, "the match hub did not spawn");
             yield return null;
@@ -255,7 +253,7 @@ namespace HexFall.Net.Tests
             _state.ServerEvaluate(2);
             Assert.AreEqual(MatchPhase.Running, _state.Phase);
             _state.ServerEvaluate(1);
-            Assert.AreEqual(MatchPhase.Running, _state.Phase, "no match end in this layer");
+            Assert.AreEqual(MatchPhase.Running, _state.Phase, "a match with someone left goes on");
             _state.ServerEvaluate(3);
             Assert.AreEqual(MatchPhase.Running, _state.Phase);
             Assert.IsTrue(NetworkMatchState.PlayAllowed);
@@ -276,20 +274,38 @@ namespace HexFall.Net.Tests
         }
 
         [UnityTest]
-        public IEnumerator The_hud_line_shows_while_waiting_and_goes_when_the_match_runs()
+        public IEnumerator An_emptied_match_goes_back_to_waiting_and_the_next_group_starts_clean()
         {
-            _hudObject = Object.Instantiate(Load<GameObject>(HudPath));
             yield return StartHost(7889);
-            var label = _hudObject.GetComponent<UIDocument>().rootVisualElement.Q<Label>(MatchHudNames.Waiting);
-            Assert.IsNotNull(label, "the Hud has the waiting line");
-
-            yield return WaitFor(() => label.text == "Waiting for players (1/2)");
-            Assert.AreEqual("Waiting for players (1/2)", label.text);
-            Assert.AreEqual(DisplayStyle.Flex, label.style.display.value);
+            var hostScore = _host.GetComponent<NetworkScore>();
+            var starts = 0;
+            _state.Started += () => starts++;
 
             _state.ServerEvaluate(2);
-            yield return WaitFor(() => label.style.display.value == DisplayStyle.None);
-            Assert.AreEqual(DisplayStyle.None, label.style.display.value);
+            hostScore.RecordElimination(ScoreBoard.EnvironmentId, default);
+            yield return WaitFor(() => hostScore.Deaths == 1);
+            Assert.AreEqual(1, hostScore.Deaths, "something to clear");
+
+            _state.ServerEvaluate(0);
+            Assert.AreEqual(MatchPhase.Waiting, _state.Phase, "nobody is left");
+            Assert.IsFalse(NetworkMatchState.PlayAllowed, "play is gated again until the next group");
+
+            _state.ServerEvaluate(2);
+            Assert.AreEqual(MatchPhase.Running, _state.Phase);
+            Assert.AreEqual(2, starts, "the next group starts a new match");
+            yield return WaitFor(() => hostScore.Deaths == 0);
+            Assert.AreEqual(0, hostScore.Deaths, "with the scores cleared");
+        }
+
+        [UnityTest]
+        public IEnumerator A_host_started_in_the_sandbox_plays_alone()
+        {
+            yield return StartHost(7890, hostPlaysAlone: true);
+            for (var i = 0; i < 5; i++) yield return null;
+
+            Assert.AreEqual(MatchPhase.Running, _state.Phase, "a developer's host is not held in a waiting room");
+            Assert.IsTrue(NetworkMatchState.PlayAllowed);
+            Assert.AreEqual(CastRejection.None, _host.ReceiveCast(HostRequest(1)));
         }
     }
 }

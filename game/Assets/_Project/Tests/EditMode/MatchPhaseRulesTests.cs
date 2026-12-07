@@ -28,13 +28,18 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(MatchPhase.Running, MatchPhaseRules.Next(MatchPhase.Waiting, players, Minimum));
         }
 
-        [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
         [TestCase(5)]
-        public void A_running_match_keeps_running_whatever_the_player_count(int players)
+        public void A_running_match_keeps_running_while_anyone_is_connected(int players)
         {
             Assert.AreEqual(MatchPhase.Running, MatchPhaseRules.Next(MatchPhase.Running, players, Minimum));
+        }
+
+        [Test]
+        public void A_running_match_with_nobody_left_goes_back_to_waiting()
+        {
+            Assert.AreEqual(MatchPhase.Waiting, MatchPhaseRules.Next(MatchPhase.Running, 0, Minimum));
         }
 
         [Test]

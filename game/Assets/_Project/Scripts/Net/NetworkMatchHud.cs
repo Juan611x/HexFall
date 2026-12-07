@@ -9,7 +9,7 @@ namespace HexFall.Net
     // It feeds the shared Hud prefab's MatchHud (kill feed, TAB scoreboard, hint, eliminated notice) with what the
     // network replicates: eliminations as they are announced, the standings of everyone spawned while the
     // scoreboard is open, and whether the local player is alive. The drawing and the rules are MatchHud's; this
-    // only translates network objects into names, glyphs and numbers (and the waiting room's player count). No timer or match end here (T8).
+    // only translates network objects into names, glyphs and numbers. No timer or match end here (T8).
     public sealed class NetworkMatchHud : MonoBehaviour
     {
         private const int HudSearchEveryFrames = 10;
@@ -20,7 +20,6 @@ namespace HexFall.Net
         private MatchHudPresenter _bound;
         private int _searchIn;
         private bool _aliveSent = true;
-        private (bool Waiting, int Players, int Required) _waitingSent;
 
         public static NetworkMatchHud Create(NetworkScore local)
         {
@@ -49,9 +48,7 @@ namespace HexFall.Net
                 _aliveSent = true;
                 presenter.SetMatchActive(true);
                 presenter.SetLocalAlive(true);
-                _waitingSent = (false, 0, 0);
             }
-            SendWaiting(presenter);
             var alive = _local.IsAlive;
             if (alive != _aliveSent)
             {
@@ -73,22 +70,10 @@ namespace HexFall.Net
             return _hud != null ? _hud.Presenter : null;
         }
 
-        // The waiting room's line: shown while the match hub says the match has not started.
-        private void SendWaiting(MatchHudPresenter presenter)
-        {
-            var state = NetworkMatchState.Current;
-            var waiting = state != null && state.Phase == MatchPhase.Waiting;
-            var now = (waiting, waiting ? state.Players : 0, waiting ? state.MinimumPlayers : 0);
-            if (now == _waitingSent) return;
-            _waitingSent = now;
-            presenter.SetWaiting(now.waiting, now.Item2, now.Item3);
-        }
-
         private void Unbind()
         {
             if (_bound != null)
             {
-                _bound.SetWaiting(false, 0, 0);
                 _bound.SetMatchActive(false);
                 _bound.SetLocalAlive(true);
             }

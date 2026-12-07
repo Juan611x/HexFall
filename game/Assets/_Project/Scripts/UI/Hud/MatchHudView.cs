@@ -22,7 +22,6 @@ namespace HexFall.UI
         private readonly VisualElement _rows;
         private readonly Label _hint;
         private readonly Label _notice;
-        private readonly Label _waiting;
         private readonly List<FeedLine> _lines = new List<FeedLine>();
 
         public MatchHudView(VisualElement root)
@@ -32,13 +31,11 @@ namespace HexFall.UI
             _rows = root.Q(MatchHudNames.ScoreboardRows);
             _hint = root.Q<Label>(MatchHudNames.Hint);
             _notice = root.Q<Label>(MatchHudNames.Notice);
-            _waiting = root.Q<Label>(MatchHudNames.Waiting);
             var footer = root.Q<Label>(MatchHudNames.ScoreboardFooter);
             if (footer != null) footer.text = ScoreboardModel.Footer;
             SetScoreboardVisible(false);
             SetHintVisible(false);
             SetNoticeVisible(false);
-            SetWaitingText(null);
         }
 
         public void ShowFeed(IReadOnlyList<KillFeedLine> lines)
@@ -69,13 +66,6 @@ namespace HexFall.UI
         public void SetHintVisible(bool visible) => Show(_hint, visible);
 
         public void SetNoticeVisible(bool visible) => Show(_notice, visible);
-
-        public void SetWaitingText(string text)
-        {
-            if (_waiting == null) return;
-            _waiting.text = text ?? string.Empty;
-            Show(_waiting, !string.IsNullOrEmpty(text));
-        }
 
         private static void Show(VisualElement element, bool visible)
         {

@@ -2,5 +2,4 @@
     <Style src="MatchNotices.uss" />
     <ui:Label name="standings-hint" text="Hold TAB for standings" class="match-hint" picking-mode="Ignore" />
     <ui:Label name="elimination-notice" text="ELIMINATED - respawning..." class="match-notice" picking-mode="Ignore" />
-    <ui:Label name="waiting-notice" class="match-waiting" picking-mode="Ignore" />
 </ui:UXML>

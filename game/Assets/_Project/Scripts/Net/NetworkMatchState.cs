@@ -5,14 +5,18 @@ using UnityEngine;
 
 namespace HexFall.Net
 {
-    // The phase of the match (Waiting -> Running), owned by the server and shown to everyone.
+    // The phase of the match (Waiting <-> Running), owned by the server and shown to everyone. On the match server the
+    // MatchCoordinator only brings everyone into the arena once enough players are connected, so this hub is the
+    // safeguard that holds play (casts, parry, pickups) if the count drops below the minimum before the match starts,
+    // and puts the match back to Waiting when nobody is left.
     //  - One scene-level object (a registered prefab placed in the scene, like the pickup hub), because the match is
     //    not any one player's: it exists before the first player does and outlives each of them.
     //  - Server: each network tick it counts the connected clients and asks MatchPhaseRules for the next phase. When
     //    the match starts it puts every score back to zero and every player back on a spawn slot with full vitals,
     //    so nobody carries what happened while the room was waiting.
-    //  - Everyone: the phase and the player count are NetworkVariables (a byte each), which is all the "Waiting for
-    //    players (n/2)" line needs. A player who joins later reads the current phase when the hub spawns for it.
+    //  - Everyone: the phase and the player count are NetworkVariables (a byte each). A player who joins later reads
+    //    the current phase when the hub spawns for it.
+    //  - Sandbox: a host (the dev panel in the editor) plays alone, see HostPlaysAlone.
     //  - Gating: Current is null where no hub is spawned (offline, a bare test host), which allows play; with a hub,
     //    PlayAllowed is true only while Running. The server's checks (casts, parry, pickups) are the authority.
     [DisallowMultipleComponent]
@@ -44,6 +48,10 @@ namespace HexFall.Net
             set => minimumPlayers = value;
         }
 
+        // A host (the editor sandbox, a developer testing alone) plays without waiting for a second player; a dedicated
+        // server never is a host, so the real waiting room is not affected. Set before the hub spawns.
+        public bool HostPlaysAlone { get; set; } = true;
+
         // Server: the match just started (scores and players were reset).
         public event Action Started;
 
@@ -73,7 +81,8 @@ namespace HexFall.Net
         {
             if (!IsServer || !IsSpawned) return;
             _players.Value = (byte)Mathf.Clamp(connectedPlayers, 0, byte.MaxValue);
-            var next = MatchPhaseRules.Next(Phase, connectedPlayers, minimumPlayers);
+            var required = IsHost && HostPlaysAlone ? 1 : minimumPlayers;
+            var next = MatchPhaseRules.Next(Phase, connectedPlayers, required);
             if (next == Phase) return;
             _phase.Value = (byte)next;
             if (next == MatchPhase.Running) StartMatch();

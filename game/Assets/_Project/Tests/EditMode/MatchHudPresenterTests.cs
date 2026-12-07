@@ -15,7 +15,6 @@ namespace HexFall.UI.Tests
             public bool BoardVisible;
             public bool HintVisible;
             public bool NoticeVisible;
-            public string WaitingText;
 
             public void ShowFeed(IReadOnlyList<KillFeedLine> lines)
             {
@@ -32,7 +31,6 @@ namespace HexFall.UI.Tests
             public void SetScoreboardVisible(bool visible) => BoardVisible = visible;
             public void SetHintVisible(bool visible) => HintVisible = visible;
             public void SetNoticeVisible(bool visible) => NoticeVisible = visible;
-            public void SetWaitingText(string text) => WaitingText = text;
         }
 
         private FakeView _view;
@@ -196,49 +194,6 @@ namespace HexFall.UI.Tests
 
             Assert.Greater(_view.FeedCalls, calls);
             Assert.Less(_view.Feed[0].Opacity, 1f);
-        }
-
-        [Test]
-        public void While_waiting_the_hud_says_how_many_players_are_here()
-        {
-            _presenter.SetMatchActive(true);
-            _presenter.SetWaiting(true, 1, 2);
-            Assert.AreEqual("Waiting for players (1/2)", _view.WaitingText);
-
-            _presenter.SetWaiting(true, 2, 2);
-            Assert.AreEqual("Waiting for players (2/2)", _view.WaitingText);
-        }
-
-        [Test]
-        public void The_waiting_line_is_hidden_once_the_match_runs()
-        {
-            _presenter.SetMatchActive(true);
-            _presenter.SetWaiting(true, 1, 2);
-            _presenter.SetWaiting(false, 2, 2);
-            Assert.IsNull(_view.WaitingText);
-        }
-
-        [Test]
-        public void The_waiting_line_needs_the_match_hud_to_be_on()
-        {
-            _presenter.SetWaiting(true, 1, 2);
-            Assert.IsNull(_view.WaitingText, "no match HUD, no line");
-
-            _presenter.SetMatchActive(true);
-            Assert.AreEqual("Waiting for players (1/2)", _view.WaitingText, "it shows as soon as the HUD is on");
-
-            _presenter.SetMatchActive(false);
-            Assert.IsNull(_view.WaitingText);
-        }
-
-        [Test]
-        public void The_waiting_line_never_shows_a_count_past_the_requirement_or_below_zero()
-        {
-            _presenter.SetMatchActive(true);
-            _presenter.SetWaiting(true, -3, 2);
-            Assert.AreEqual("Waiting for players (0/2)", _view.WaitingText);
-            _presenter.SetWaiting(true, 5, 2);
-            Assert.AreEqual("Waiting for players (2/2)", _view.WaitingText);
         }
     }
 }
