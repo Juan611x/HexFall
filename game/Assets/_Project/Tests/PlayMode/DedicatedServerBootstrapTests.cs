@@ -175,5 +175,35 @@ namespace HexFall.Net.Tests
 
             Assert.IsNull(_quitCode);
         }
+
+        [UnityTest]
+        public IEnumerator A_server_waits_for_players_without_a_player_of_its_own_and_brings_clients_in_additively()
+        {
+            var port = TestPorts.For(7876);
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            var playerPrefab = manager.NetworkConfig.PlayerPrefab;
+            Assert.IsNotNull(playerPrefab, "the shipped manager has a player prefab for the sandbox");
+            LogAssert.Expect(LogType.Log, $"[Server] Listening on 0.0.0.0:{port} (WebSockets)");
+            Launch(Options("-server", "-port", port.ToString()));
+            yield return null;
+
+            Assert.IsNull(manager.NetworkConfig.PlayerPrefab, "no player is spawned for a client that connects to a waiting room");
+            var coordinator = manager.GetComponent<MatchCoordinator>();
+            Assert.IsNotNull(coordinator, "the room that starts the match once enough players are connected");
+            Assert.AreEqual(MatchRoomState.Waiting, coordinator.State);
+            Assert.AreEqual(UnityEngine.SceneManagement.LoadSceneMode.Additive, manager.SceneManager.ClientSynchronizationMode,
+                "a connecting client keeps its menu while the room waits");
+        }
+
+        [UnityTest]
+        public IEnumerator Without_server_mode_the_manager_keeps_its_player_and_has_no_room()
+        {
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            Launch(Options("-port", "9000"));
+            yield return null;
+
+            Assert.IsNotNull(manager.NetworkConfig.PlayerPrefab, "the dev sandbox spawns its host's player as before");
+            Assert.IsNull(manager.GetComponent<MatchCoordinator>());
+        }
     }
 }

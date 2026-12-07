@@ -8,8 +8,9 @@ namespace HexFall.Net
 {
     // Rides on the client's NetworkManager object, which Netcode keeps alive across scenes, so it outlives the menu
     // that started the connection. It feeds the manager's events into a ConnectionAttempt and acts on the outcome:
-    // a failed connection reports back to the menu that is still showing; a match lost after approval shuts the
-    // client down and brings the player back to the menu with a notice.
+    // a failed connection, or a server lost while the client waits in the lobby, reports back to the menu that is
+    // still showing; a match lost once the arena began to load shuts the client down and brings the player back to
+    // the menu with a notice.
     public sealed class MatchConnection : MonoBehaviour
     {
         public const string MenuScene = "MainMenu";
@@ -36,6 +37,31 @@ namespace HexFall.Net
         }
 
         public bool IsFinished => _finished;
+
+        // The scene rules of a client that waits in the lobby: the server's scene is an empty waiting scene the client
+        // must not load (the menu stays), and the arena is taken only when the server moves everyone in (single mode).
+        // An additive arena, which is what a client would get if it connected while the server is between scenes, is
+        // declined as well so it never piles onto the menu. Netcode calls this for every scene the server asks for
+        // (VerifySceneBeforeLoading).
+        public static bool ClientMayLoad(int sceneIndex, string sceneName, LoadSceneMode mode) =>
+            sceneName == MatchScenes.Arena && mode == LoadSceneMode.Single;
+
+        // Hooks the manager's scene events once the client has started (the scene manager exists from then on).
+        public void BindScenes()
+        {
+            var scenes = _manager.SceneManager;
+            if (scenes == null) return;
+            scenes.VerifySceneBeforeLoading = ClientMayLoad;
+            scenes.OnLoad += OnSceneLoad;
+        }
+
+        // The client's own load of the arena marks the point of no return: from here the menu is leaving, so the
+        // lobby can no longer cancel the connection (the load destroys it, which must not drop the player).
+                public void OnSceneLoad(ulong clientId, string sceneName, LoadSceneMode mode, AsyncOperation operation)
+        {
+            if (_finished || clientId != _manager.LocalClientId || sceneName != MatchScenes.Arena) return;
+            _attempt.OnArenaLoading();
+        }
 
         // `StartClient` returned false: nothing was started.
         public void StartFailed()
@@ -106,6 +132,7 @@ namespace HexFall.Net
             {
                 _manager.OnClientDisconnectCallback -= OnDisconnected;
                 _manager.OnTransportFailure -= OnTransportFailure;
+                if (_manager.SceneManager != null) _manager.SceneManager.OnLoad -= OnSceneLoad;
                 _manager.Shutdown();
             }
 

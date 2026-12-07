@@ -3,17 +3,22 @@ namespace HexFall.Net
     public enum ConnectionOutcome
     {
         None,
-        // The connection never reached the server's approval: the player is still in the menu.
+        // The connection failed or was lost before the match began (never approved, or the server went away while the
+        // client waited in the lobby): the player is still in the menu, which shows the message.
         ConnectFailed,
-        // An approved connection ended: the player must be brought back to the menu.
+        // The connection ended once the arena had started to load: the player must be brought back to the menu.
         Lost,
         Cancelled,
     }
 
     // The life of one client connection from the menu, free of Netcode so it can be tested: it decides, from what
     // the transport reports and how long it took, whether the attempt failed, the match was lost or the player
-    // cancelled. The first outcome wins. Approval is the point of no return: from then on the server is bringing
-    // the client into the arena (the menu scene is unloaded on the way), so a cancel from the menu is ignored.
+    // cancelled. The first outcome wins. Three stages:
+    //  - Connecting: no answer yet; the timeout runs.
+    //  - Approved: the server accepted the client, which now waits in the lobby for the match to fill. No timeout (it
+    //    can take as long as it takes), the player can cancel, and losing the server is a failure the lobby shows.
+    //  - In the match: the arena is loading over the menu. This is the point of no return: the menu scene is going
+    //    away, so a cancel from it is ignored and a loss sends the player back to the menu with a notice.
     public sealed class ConnectionAttempt
     {
         public const string UnreachableMessage = "Could not reach the match server.";
@@ -26,6 +31,7 @@ namespace HexFall.Net
         public ConnectionAttempt(float timeoutSeconds) => _timeoutSeconds = timeoutSeconds;
 
         public bool IsApproved { get; private set; }
+        public bool InMatch { get; private set; }
         public ConnectionOutcome Outcome { get; private set; }
         public string Message { get; private set; }
 
@@ -41,21 +47,30 @@ namespace HexFall.Net
             if (Outcome == ConnectionOutcome.None) IsApproved = true;
         }
 
+        // The arena started to load on this client (the server moved it into the match). A client brought straight into
+        // a running match never sat in the lobby, so this counts as approval too.
+        public void OnArenaLoading()
+        {
+            if (Outcome != ConnectionOutcome.None) return;
+            IsApproved = true;
+            InMatch = true;
+        }
+
         public void OnDisconnected(string reason)
         {
-            if (IsApproved) End(ConnectionOutcome.Lost, string.IsNullOrEmpty(reason) ? LostMessage : reason);
-            else End(ConnectionOutcome.ConnectFailed, string.IsNullOrEmpty(reason) ? UnreachableMessage : reason);
+            if (InMatch) End(ConnectionOutcome.Lost, string.IsNullOrEmpty(reason) ? LostMessage : reason);
+            else End(ConnectionOutcome.ConnectFailed, string.IsNullOrEmpty(reason) ? (IsApproved ? LostMessage : UnreachableMessage) : reason);
         }
 
         public void OnTransportFailure()
         {
-            if (IsApproved) End(ConnectionOutcome.Lost, LostMessage);
-            else End(ConnectionOutcome.ConnectFailed, UnreachableMessage);
+            if (InMatch) End(ConnectionOutcome.Lost, LostMessage);
+            else End(ConnectionOutcome.ConnectFailed, IsApproved ? LostMessage : UnreachableMessage);
         }
 
         public void Cancel()
         {
-            if (!IsApproved) End(ConnectionOutcome.Cancelled, null);
+            if (!InMatch) End(ConnectionOutcome.Cancelled, null);
         }
 
         private void End(ConnectionOutcome outcome, string message)

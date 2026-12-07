@@ -7,8 +7,10 @@ using UnityEngine;
 namespace HexFall.Net
 {
     // The menu's IMatchLauncher: connects to the ticket's server as a client. Sit it on the object that holds
-    // MenuBootstrap. Netcode's scene management then loads the server's arena over the menu, so this only has to
-    // start the client; MatchConnection (on the client's NetworkManager) deals with failure and loss.
+    // MenuBootstrap. The client stays on the lobby while the server waits for the match to fill (the server
+    // synchronizes clients additively and the client declines its waiting scene); when the match starts Netcode's
+    // scene management loads the arena over the menu. So this only has to start the client; MatchConnection (on the
+    // client's NetworkManager) deals with the scene rules, failure and loss.
     public sealed class NetworkMatchLauncher : MonoBehaviour, IMatchLauncher
     {
         public const string BusyMessage = "Already connecting to a match.";
@@ -60,7 +62,8 @@ namespace HexFall.Net
             transport.UseWebSockets = true;
             transport.SetConnectionData(ticket.Address, (ushort)ticket.Port);
             _connection = MatchConnection.Attach(manager, player, new ConnectionAttempt(connectTimeoutSeconds), failed);
-            if (!manager.StartClient()) _connection.StartFailed();
+            if (manager.StartClient()) _connection.BindScenes();
+            else _connection.StartFailed();
         }
 
         public void Cancel()

@@ -5,9 +5,11 @@ using UnityEngine;
 
 namespace HexFall.Net
 {
-    // Lives in the arena scene next to NetworkManagerSpawner and turns the process into the match server when the
-    // launch options say so (see ProcessLaunch). Anywhere else - an editor play session, a client brought in from
-    // the menu - it does nothing.
+    // Lives in the server's waiting scene (MatchServer) next to NetworkManagerSpawner and turns the process into the
+    // match server when the launch options say so (see ProcessLaunch). The server waits there, with no player and no
+    // visuals, and the MatchCoordinator it makes moves everyone into the arena once enough players are connected.
+    // Anywhere else - an editor play session, a client brought in from the menu - it does nothing; in particular the
+    // arena opened on its own in the editor (the dev panel) keeps its manager's player prefab and has no room.
     [DefaultExecutionOrder(-900)]
     public sealed class DedicatedServerBootstrap : MonoBehaviour
     {
@@ -53,12 +55,20 @@ namespace HexFall.Net
             // network ticks, so the loop is held to the tick rate.
             Application.targetFrameRate = (int)manager.NetworkConfig.TickRate;
 
+            // The room spawns the players itself once the match starts, so the manager must not spawn one for a client
+            // that is only waiting. The prefab is handed to the coordinator.
+            var playerPrefab = manager.NetworkConfig.PlayerPrefab;
+            manager.NetworkConfig.PlayerPrefab = null;
+
             transport.UseWebSockets = true;
             // Forced: the transport would otherwise let its own -port/-ip arguments override these values.
             transport.SetConnectionData(true, options.ListenAddress, options.Port, options.ListenAddress);
 
             if (manager.StartServer())
+            {
                 Debug.Log($"[Server] Listening on {options.ListenAddress}:{options.Port} (WebSockets)");
+                MatchCoordinator.Attach(manager, playerPrefab, MatchPhaseRules.DefaultMinimumPlayers, MatchScenes.Arena, MatchScenes.Waiting);
+            }
             else
             {
                 Debug.LogError($"[Server] Could not listen on {options.ListenAddress}:{options.Port}; is the port in use?");

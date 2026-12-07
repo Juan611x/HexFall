@@ -77,10 +77,66 @@ namespace HexFall.UI.Tests
             });
         }
 
+        // The match server does not start in the arena: it waits in an empty scene and loads the arena when the match
+        // starts (see MatchCoordinator), so the arena starts no server of its own.
         [Test]
-        public void The_scene_can_turn_the_process_into_the_match_server()
+        public void The_arena_does_not_turn_the_process_into_the_match_server()
         {
-            WithScene(scene => Assert.IsNotNull(Find<DedicatedServerBootstrap>(scene), "without it a server build would sit idle"));
+            WithScene(scene => Assert.IsNull(Find<DedicatedServerBootstrap>(scene), "the server starts in the waiting scene"));
+        }
+
+        private const string WaitingScenePath = "Assets/_Project/Scenes/MatchServer.unity";
+
+        private static void WithWaitingScene(System.Action<Scene> check)
+        {
+            var scene = SceneManager.GetSceneByPath(WaitingScenePath);
+            var openedHere = !scene.isLoaded;
+            if (openedHere) scene = EditorSceneManager.OpenScene(WaitingScenePath, OpenSceneMode.Additive);
+            try { check(scene); }
+            finally { if (openedHere) EditorSceneManager.CloseScene(scene, true); }
+        }
+
+        [Test]
+        public void The_waiting_scene_can_turn_the_process_into_the_match_server()
+        {
+            WithWaitingScene(scene =>
+            {
+                Assert.IsNotNull(Find<DedicatedServerBootstrap>(scene), "without it a server build would sit idle");
+                var spawner = Find<NetworkManagerSpawner>(scene);
+                Assert.IsNotNull(spawner, "the server needs its network manager");
+                var assigned = new SerializedObject(spawner).FindProperty("networkManagerPrefab").objectReferenceValue;
+                Assert.AreEqual(AssetDatabase.LoadAssetAtPath<GameObject>(ManagerPrefabPath), assigned);
+                Assert.IsNull(Find<NetworkManager>(scene), "the manager comes from the prefab, as in the arena");
+            });
+        }
+
+        [Test]
+        public void The_waiting_scene_holds_nothing_to_see_or_to_spawn()
+        {
+            WithWaitingScene(scene =>
+            {
+                Assert.IsNull(Find<NetworkObject>(scene), "nothing networked: a connecting client has nothing to load from it");
+                Assert.IsNull(Find<Camera>(scene));
+                Assert.IsNull(Find<UnityEngine.UIElements.UIDocument>(scene));
+                Assert.IsNull(Find<NetworkDevBootstrap>(scene), "the dev panel is for the arena opened alone");
+            });
+        }
+
+        [Test]
+        public void The_build_lists_the_menu_the_arena_and_the_waiting_scene()
+        {
+            var enabled = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToList();
+            CollectionAssert.Contains(enabled, "Assets/_Project/Scenes/MainMenu.unity");
+            CollectionAssert.Contains(enabled, ScenePath);
+            CollectionAssert.Contains(enabled, WaitingScenePath, "Netcode loads scenes by name from the build");
+            Assert.AreEqual("MainMenu", System.IO.Path.GetFileNameWithoutExtension(enabled[0]), "players start in the menu");
+        }
+
+        [Test]
+        public void The_scene_names_the_server_uses_match_the_scene_files()
+        {
+            Assert.AreEqual(MatchScenes.Arena, System.IO.Path.GetFileNameWithoutExtension(ScenePath));
+            Assert.AreEqual(MatchScenes.Waiting, System.IO.Path.GetFileNameWithoutExtension(WaitingScenePath));
         }
 
         [Test]

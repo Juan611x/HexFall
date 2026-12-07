@@ -60,29 +60,37 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void ADisconnectAfterApprovalLosesTheMatch()
+        public void ADisconnectWhileWaitingForTheMatchIsAFailureShownInTheLobby()
         {
             _attempt.OnApproved();
             _attempt.OnDisconnected("");
-            Assert.AreEqual(ConnectionOutcome.Lost, _attempt.Outcome);
+            Assert.AreEqual(ConnectionOutcome.ConnectFailed, _attempt.Outcome);
             Assert.AreEqual(ConnectionAttempt.LostMessage, _attempt.Message);
         }
 
         [Test]
-        public void ATransportFailureAfterApprovalLosesTheMatch()
+        public void ATransportFailureWhileWaitingForTheMatchIsAFailureShownInTheLobby()
         {
             _attempt.OnApproved();
             _attempt.OnTransportFailure();
-            Assert.AreEqual(ConnectionOutcome.Lost, _attempt.Outcome);
+            Assert.AreEqual(ConnectionOutcome.ConnectFailed, _attempt.Outcome);
             Assert.AreEqual(ConnectionAttempt.LostMessage, _attempt.Message);
         }
 
         [Test]
-        public void AKickReasonIsShownWhenTheMatchIsLost()
+        public void AKickReasonIsShownWhileWaiting()
         {
             _attempt.OnApproved();
             _attempt.OnDisconnected("You were removed.");
             Assert.AreEqual("You were removed.", _attempt.Message);
+        }
+
+        [Test]
+        public void CancelWhileWaitingForTheMatchCancels()
+        {
+            _attempt.OnApproved();
+            _attempt.Cancel();
+            Assert.AreEqual(ConnectionOutcome.Cancelled, _attempt.Outcome);
         }
 
         [Test]
@@ -93,11 +101,57 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void CancelAfterApprovalIsIgnoredBecauseTheMenuIsLeaving()
+        public void TheArenaLoadStartingIsThePointOfNoReturn()
         {
             _attempt.OnApproved();
+            _attempt.OnArenaLoading();
+            Assert.IsTrue(_attempt.InMatch);
             _attempt.Cancel();
+            Assert.AreEqual(ConnectionOutcome.None, _attempt.Outcome, "the menu is leaving");
+        }
+
+        [Test]
+        public void ADisconnectOnceTheArenaIsLoadingLosesTheMatch()
+        {
+            _attempt.OnApproved();
+            _attempt.OnArenaLoading();
+            _attempt.OnDisconnected("");
+            Assert.AreEqual(ConnectionOutcome.Lost, _attempt.Outcome);
+            Assert.AreEqual(ConnectionAttempt.LostMessage, _attempt.Message);
+        }
+
+        [Test]
+        public void ATransportFailureOnceTheArenaIsLoadingLosesTheMatch()
+        {
+            _attempt.OnArenaLoading();
+            _attempt.OnTransportFailure();
+            Assert.AreEqual(ConnectionOutcome.Lost, _attempt.Outcome);
+        }
+
+        [Test]
+        public void AKickReasonIsShownWhenTheMatchIsLost()
+        {
+            _attempt.OnArenaLoading();
+            _attempt.OnDisconnected("You were removed.");
+            Assert.AreEqual("You were removed.", _attempt.Message);
+        }
+
+        [Test]
+        public void EnteringTheArenaCountsAsApproval()
+        {
+            _attempt.OnArenaLoading();
+            Assert.IsTrue(_attempt.IsApproved, "a client brought straight into a running match was approved");
+            _attempt.Tick(60f);
             Assert.AreEqual(ConnectionOutcome.None, _attempt.Outcome);
+        }
+
+        [Test]
+        public void TheArenaLoadingAfterAnOutcomeChangesNothing()
+        {
+            _attempt.Cancel();
+            _attempt.OnArenaLoading();
+            Assert.IsFalse(_attempt.InMatch);
+            Assert.AreEqual(ConnectionOutcome.Cancelled, _attempt.Outcome);
         }
 
         [Test]

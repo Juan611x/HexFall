@@ -5,6 +5,7 @@ using NUnit.Framework;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -168,13 +169,13 @@ namespace HexFall.Net.Tests
         }
 
         [UnityTest]
-        public IEnumerator A_match_lost_after_approval_returns_to_the_menu_with_the_session_and_a_notice()
+        public IEnumerator A_match_lost_once_the_arena_is_loading_returns_to_the_menu_with_the_session_and_a_notice()
         {
             var manager = NetworkManagerProvider.Ensure(_prefab);
             var attempt = new ConnectionAttempt(3f);
             var failed = 0;
             MatchConnection.Attach(manager, _player, attempt, error => failed++);
-            attempt.OnApproved();
+            attempt.OnArenaLoading();
             attempt.OnDisconnected("");
             yield return null;
             yield return null;
@@ -223,12 +224,101 @@ namespace HexFall.Net.Tests
             var manager = NetworkManagerProvider.Ensure(_prefab);
             var attempt = new ConnectionAttempt(3f);
             var connection = MatchConnection.Attach(manager, _player, attempt, error => { });
-            attempt.OnApproved();
+            attempt.OnArenaLoading();
             connection.OnDisconnected(manager.LocalClientId);
             yield return null;
 
             Assert.AreEqual(ConnectionOutcome.Lost, attempt.Outcome);
             Assert.AreEqual(MatchConnection.MenuScene, _loadedScene);
+        }
+
+        // The client waits in the lobby (approved, the menu still showing) until the server brings it into the arena.
+
+        [UnityTest]
+        public IEnumerator A_server_lost_while_waiting_in_the_lobby_shows_the_error_there_and_loads_no_menu()
+        {
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            var attempt = new ConnectionAttempt(3f);
+            string failure = null;
+            var connection = MatchConnection.Attach(manager, _player, attempt, error => failure = error);
+            attempt.OnApproved();
+            connection.OnDisconnected(manager.LocalClientId);
+            yield return null;
+            yield return null;
+
+            Assert.AreEqual(ConnectionAttempt.LostMessage, failure, "the lobby is still showing and reports it");
+            Assert.IsNull(_loadedScene, "the menu is already loaded");
+            Assert.IsFalse(MenuReturn.TryTake(out _, out _));
+            Assert.IsNull(NetworkManager.Singleton, "the manager of the lost connection is removed");
+        }
+
+        [UnityTest]
+        public IEnumerator Cancel_while_waiting_in_the_lobby_disconnects_without_a_failure()
+        {
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            var attempt = new ConnectionAttempt(3f);
+            var calls = 0;
+            var connection = MatchConnection.Attach(manager, _player, attempt, error => calls++);
+            attempt.OnApproved();
+            connection.Cancel();
+            yield return null;
+
+            Assert.AreEqual(ConnectionOutcome.Cancelled, attempt.Outcome);
+            Assert.AreEqual(0, calls);
+            Assert.IsNull(NetworkManager.Singleton);
+        }
+
+        [UnityTest]
+        public IEnumerator The_arena_loading_over_the_menu_makes_a_cancel_from_the_menu_a_no_op()
+        {
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            var attempt = new ConnectionAttempt(3f);
+            var connection = MatchConnection.Attach(manager, _player, attempt, error => { });
+            attempt.OnApproved();
+            connection.OnSceneLoad(manager.LocalClientId, MatchScenes.Arena, LoadSceneMode.Single, null);
+            connection.Cancel();
+            yield return null;
+
+            Assert.IsTrue(attempt.InMatch);
+            Assert.AreEqual(ConnectionOutcome.None, attempt.Outcome, "the menu being disposed by the load does not drop the connection");
+            Assert.IsNotNull(NetworkManager.Singleton);
+        }
+
+        [UnityTest]
+        public IEnumerator Loads_that_are_not_the_arena_for_this_client_do_not_start_the_match()
+        {
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            var attempt = new ConnectionAttempt(3f);
+            var connection = MatchConnection.Attach(manager, _player, attempt, error => { });
+            connection.OnSceneLoad(manager.LocalClientId, MatchScenes.Waiting, LoadSceneMode.Additive, null);
+            connection.OnSceneLoad(manager.LocalClientId + 3, MatchScenes.Arena, LoadSceneMode.Single, null);
+            connection.OnSceneLoad(manager.LocalClientId, "SomethingElse", LoadSceneMode.Single, null);
+            yield return null;
+
+            Assert.IsFalse(attempt.InMatch);
+        }
+
+        [Test]
+        public void A_client_takes_only_the_arena_and_only_in_single_mode()
+        {
+            Assert.IsTrue(MatchConnection.ClientMayLoad(1, MatchScenes.Arena, LoadSceneMode.Single));
+            Assert.IsFalse(MatchConnection.ClientMayLoad(1, MatchScenes.Arena, LoadSceneMode.Additive), "an additive arena would pile onto the menu");
+            Assert.IsFalse(MatchConnection.ClientMayLoad(0, MatchScenes.Waiting, LoadSceneMode.Additive), "the waiting scene stays on the server");
+            Assert.IsFalse(MatchConnection.ClientMayLoad(0, MatchScenes.Waiting, LoadSceneMode.Single));
+            Assert.IsFalse(MatchConnection.ClientMayLoad(2, "MainMenu", LoadSceneMode.Single));
+        }
+
+        [UnityTest]
+        public IEnumerator A_launched_client_applies_the_scene_rules_to_the_server_scene_events()
+        {
+            _launcher.Launch(ClosedPort(7865), _player, error => { });
+            yield return null;
+
+            var scenes = NetworkManager.Singleton.SceneManager;
+            Assert.IsNotNull(scenes, "the scene manager exists once the client started");
+            Assert.IsNotNull(scenes.VerifySceneBeforeLoading);
+            Assert.IsFalse(scenes.VerifySceneBeforeLoading(0, MatchScenes.Waiting, LoadSceneMode.Additive));
+            Assert.IsTrue(scenes.VerifySceneBeforeLoading(1, MatchScenes.Arena, LoadSceneMode.Single));
         }
     }
 }
