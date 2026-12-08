@@ -215,6 +215,44 @@ Unity writes debug folders ending in `_DoNotShip` (for example Burst symbols) in
 
 **Use a release**: unzip it anywhere and pass that folder to the publish step, `python tools/deploy_webgl.py --build-dir <unzipped folder> --bucket ... --distribution-id ...` (step 4). No Unity installation is needed.
 
+## Match server (layer 2)
+
+The dedicated match server runs as a container on AWS Fargate behind an ALB. The browser reaches it over WSS through the same CloudFront distribution as the client (the `/match*` behavior), so there is no custom domain and no extra certificate. Terraform owns the infrastructure and the task definition; the image is published separately and Terraform is told which tag to run.
+
+**Prerequisites**: Docker Desktop running, the **Linux Dedicated Server Build Support** module for the editor ([BUILD.md](BUILD.md#container-image-linux-server)), and an AWS CLI profile with ECR access (`commit-lab` below).
+
+**Release order** (everything from the same git SHA, with a clean working tree):
+
+```powershell
+# 1. Build the Linux server (Unity closed): game/Builds/LinuxServer/HexFallServer.x86_64
+powershell -File tools/build.ps1 -Target LinuxServer
+
+# 2. Build and push the image; the tag is the 12-character git SHA. Prints the next command.
+python tools/publish_server_image.py --repository-url <server_repository_url> --profile commit-lab
+#    Add --dry-run to print the docker and aws commands without running them.
+
+# 3. Roll the service to that image
+terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha>
+
+# 4. Build the client and publish it, pointing it at the CloudFront domain
+powershell -File tools/build.ps1 -Target WebGL
+$env:HEXFALL_MATCH_SERVER_ADDRESS = "<client_domain>"   # the dxxxx.cloudfront.net host, no scheme
+$env:HEXFALL_MATCH_SERVER_PORT = "443"
+$env:HEXFALL_MATCH_SERVER_SECURE = "true"
+$env:HEXFALL_MATCH_SERVER_PATH = "/match"
+python tools/deploy_webgl.py --bucket <bucket_name> --distribution-id <distribution_id>
+```
+
+The image is pushed before `terraform apply` so the task definition never points at a tag that does not exist, and the client is published last so no visitor is sent to a server that is not running yet.
+
+**Terraform outputs**: `server_repository_url` (ECR repository, input of step 2; added with the `game-server` module in T4) and the static-site module's existing `distribution_domain_name` (the host for `HEXFALL_MATCH_SERVER_ADDRESS`, exposed by the dev environment as `client_domain` or similar; check `terraform output`), `bucket_name` and `distribution_id`. The server variable `server_image_tag` is also added in T4. Until then the Terraform parts of this section describe the target setup.
+
+**One value must match on both sides**: the container's `-wsPath` (default `/match`, set in `server/Dockerfile`) must equal `HEXFALL_MATCH_SERVER_PATH` (`matchServer.path` in `config.json`). The server compares the path exactly and answers any other with 404, and CloudFront forwards the path unchanged.
+
+`HEXFALL_MATCH_SERVER_SECURE` accepts only `true` or `false`; the path must start with `/` and contain no whitespace, `?` or `#` (the same rule as the client). Leave these variables unset to keep the local-server defaults (`ws://localhost:7777`).
+
+`deploy_webgl.py` stays S3 and CloudFront only: it never builds or pushes the image.
+
 ## Accounts (Cognito)
 
 Player accounts live in the Cognito user pool `hexfall-dev-players` (design: [DD-014](DESIGN_DECISIONS.md#dd-014-cognito-user-pool-called-directly-by-the-client) and the [authentication journal](journal/authentication.md)). Terraform creates it with the rest of `infra/envs/dev`; the deploy script only copies its ids into `config.json`.
