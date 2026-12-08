@@ -103,6 +103,10 @@ namespace HexFall.Net.Tests
             Assert.IsTrue(transport.UseEncryption);
             Assert.AreEqual("/match", transport.ConnectionData.WebSocketPath);
             Assert.AreEqual(TestPorts.For(7865), transport.ConnectionData.Port);
+            // The transport has no getter for the common name it checks the certificate against; read its private field.
+            var field = typeof(UnityTransport).GetField("m_ServerCommonName", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.IsNotNull(field, "UnityTransport keeps the common name in m_ServerCommonName");
+            Assert.AreEqual("127.0.0.1", field.GetValue(transport), "the certificate is checked against the ticket host");
         }
 
         [UnityTest]

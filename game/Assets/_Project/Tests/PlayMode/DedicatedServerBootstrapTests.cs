@@ -124,11 +124,72 @@ namespace HexFall.Net.Tests
         {
             var port = TestPorts.For(7891);
             var manager = NetworkManagerProvider.Ensure(_prefab);
+            // A leftover path on the manager must not survive: the launch has to put the root back.
+            manager.GetComponent<UnityTransport>().ConnectionData.WebSocketPath = "/stale";
             LogAssert.Expect(LogType.Log, $"[Server] Listening on 0.0.0.0:{port} (WebSockets)");
             Launch(Options("-server", "-port", port.ToString()));
             yield return null;
 
             Assert.AreEqual("/", manager.GetComponent<UnityTransport>().ConnectionData.WebSocketPath);
+        }
+
+        // A real WebSocket handshake against the running server. A second NetworkManager cannot live in this process
+        // (Netcode keeps one singleton), so the client is a plain .NET WebSocket: the server's transport answers the
+        // HTTP upgrade for its exact path and 404 for any other (com.unity.transport WebSocket.cs).
+        [UnityTest]
+        public IEnumerator A_client_on_the_servers_path_completes_the_handshake()
+        {
+            var port = TestPorts.For(7892);
+            NetworkManagerProvider.Ensure(_prefab);
+            LogAssert.Expect(LogType.Log, $"[Server] Listening on 127.0.0.1:{port} (WebSockets)");
+            Launch(Options("-server", "-port", port.ToString(), "-listen", "127.0.0.1", "-wsPath", "/match"));
+            yield return null;
+
+            var attempt = TryHandshake(port, "/match");
+            yield return attempt;
+
+            Assert.IsNull(attempt.Error, "the handshake on the matching path succeeds");
+            Assert.IsTrue(attempt.Opened);
+        }
+
+        [UnityTest]
+        public IEnumerator A_client_on_another_path_is_refused()
+        {
+            var port = TestPorts.For(7893);
+            NetworkManagerProvider.Ensure(_prefab);
+            LogAssert.Expect(LogType.Log, $"[Server] Listening on 127.0.0.1:{port} (WebSockets)");
+            Launch(Options("-server", "-port", port.ToString(), "-listen", "127.0.0.1", "-wsPath", "/match"));
+            yield return null;
+
+            var attempt = TryHandshake(port, "/other");
+            yield return attempt;
+
+            Assert.IsFalse(attempt.Opened);
+            Assert.IsNotNull(attempt.Error, "the server answers 404 and the upgrade fails");
+        }
+
+        private sealed class Handshake : CustomYieldInstruction
+        {
+            public bool Opened;
+            public string Error;
+            public bool Done;
+            public override bool keepWaiting => !Done;
+        }
+
+        private static Handshake TryHandshake(int port, string path)
+        {
+            var result = new Handshake();
+            var socket = new System.Net.WebSockets.ClientWebSocket();
+            var timeout = new System.Threading.CancellationTokenSource(System.TimeSpan.FromSeconds(5));
+            socket.ConnectAsync(new System.Uri($"ws://127.0.0.1:{port}{path}"), timeout.Token).ContinueWith(task =>
+            {
+                result.Opened = socket.State == System.Net.WebSockets.WebSocketState.Open;
+                result.Error = task.IsFaulted ? task.Exception.GetBaseException().Message : (task.IsCanceled ? "timeout" : null);
+                socket.Dispose();
+                timeout.Dispose();
+                result.Done = true;
+            });
+            return result;
         }
 
         [UnityTest]
