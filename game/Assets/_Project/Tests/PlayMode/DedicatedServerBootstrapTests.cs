@@ -195,22 +195,24 @@ namespace HexFall.Net.Tests
                                   "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
                     var bytes = System.Text.Encoding.ASCII.GetBytes(request);
                     stream.Write(bytes, 0, bytes.Length);
-                    var buffer = new byte[256];
-                    var read = stream.Read(buffer, 0, buffer.Length);
-                    var statusLine = System.Text.Encoding.ASCII.GetString(buffer, 0, read).Split('\n')[0].Trim();
+                    var statusLine = ReadStatusLine(stream);
                     var parts = statusLine.Split(' ');
                     if (parts.Length >= 2 && int.TryParse(parts[1], out var status)) result.HttpStatus = status;
                     result.Opened = result.HttpStatus == 101;
-                    result.Error = statusLine;
+                    result.Error = statusLine.Length > 0 ? statusLine : "the connection closed before a status line";
                 }
-                catch (System.IO.IOException)
+                // Only a real socket timeout counts as one; a reset or abort is a different failure and must say so.
+                catch (System.IO.IOException e) when (e.InnerException is System.Net.Sockets.SocketException
+                                                      {
+                                                          SocketErrorCode: System.Net.Sockets.SocketError.TimedOut
+                                                      })
                 {
                     result.TimedOut = true;
                     result.Error = "timeout";
                 }
                 catch (System.Exception e)
                 {
-                    result.Error = e.Message;
+                    result.Error = $"{e.GetType().Name}: {e.Message}";
                 }
                 finally
                 {
@@ -218,6 +220,21 @@ namespace HexFall.Net.Tests
                 }
             });
             return result;
+        }
+
+        // Reads up to the first line break (or the end of the stream), so a response split across packets still
+        // yields a whole status line.
+        private static string ReadStatusLine(System.IO.Stream stream)
+        {
+            var line = new System.Text.StringBuilder();
+            while (line.Length < 1024)
+            {
+                var next = stream.ReadByte();
+                if (next < 0 || next == '\n') break;
+                line.Append((char)next);
+            }
+
+            return line.ToString().Trim();
         }
 
         private static Handshake TryHandshake(int port, string path)
