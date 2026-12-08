@@ -148,6 +148,7 @@ namespace HexFall.Net.Tests
             var attempt = TryHandshake(port, "/match");
             yield return attempt;
 
+            Assert.IsFalse(attempt.TimedOut, "the server answered before the timeout");
             Assert.IsNull(attempt.Error, "the handshake on the matching path succeeds");
             Assert.IsTrue(attempt.Opened);
         }
@@ -161,19 +162,62 @@ namespace HexFall.Net.Tests
             Launch(Options("-server", "-port", port.ToString(), "-listen", "127.0.0.1", "-wsPath", "/match"));
             yield return null;
 
-            var attempt = TryHandshake(port, "/other");
+            // Mono's ClientWebSocket hides the HTTP status, so ask for the upgrade by hand and read the status line.
+            var attempt = TryUpgradeRequest(port, "/other");
             yield return attempt;
 
+            Assert.IsFalse(attempt.TimedOut, "the server answered instead of leaving the client waiting");
             Assert.IsFalse(attempt.Opened);
-            Assert.IsNotNull(attempt.Error, "the server answers 404 and the upgrade fails");
+            Assert.AreEqual(404, attempt.HttpStatus, $"the upgrade is rejected with HTTP 404, not some other failure ({attempt.Error})");
         }
 
         private sealed class Handshake : CustomYieldInstruction
         {
             public bool Opened;
             public string Error;
+            public bool TimedOut;
+            public int HttpStatus; // status line of a raw upgrade request; 0 when there was no HTTP response
             public bool Done;
             public override bool keepWaiting => !Done;
+        }
+
+        private static Handshake TryUpgradeRequest(int port, string path)
+        {
+            var result = new Handshake();
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    using var client = new System.Net.Sockets.TcpClient { ReceiveTimeout = 5000, SendTimeout = 5000 };
+                    client.Connect("127.0.0.1", port);
+                    var stream = client.GetStream();
+                    var request = $"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+                                  "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
+                    var bytes = System.Text.Encoding.ASCII.GetBytes(request);
+                    stream.Write(bytes, 0, bytes.Length);
+                    var buffer = new byte[256];
+                    var read = stream.Read(buffer, 0, buffer.Length);
+                    var statusLine = System.Text.Encoding.ASCII.GetString(buffer, 0, read).Split('\n')[0].Trim();
+                    var parts = statusLine.Split(' ');
+                    if (parts.Length >= 2 && int.TryParse(parts[1], out var status)) result.HttpStatus = status;
+                    result.Opened = result.HttpStatus == 101;
+                    result.Error = statusLine;
+                }
+                catch (System.IO.IOException)
+                {
+                    result.TimedOut = true;
+                    result.Error = "timeout";
+                }
+                catch (System.Exception e)
+                {
+                    result.Error = e.Message;
+                }
+                finally
+                {
+                    result.Done = true;
+                }
+            });
+            return result;
         }
 
         private static Handshake TryHandshake(int port, string path)
@@ -184,6 +228,7 @@ namespace HexFall.Net.Tests
             socket.ConnectAsync(new System.Uri($"ws://127.0.0.1:{port}{path}"), timeout.Token).ContinueWith(task =>
             {
                 result.Opened = socket.State == System.Net.WebSockets.WebSocketState.Open;
+                result.TimedOut = task.IsCanceled;
                 result.Error = task.IsFaulted ? task.Exception.GetBaseException().Message : (task.IsCanceled ? "timeout" : null);
                 socket.Dispose();
                 timeout.Dispose();

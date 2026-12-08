@@ -1,4 +1,6 @@
 import os
+import re
+import shutil
 import subprocess
 import unittest
 
@@ -9,28 +11,42 @@ WEBGL = "HexFall.Editor.Build.WebGLBuilder.BuildFromCommandLine"
 STANDALONE = "HexFall.Editor.Build.StandaloneBuilder."
 
 
+needs_powershell = unittest.skipUnless(shutil.which("powershell"), "Windows PowerShell is not available")
+
+
 def dry_run(*extra):
-    """Run build.ps1 -DryRun and return (exit code, output lines)."""
+    """Run build.ps1 -DryRun and return (exit code, output lines).
+
+    Non-interactive with no stdin and a timeout, so a missing mandatory parameter fails instead of prompting.
+    """
     result = subprocess.run(
-        ["powershell", "-NoProfile", "-File", SCRIPT, "-DryRun", *extra],
+        ["powershell", "-NoProfile", "-NonInteractive", "-File", SCRIPT, "-DryRun", *extra],
         capture_output=True,
         text=True,
+        stdin=subprocess.DEVNULL,
+        timeout=120,
     )
     return result.returncode, (result.stdout + result.stderr).splitlines()
 
 
+def split_command_line(line):
+    """Split a Windows-style command line: space-separated, arguments with spaces in double quotes."""
+    return [quoted if quoted else bare for quoted, bare in re.findall(r'"([^"]*)"|(\S+)', line)]
+
+
 def unity_args(target, *extra):
-    """Arguments of the printed Unity command line (the line after the executable)."""
+    """Arguments of the printed Unity command line (everything after the executable)."""
     code, lines = dry_run("-Target", target, *extra)
     assert code == 0, lines
     command = next(line for line in lines if "-executeMethod" in line)
-    return command.split()
+    return split_command_line(command)[1:]
 
 
 def flag(args, name):
     return args[args.index(name) + 1] if name in args else None
 
 
+@needs_powershell
 class TargetMappingTests(unittest.TestCase):
     def test_webgl_uses_the_webgl_builder_and_target(self):
         args = unity_args("WebGL")
@@ -73,15 +89,24 @@ class TargetMappingTests(unittest.TestCase):
             self.assertTrue(log.endswith(".log"))
 
 
+@needs_powershell
 class OutputPathTests(unittest.TestCase):
     def test_output_path_is_passed_as_build_output(self):
         args = unity_args("LinuxServer", "-OutputPath", "Builds/Custom/Server.x86_64")
         self.assertEqual(flag(args, "-buildOutput"), "Builds/Custom/Server.x86_64")
 
+    def test_an_output_path_with_spaces_is_one_quoted_argument(self):
+        code, lines = dry_run("-Target", "LinuxServer", "-OutputPath", "Builds/My Out/Server.x86_64")
+        self.assertEqual(code, 0, lines)
+        command = next(line for line in lines if "-executeMethod" in line)
+        self.assertIn('-buildOutput "Builds/My Out/Server.x86_64"', command)
+        self.assertEqual(flag(split_command_line(command), "-buildOutput"), "Builds/My Out/Server.x86_64")
+
     def test_no_build_output_without_output_path(self):
         self.assertNotIn("-buildOutput", unity_args("WebGL"))
 
 
+@needs_powershell
 class InvalidTargetTests(unittest.TestCase):
     def test_unknown_target_is_rejected(self):
         code, _ = dry_run("-Target", "Dreamcast")
@@ -92,6 +117,7 @@ class InvalidTargetTests(unittest.TestCase):
         self.assertNotEqual(code, 0)
 
 
+@needs_powershell
 class DryRunTests(unittest.TestCase):
     def test_dry_run_exits_zero_without_launching_unity(self):
         code, lines = dry_run("-Target", "WebGL")

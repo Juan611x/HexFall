@@ -25,7 +25,7 @@
   project. Default: the default of each builder (see docs/BUILD.md).
 
 .PARAMETER DryRun
-  Print the Unity command line and exit 0 without launching Unity.
+  Print the Unity command line (arguments containing spaces are double-quoted) and exit 0 without launching Unity.
 #>
 param(
     [Parameter(Mandatory = $true)]
@@ -71,7 +71,9 @@ $unityArgs += @('-executeMethod', $plan.Method, '-logFile', $log)
 if ($OutputPath) { $unityArgs += @('-buildOutput', $OutputPath) }
 
 if ($DryRun) {
-    Write-Host "$unity $($unityArgs -join ' ')"
+    # Quote what contains whitespace so the printed line can be pasted into a shell.
+    $printed = @($unity) + $unityArgs | ForEach-Object { if ($_ -match '\s') { '"{0}"' -f $_ } else { $_ } }
+    Write-Host ($printed -join ' ')
     exit 0
 }
 
