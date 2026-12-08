@@ -71,9 +71,48 @@ variable "idle_timeout_seconds" {
 }
 
 variable "image_retention_count" {
-  description = "How many images the ECR lifecycle policy keeps; older ones expire."
+  description = "How many tagged images the ECR lifecycle policy keeps (newest by push time); older ones expire. The running tag must be among the newest ones, because Fargate pulls the image at every task start and a rollback needs the previous tag."
   type        = number
-  default     = 10
+  default     = 30
+
+  validation {
+    condition     = var.image_retention_count >= 2 && var.image_retention_count == floor(var.image_retention_count)
+    error_message = "image_retention_count must be a whole number of at least 2 (the running image and the one to roll back to)."
+  }
+}
+
+variable "untagged_image_retention_days" {
+  description = "Days an untagged image stays in ECR before it expires."
+  type        = number
+  default     = 7
+
+  validation {
+    condition     = var.untagged_image_retention_days >= 1 && var.untagged_image_retention_days == floor(var.untagged_image_retention_days)
+    error_message = "untagged_image_retention_days must be a whole number of days, 1 or more."
+  }
+}
+
+variable "origin_verify_secret" {
+  description = "Secret value of the origin verification header. CloudFront sends it to the ALB and the listener rule for the WebSocket path requires it, so only our distribution reaches the server. Generate it (random_password) and pass the same value to the static-site module."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = length(var.origin_verify_secret) >= 16 && length(var.origin_verify_secret) <= 128 && can(regex("^[A-Za-z0-9]+$", var.origin_verify_secret))
+    error_message = "origin_verify_secret must be 16 to 128 letters and digits (a header value; ALB rules accept at most 128 characters)."
+  }
+}
+
+variable "wait_for_steady_state" {
+  description = "Make terraform apply wait until the ECS deployment is steady, so a failed rollout (the circuit breaker rolled back) fails the apply instead of passing silently. Costs apply time (up to the provider's 20 minute timeout); set false to return as soon as the service is updated."
+  type        = bool
+  default     = true
+}
+
+variable "execution_role_arn" {
+  description = "ARN of an existing task execution role to use instead of creating one. Fallback for accounts where the boundary blocks the created role from pulling the image or writing logs: in the lab, the pre-provisioned studentEcsTaskExecutionRole. Null (the default) creates student-<name>-exec."
+  type        = string
+  default     = null
 }
 
 variable "force_delete" {

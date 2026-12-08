@@ -53,9 +53,10 @@ override_data {
 }
 
 variables {
-  environment = "dev"
-  vpc_id      = "vpc-0abc"
-  subnet_ids  = ["subnet-a", "subnet-b"]
+  environment          = "dev"
+  vpc_id               = "vpc-0abc"
+  subnet_ids           = ["subnet-a", "subnet-b"]
+  origin_verify_secret = "0123456789abcdefABCDEF0123456789abcdefAB"
 }
 
 run "repository_is_immutable_scanned_and_pruned" {
@@ -81,10 +82,37 @@ run "repository_is_immutable_scanned_and_pruned" {
     error_message = "force_delete must default to false."
   }
 
+}
+
+# The running image must never expire: untagged images go first and quickly, tagged images only
+# beyond the newest 30 (the running tag and the rollback target are the newest pushes).
+run "lifecycle_expires_untagged_first_and_keeps_the_newest_tagged_images" {
+  command = plan
+
   assert {
-    condition     = jsondecode(aws_ecr_lifecycle_policy.server.policy).rules[0].selection.countNumber == 10
-    error_message = "The lifecycle policy must keep the last 10 images by default."
+    condition     = jsondecode(aws_ecr_lifecycle_policy.server.policy).rules[0].rulePriority == 1 && jsondecode(aws_ecr_lifecycle_policy.server.policy).rules[0].selection.tagStatus == "untagged" && jsondecode(aws_ecr_lifecycle_policy.server.policy).rules[0].selection.countType == "sinceImagePushed" && jsondecode(aws_ecr_lifecycle_policy.server.policy).rules[0].selection.countNumber == 7
+    error_message = "Rule 1 must expire untagged images after 7 days."
   }
+
+  assert {
+    condition     = jsondecode(aws_ecr_lifecycle_policy.server.policy).rules[1].rulePriority == 2 && jsondecode(aws_ecr_lifecycle_policy.server.policy).rules[1].selection.tagStatus == "tagged" && jsondecode(aws_ecr_lifecycle_policy.server.policy).rules[1].selection.tagPatternList == ["*"] && jsondecode(aws_ecr_lifecycle_policy.server.policy).rules[1].selection.countType == "imageCountMoreThan" && jsondecode(aws_ecr_lifecycle_policy.server.policy).rules[1].selection.countNumber == 30
+    error_message = "Rule 2 must keep the newest 30 tagged images by default."
+  }
+
+  assert {
+    condition     = length(jsondecode(aws_ecr_lifecycle_policy.server.policy).rules) == 2
+    error_message = "No other expiry rule may exist: an extra rule could expire the running image."
+  }
+}
+
+run "retention_count_can_be_tuned_but_not_below_two" {
+  command = plan
+
+  variables {
+    image_retention_count = 1
+  }
+
+  expect_failures = [var.image_retention_count]
 }
 
 run "execution_role_follows_the_lab_rules" {
@@ -95,17 +123,17 @@ run "execution_role_follows_the_lab_rules" {
   }
 
   assert {
-    condition     = aws_iam_role.execution.name == "student-hexfall-dev-server-exec"
+    condition     = aws_iam_role.execution[0].name == "student-hexfall-dev-server-exec"
     error_message = "The role name must start with student-."
   }
 
   assert {
-    condition     = aws_iam_role.execution.permissions_boundary == "arn:aws:iam::123456789012:policy/StudentBoundary"
+    condition     = aws_iam_role.execution[0].permissions_boundary == "arn:aws:iam::123456789012:policy/StudentBoundary"
     error_message = "The role must carry the StudentBoundary permissions boundary."
   }
 
   assert {
-    condition     = aws_iam_role_policy_attachment.execution.policy_arn == "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+    condition     = aws_iam_role_policy_attachment.execution[0].policy_arn == "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
     error_message = "The execution role must use the AWS managed execution policy."
   }
 }
@@ -114,7 +142,7 @@ run "no_boundary_outside_the_lab" {
   command = plan
 
   assert {
-    condition     = aws_iam_role.execution.permissions_boundary == null
+    condition     = aws_iam_role.execution[0].permissions_boundary == null
     error_message = "Without permissions_boundary_name the role gets no boundary."
   }
 }
@@ -162,8 +190,18 @@ run "listener_routes_only_the_websocket_path" {
   }
 
   assert {
-    condition     = one(aws_lb_listener_rule.match.condition).path_pattern[0].values == toset(["/match"])
+    condition     = one([for c in aws_lb_listener_rule.match.condition : c.path_pattern[0] if length(c.path_pattern) > 0]).values == toset(["/match"])
     error_message = "Only /match must be routed to the target group."
+  }
+
+  assert {
+    condition     = length([for c in aws_lb_listener_rule.match.condition : c if length(c.path_pattern) > 0]) == 1
+    error_message = "The rule must keep exactly one path condition."
+  }
+
+  assert {
+    condition     = one([for c in aws_lb_listener_rule.match.condition : c.http_header[0] if length(c.http_header) > 0]).http_header_name == "X-HexFall-Origin-Verify" && one([for c in aws_lb_listener_rule.match.condition : c.http_header[0] if length(c.http_header) > 0]).values == toset(["0123456789abcdefABCDEF0123456789abcdefAB"])
+    error_message = "The rule must also require the origin verification header with the secret value."
   }
 
   assert {
@@ -201,6 +239,16 @@ run "an_image_tag_creates_a_stopped_service_by_default" {
   assert {
     condition     = aws_ecs_service.server[0].deployment_minimum_healthy_percent == 0 && aws_ecs_service.server[0].deployment_maximum_percent == 100
     error_message = "One match server: replace in place."
+  }
+
+  assert {
+    condition     = aws_ecs_service.server[0].deployment_circuit_breaker[0].enable == true && aws_ecs_service.server[0].deployment_circuit_breaker[0].rollback == true
+    error_message = "A failing deployment must be stopped and rolled back."
+  }
+
+  assert {
+    condition     = aws_ecs_service.server[0].wait_for_steady_state == true
+    error_message = "apply must wait for the deployment by default."
   }
 
   assert {
@@ -266,4 +314,65 @@ run "two_subnets_are_required" {
   }
 
   expect_failures = [var.subnet_ids]
+}
+
+run "origin_verify_secret_must_be_a_plain_header_value" {
+  command = plan
+
+  variables {
+    origin_verify_secret = "has space and !"
+  }
+
+  expect_failures = [var.origin_verify_secret]
+}
+
+run "origin_verify_secret_must_not_be_short" {
+  command = plan
+
+  variables {
+    origin_verify_secret = "short"
+  }
+
+  expect_failures = [var.origin_verify_secret]
+}
+
+run "the_execution_role_is_used_by_the_task_definition" {
+  command = plan
+
+  variables {
+    server_image_tag = "abc123def456"
+  }
+
+  assert {
+    condition     = aws_ecs_task_definition.server[0].execution_role_arn == "arn:aws:iam::123456789012:role/student-hexfall-dev-server-exec"
+    error_message = "By default the task uses the role this module creates."
+  }
+}
+
+run "an_existing_execution_role_replaces_the_created_one" {
+  command = plan
+
+  variables {
+    server_image_tag   = "abc123def456"
+    execution_role_arn = "arn:aws:iam::123456789012:role/studentEcsTaskExecutionRole"
+  }
+
+  assert {
+    condition     = length(aws_iam_role.execution) == 0 && length(aws_iam_role_policy_attachment.execution) == 0
+    error_message = "With execution_role_arn set, no role or attachment is created."
+  }
+
+  assert {
+    condition     = aws_ecs_task_definition.server[0].execution_role_arn == "arn:aws:iam::123456789012:role/studentEcsTaskExecutionRole"
+    error_message = "The task must use the given execution role."
+  }
+}
+
+run "the_header_name_is_exposed_but_never_the_secret" {
+  command = apply
+
+  assert {
+    condition     = output.origin_verify_header_name == "X-HexFall-Origin-Verify"
+    error_message = "The header name output feeds the static-site module."
+  }
 }

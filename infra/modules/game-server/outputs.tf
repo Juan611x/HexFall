@@ -17,3 +17,8 @@ output "service_name" {
   description = "ECS service name, or null while server_image_tag is empty (no service yet)."
   value       = one(aws_ecs_service.server[*].name)
 }
+
+output "origin_verify_header_name" {
+  description = "Name of the header CloudFront must send to the ALB (the secret value is never output). Pass it to the static-site module."
+  value       = local.origin_verify_header_name
+}

@@ -107,6 +107,13 @@ resource "aws_cloudfront_distribution" "client" {
       origin_id   = "match-server"
       domain_name = var.match_server_origin_domain
 
+      # The ALB listener rule requires this header: requests that do not come through this
+      # distribution (a direct hit on the ALB, another distribution) get its default 404.
+      custom_header {
+        name  = var.match_server_origin_header_name
+        value = var.match_server_origin_secret
+      }
+
       custom_origin_config {
         http_port              = 80
         https_port             = 443
@@ -148,6 +155,11 @@ resource "aws_cloudfront_distribution" "client" {
     precondition {
       condition     = !var.enable_match_server || var.match_server_origin_domain != null
       error_message = "match_server_origin_domain is required when enable_match_server is true."
+    }
+
+    precondition {
+      condition     = !var.enable_match_server || (var.match_server_origin_header_name != null && var.match_server_origin_secret != null)
+      error_message = "match_server_origin_header_name and match_server_origin_secret are required when enable_match_server is true: without them the ALB would accept requests from any distribution."
     }
   }
 

@@ -236,6 +236,9 @@ run "match_server_gets_its_own_origin_and_behavior" {
   variables {
     enable_match_server        = true
     match_server_origin_domain = "hexfall-dev-server-123.eu-west-1.elb.amazonaws.com"
+
+    match_server_origin_header_name = "X-HexFall-Origin-Verify"
+    match_server_origin_secret      = "0123456789abcdefABCDEF0123456789abcdefAB"
   }
 
   assert {
@@ -251,6 +254,16 @@ run "match_server_gets_its_own_origin_and_behavior" {
   assert {
     condition     = one([for o in aws_cloudfront_distribution.client.origin : o if o.origin_id == "match-server"]).custom_origin_config[0].origin_protocol_policy == "http-only"
     error_message = "CloudFront reaches the ALB over plain HTTP."
+  }
+
+  assert {
+    condition     = one(one([for o in aws_cloudfront_distribution.client.origin : o if o.origin_id == "match-server"]).custom_header).name == "X-HexFall-Origin-Verify" && one(one([for o in aws_cloudfront_distribution.client.origin : o if o.origin_id == "match-server"]).custom_header).value == "0123456789abcdefABCDEF0123456789abcdefAB"
+    error_message = "The match server origin must send the origin verification header the ALB rule requires."
+  }
+
+  assert {
+    condition     = length(one([for o in aws_cloudfront_distribution.client.origin : o if o.origin_id == "s3-client"]).custom_header) == 0
+    error_message = "The S3 origin must not receive the secret."
   }
 
   assert {
@@ -283,7 +296,20 @@ run "match_server_needs_an_origin_domain" {
   command = plan
 
   variables {
-    enable_match_server = true
+    enable_match_server             = true
+    match_server_origin_header_name = "X-HexFall-Origin-Verify"
+    match_server_origin_secret      = "0123456789abcdefABCDEF0123456789abcdefAB"
+  }
+
+  expect_failures = [aws_cloudfront_distribution.client]
+}
+
+run "match_server_needs_the_origin_secret" {
+  command = plan
+
+  variables {
+    enable_match_server        = true
+    match_server_origin_domain = "x.elb.amazonaws.com"
   }
 
   expect_failures = [aws_cloudfront_distribution.client]
@@ -296,6 +322,9 @@ run "path_pattern_must_be_rooted" {
     enable_match_server        = true
     match_server_origin_domain = "x.elb.amazonaws.com"
     match_server_path_pattern  = "match"
+
+    match_server_origin_header_name = "X-HexFall-Origin-Verify"
+    match_server_origin_secret      = "0123456789abcdefABCDEF0123456789abcdefAB"
   }
 
   expect_failures = [var.match_server_path_pattern]

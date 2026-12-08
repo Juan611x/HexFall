@@ -15,3 +15,9 @@ variable "server_desired_count" {
   type        = number
   default     = 0
 }
+
+variable "server_execution_role_arn" {
+  description = "Existing ECS task execution role to use instead of creating student-hexfall-dev-server-exec. Fallback if the lab boundary blocks the created role: pass arn:aws:iam::<account>:role/studentEcsTaskExecutionRole. Null creates the role."
+  type        = string
+  default     = null
+}
