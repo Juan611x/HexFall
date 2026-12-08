@@ -202,9 +202,11 @@ namespace HexFall.Net.Tests
                     result.Error = statusLine.Length > 0 ? statusLine : "the connection closed before a status line";
                 }
                 // Only a real socket timeout counts as one; a reset or abort is a different failure and must say so.
+                // Mono on Linux reports an expired receive timeout as WouldBlock (EAGAIN) instead of TimedOut.
                 catch (System.IO.IOException e) when (e.InnerException is System.Net.Sockets.SocketException
                                                       {
                                                           SocketErrorCode: System.Net.Sockets.SocketError.TimedOut
+                                                                           or System.Net.Sockets.SocketError.WouldBlock
                                                       })
                 {
                     result.TimedOut = true;
