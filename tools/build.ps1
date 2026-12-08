@@ -1,0 +1,96 @@
+<#
+.SYNOPSIS
+  Headless build of the HexFall Unity project for one target.
+
+.DESCRIPTION
+  Runs the matching HexFall.Editor.Build entry point in Unity batch mode:
+
+    WebGL          WebGLBuilder.BuildFromCommandLine                    (-buildTarget WebGL)
+    LinuxServer    StandaloneBuilder.BuildLinuxServerFromCommandLine    (-buildTarget Linux64, subtarget Server)
+    WindowsServer  StandaloneBuilder.BuildServerFromCommandLine         (-buildTarget Win64, subtarget Server)
+    WindowsClient  StandaloneBuilder.BuildClientFromCommandLine         (-buildTarget Win64, subtarget Player)
+
+  The Unity editor must be closed for this project. Set UNITY_EDITOR to override
+  the editor path (default: Unity Hub install matching ProjectVersion.txt).
+
+  NOTE: a batch build dirties some tracked settings files (URP assets,
+  ProjectSettings.asset) and creates game/Data. The script does not restore them;
+  see docs/BUILD.md for the restore command.
+
+.PARAMETER Target
+  WebGL, LinuxServer, WindowsServer or WindowsClient.
+
+.PARAMETER OutputPath
+  Build output (directory for WebGL, file for the others), relative to the Unity
+  project. Default: the default of each builder (see docs/BUILD.md).
+
+.PARAMETER DryRun
+  Print the Unity command line and exit 0 without launching Unity.
+#>
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('WebGL', 'LinuxServer', 'WindowsServer', 'WindowsClient')]
+    [string]$Target,
+    [string]$OutputPath,
+    [switch]$DryRun
+)
+
+$ErrorActionPreference = 'Stop'
+
+$targets = @{
+    WebGL         = @{ Method = 'HexFall.Editor.Build.WebGLBuilder.BuildFromCommandLine'; BuildTarget = 'WebGL'; Subtarget = $null; Log = 'webgl_build.log' }
+    LinuxServer   = @{ Method = 'HexFall.Editor.Build.StandaloneBuilder.BuildLinuxServerFromCommandLine'; BuildTarget = 'Linux64'; Subtarget = 'Server'; Log = 'linux_server_build.log' }
+    WindowsServer = @{ Method = 'HexFall.Editor.Build.StandaloneBuilder.BuildServerFromCommandLine'; BuildTarget = 'Win64'; Subtarget = 'Server'; Log = 'windows_server_build.log' }
+    WindowsClient = @{ Method = 'HexFall.Editor.Build.StandaloneBuilder.BuildClientFromCommandLine'; BuildTarget = 'Win64'; Subtarget = 'Player'; Log = 'windows_client_build.log' }
+}
+$plan = $targets[$Target]
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$project = Join-Path $repoRoot 'game'
+
+$versionLine = Select-String -Path (Join-Path $project 'ProjectSettings/ProjectVersion.txt') -Pattern '^m_EditorVersion:\s*(\S+)'
+if (-not $versionLine) { throw 'Could not read m_EditorVersion from ProjectVersion.txt.' }
+$version = $versionLine.Matches[0].Groups[1].Value
+
+if ($env:UNITY_EDITOR) {
+    $unity = $env:UNITY_EDITOR
+} else {
+    $unity = "C:\Program Files\Unity\Hub\Editor\$version\Editor\Unity.exe"
+}
+
+$buildsDir = Join-Path $project 'Builds'
+$log = Join-Path $buildsDir $plan.Log
+
+$unityArgs = @(
+    '-batchmode', '-nographics', '-quit',
+    '-projectPath', $project,
+    '-buildTarget', $plan.BuildTarget
+)
+if ($plan.Subtarget) { $unityArgs += @('-standaloneBuildSubtarget', $plan.Subtarget) }
+$unityArgs += @('-executeMethod', $plan.Method, '-logFile', $log)
+if ($OutputPath) { $unityArgs += @('-buildOutput', $OutputPath) }
+
+if ($DryRun) {
+    Write-Host "$unity $($unityArgs -join ' ')"
+    exit 0
+}
+
+if (-not (Test-Path $unity)) {
+    throw "Unity $version not found at '$unity'. Install it (with the module for $Target) or set UNITY_EDITOR."
+}
+
+$lockfile = Join-Path $project 'Temp/UnityLockfile'
+if ((Test-Path $lockfile) -and (Get-Process -Name 'Unity' -ErrorAction SilentlyContinue)) {
+    throw 'The project appears to be open in the Unity editor. Close it and retry.'
+}
+
+New-Item -ItemType Directory -Force -Path $buildsDir | Out-Null
+
+Write-Host "Building $Target with Unity $version (log: $log) ..."
+$process = Start-Process -FilePath $unity -ArgumentList $unityArgs -Wait -PassThru -NoNewWindow
+$exitCode = $process.ExitCode
+
+if (Test-Path $log) {
+    Select-String -Path $log -Pattern 'HEXFALL_BUILD_RESULT' | Select-Object -Last 1 | ForEach-Object { Write-Host $_.Line }
+}
+exit $exitCode

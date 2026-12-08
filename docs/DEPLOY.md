@@ -9,7 +9,7 @@ The client is hosted on S3 + CloudFront (design: [client-hosting journal](journa
 ```
 Once per AWS account     1. Bootstrap ............ state bucket            (infra/bootstrap, local state)
 Once per environment     2. Infrastructure ....... bucket + CloudFront     (infra/envs/<env>, state in S3)
-Every new game build     3. Build ................ tools/build-webgl.ps1   (Unity closed)
+Every new game build     3. Build ................ tools/build.ps1 -Target WebGL   (Unity closed)
                          4. Publish .............. tools/deploy_webgl.py   (upload + invalidate)
                          5. Check ................ open the URL
 ```
@@ -90,7 +90,7 @@ Re-run `apply` only when the infrastructure code changes. A new game build does 
 With the Unity editor closed ([BUILD.md](BUILD.md)):
 
 ```powershell
-powershell -File tools/build-webgl.ps1
+powershell -File tools/build.ps1 -Target WebGL
 ```
 
 Restore the files a batch build re-serializes before committing anything (BUILD.md, "Build side effects").
@@ -156,7 +156,7 @@ echo "Distribution=$DIST"
 
 All seven lines must have a value.
 
-Run it only after the build has finished: `build-webgl.ps1` prints `HEXFALL_BUILD_RESULT Succeeded`. A half-written build (for example a 0-byte `WebGL.wasm.br`) would be published as is.
+Run it only after the build has finished: `build.ps1` prints `HEXFALL_BUILD_RESULT Succeeded`. A half-written build (for example a 0-byte `WebGL.wasm.br`) would be published as is.
 
 `--dry-run` prints every command without running it. Folders ending in `_DoNotShip` (Unity debug output such as Burst symbols) are never uploaded. `HEXFALL_BUCKET` and `HEXFALL_DISTRIBUTION_ID` can replace the flags.
 

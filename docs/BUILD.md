@@ -13,11 +13,13 @@ This page covers the WebGL build and, near the end, the [Windows dedicated serve
 From the repo root:
 
 ```powershell
-powershell -File tools/build-webgl.ps1            # output: game/Builds/WebGL
-powershell -File tools/build-webgl.ps1 -OutputPath Builds/Custom
+powershell -File tools/build.ps1 -Target WebGL            # output: game/Builds/WebGL
+powershell -File tools/build.ps1 -Target WebGL -OutputPath Builds/Custom
+powershell -File tools/build.ps1 -Target LinuxServer -DryRun   # print the Unity command line, do not build
 ```
 
-- Takes about 6 minutes. The log is `game/Builds/webgl_build.log`.
+- `-Target` is one of `WebGL`, `LinuxServer`, `WindowsServer`, `WindowsClient` (the last three are described [below](#windows-dedicated-server-and-client)). `-DryRun` prints the Unity command line and exits 0 without launching Unity.
+- The WebGL build takes about 6 minutes. The log is `game/Builds/<target>_build.log` (`webgl_build.log`, `linux_server_build.log`, `windows_server_build.log`, `windows_client_build.log`).
 - The script prints one result line and exits with Unity's exit code (0 = success):
   `HEXFALL_BUILD_RESULT Succeeded errors=0 size=<bytes> output=<path>`
 - Scenes come from **File > Build Profiles** (enabled scenes only).
@@ -118,14 +120,12 @@ Each build logs one result line in the editor console:
 Close the editor first (batch mode needs exclusive access to the project). From the repo root:
 
 ```powershell
-$Unity = "C:\Program Files\Unity\Hub\Editor\6000.5.3f1\Editor\Unity.exe"
-& $Unity -batchmode -nographics -quit -projectPath game -buildTarget StandaloneWindows64 `
-  -executeMethod HexFall.Editor.Build.StandaloneBuilder.BuildServerFromCommandLine -logFile game/Builds/server_build.log
-& $Unity -batchmode -nographics -quit -projectPath game -buildTarget StandaloneWindows64 `
-  -executeMethod HexFall.Editor.Build.StandaloneBuilder.BuildClientFromCommandLine -logFile game/Builds/client_build.log
+powershell -File tools/build.ps1 -Target WindowsServer   # game/Builds/Server/HexFallServer.exe
+powershell -File tools/build.ps1 -Target WindowsClient   # game/Builds/WindowsClient/HexFall.exe
+powershell -File tools/build.ps1 -Target LinuxServer     # game/Builds/LinuxServer/HexFallServer.x86_64
 ```
 
-For the Linux server use `-buildTarget Linux64` and `-executeMethod HexFall.Editor.Build.StandaloneBuilder.BuildLinuxServerFromCommandLine`. Add `-buildOutput <path>` to change the output file. The editor exits with 0 on success and 1 otherwise. (The batch-mode commands are not run yet; the builds were verified from the editor menu code path.)
+Add `-OutputPath <path>` to change the output file (passed to Unity as `-buildOutput`). The script maps each target to its entry point and Unity arguments (`-buildTarget Win64` or `Linux64`, and `-standaloneBuildSubtarget Server` for the dedicated servers, `Player` for the client); `-DryRun` shows them. Each target writes its own log under `game/Builds/`. The editor exits with 0 on success and 1 otherwise, and the script returns that code. (The batch-mode builds are not run yet: the editor was open while this script was written, so only `-DryRun` was verified; the builds were verified from the editor menu code path.)
 
 ### Run the server
 
