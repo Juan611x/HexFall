@@ -10,13 +10,17 @@ from HEXFALL_SERVER_REPOSITORY_URL. The region is the one in the URL (override w
 --region); the profile defaults to AWS_PROFILE.
 
 The tag defaults to the short git SHA (12 characters), so it identifies the code the image
-was built from; a working tree with uncommitted changes is refused unless --allow-dirty.
-Build the Linux server first: `powershell -File tools/build.ps1 -Target LinuxServer`.
+was built from; a working tree with uncommitted changes is refused unless --allow-dirty, and
+then the default tag gets a "-dirty" suffix so it never reuses the clean tag of that commit.
+Build the Linux server first: `powershell -File tools/build.ps1 -Target LinuxServer`. That
+script writes build-commit.txt (the HEAD commit) into the build folder; the publish refuses a
+build without it or made from another commit, so the image always matches HEAD. There is no
+override: rebuild after committing.
 
 The image is built from server/Dockerfile with the Linux build folder as the Docker build
 context. The ECR password is requested from the AWS CLI and handed to `docker login`
 through stdin; it is never part of a command line and never printed. The script ends by
-printing the follow-up `terraform apply -var server_image_tag=<tag>`.
+printing the follow-up `terraform -chdir=infra/envs/dev apply -var server_image_tag=<tag>`.
 
 Planning is pure (functions returning commands); only run_command touches the outside
 world, so everything else is unit-tested without Docker or AWS.
@@ -32,6 +36,8 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCKERFILE = os.path.join(REPO_ROOT, "server", "Dockerfile")
 DEFAULT_BUILD_DIR = os.path.join(REPO_ROOT, "game", "Builds", "LinuxServer")
 SERVER_BINARY = "HexFallServer.x86_64"
+BUILD_COMMIT_FILE = "build-commit.txt"  # written next to the binary by tools/build.ps1 -Target LinuxServer
+BUILD_HINT = "Rebuild it: powershell -File tools/build.ps1 -Target LinuxServer"
 PLATFORM = "linux/amd64"  # Fargate tasks run on x86_64 here
 
 _REPOSITORY_URL = re.compile(
@@ -61,6 +67,25 @@ def parse_repository_url(url):
             "(expected <account>.dkr.ecr.<region>.amazonaws.com/<name>, without scheme or tag)."
         )
     return match["registry"], match["name"], match["region"]
+
+
+def check_build_commit(build_dir, head):
+    """Refuse a Linux build that was not made from the commit being published."""
+    stamp_path = os.path.join(build_dir, BUILD_COMMIT_FILE)
+    try:
+        with open(stamp_path, encoding="ascii") as handle:
+            stamped = handle.read().strip().lower()
+    except (OSError, UnicodeDecodeError):
+        stamped = ""
+    if not stamped:
+        raise PublishError(
+            f"{BUILD_COMMIT_FILE} is missing or empty in {build_dir}, so the build cannot be tied to a commit. "
+            + BUILD_HINT
+        )
+    if stamped != head.lower():
+        raise PublishError(
+            f"The Linux build was made from {stamped[:12]} but HEAD is {head[:12]}. " + BUILD_HINT
+        )
 
 
 def validate_tag(tag):
@@ -115,7 +140,7 @@ def publish(args, runner, out):
             "Missing repository: pass --repository-url or set HEXFALL_SERVER_REPOSITORY_URL "
             "(the Terraform output server_repository_url)."
         )
-    registry, name, url_region = parse_repository_url(args.repository_url)
+    registry, _, url_region = parse_repository_url(args.repository_url)
     # AWS_REGION is deliberately not read: the registry lives in the URL's region and a stray variable would break the login.
     region = args.region or url_region
     if not os.path.isfile(os.path.join(args.build_dir, SERVER_BINARY)):
@@ -125,12 +150,15 @@ def publish(args, runner, out):
         )
 
     git = ["git", "-C", REPO_ROOT]
-    if not args.allow_dirty and runner(git + ["status", "--porcelain"]).strip():
+    dirty = bool(runner(git + ["status", "--porcelain"]).strip())
+    if dirty and not args.allow_dirty:
         raise PublishError(
             "The working tree has uncommitted changes, so the tag would not identify the code. "
             "Commit them or pass --allow-dirty."
         )
-    tag = args.tag or runner(git + ["rev-parse", "--short=12", "HEAD"]).strip()
+    head = runner(git + ["rev-parse", "HEAD"]).strip()
+    check_build_commit(args.build_dir, head)
+    tag = args.tag or head[:12] + ("-dirty" if dirty else "")
     validate_tag(tag)
     image = f"{args.repository_url}:{tag}"
 
@@ -149,7 +177,7 @@ def publish(args, runner, out):
         runner(push)
 
     out.write(f"Image: {image}\n")
-    out.write(f"Next: terraform apply -var server_image_tag={tag}\n")
+    out.write(f"Next: terraform -chdir=infra/envs/dev apply -var server_image_tag={tag}\n")
 
 
 def main(argv=None, env=None, runner=run_command, out=None, err=None):

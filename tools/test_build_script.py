@@ -2,6 +2,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -123,6 +124,74 @@ class DryRunTests(unittest.TestCase):
         code, lines = dry_run("-Target", "WebGL")
         self.assertEqual(code, 0)
         self.assertFalse(any("HEXFALL_BUILD_RESULT" in line for line in lines))
+
+
+@needs_powershell
+@unittest.skipUnless(os.name == "nt" and shutil.which("git"), "needs Windows (a .cmd stands in for Unity) and git")
+class BuildCommitStampTests(unittest.TestCase):
+    """Runs a copy of build.ps1 inside a scratch repository whose 'Unity' is a .cmd file.
+
+    A copy, because the script derives the project from its own location: this keeps the real
+    game/Builds untouched and ignores whether the real editor is open.
+    """
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.root = self.dir.name
+        os.makedirs(os.path.join(self.root, "tools"))
+        os.makedirs(os.path.join(self.root, "game", "ProjectSettings"))
+        shutil.copy(SCRIPT, os.path.join(self.root, "tools", "build.ps1"))
+        with open(os.path.join(self.root, "game", "ProjectSettings", "ProjectVersion.txt"), "w") as handle:
+            handle.write("m_EditorVersion: 6000.0.0f1\n")
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "init")
+        self.head = self.git("rev-parse", "HEAD").strip()
+        self.output = os.path.join(self.root, "out", "HexFallServer.x86_64")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", self.root, *args], capture_output=True, text=True, check=True).stdout
+
+    def fake_unity(self, exit_code):
+        path = os.path.join(self.root, f"unity{exit_code}.cmd")
+        with open(path, "w") as handle:
+            handle.write(f"@exit /b {exit_code}\r\n")
+        return path
+
+    def build(self, target, exit_code, *extra):
+        env = dict(os.environ, UNITY_EDITOR=self.fake_unity(exit_code))
+        return subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-File", os.path.join(self.root, "tools", "build.ps1"),
+             "-Target", target, "-OutputPath", self.output, *extra],
+            capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120, env=env,
+        )
+
+    @property
+    def stamp(self):
+        return os.path.join(os.path.dirname(self.output), "build-commit.txt")
+
+    def read_stamp(self):
+        with open(self.stamp, encoding="ascii") as handle:
+            return handle.read().strip()
+
+    def test_a_successful_linux_build_stamps_the_head_commit_next_to_the_binary(self):
+        result = self.build("LinuxServer", 0)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.read_stamp(), self.head)
+
+    def test_a_failed_build_leaves_no_stamp_and_removes_an_old_one(self):
+        os.makedirs(os.path.dirname(self.output))
+        with open(self.stamp, "w") as handle:
+            handle.write("0" * 40)
+        result = self.build("LinuxServer", 3)
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        self.assertFalse(os.path.exists(self.stamp))
+
+    def test_other_targets_write_no_stamp(self):
+        result = self.build("WindowsServer", 0)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(os.path.exists(self.stamp))
 
 
 if __name__ == "__main__":

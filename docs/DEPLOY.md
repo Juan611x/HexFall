@@ -224,7 +224,8 @@ The dedicated match server runs as a container on AWS Fargate behind an ALB. The
 **Release order** (everything from the same git SHA, with a clean working tree):
 
 ```powershell
-# 1. Build the Linux server (Unity closed): game/Builds/LinuxServer/HexFallServer.x86_64
+# Windows PowerShell
+# 1. Build the Linux server (Unity closed): game/Builds/LinuxServer/HexFallServer.x86_64 plus build-commit.txt
 powershell -File tools/build.ps1 -Target LinuxServer
 
 # 2. Build and push the image; the tag is the 12-character git SHA. Prints the next command.
@@ -240,8 +241,52 @@ $env:HEXFALL_MATCH_SERVER_ADDRESS = "<client_domain>"   # the dxxxx.cloudfront.n
 $env:HEXFALL_MATCH_SERVER_PORT = "443"
 $env:HEXFALL_MATCH_SERVER_SECURE = "true"
 $env:HEXFALL_MATCH_SERVER_PATH = "/match"
-python tools/deploy_webgl.py --bucket <bucket_name> --distribution-id <distribution_id>
+python tools/deploy_webgl.py --build-dir game/Builds/WebGL --bucket <bucket_name> --distribution-id <distribution_id>
 ```
+
+```bash
+# bash / zsh (step 1 is the same PowerShell command: the build script is PowerShell)
+# 2.
+python tools/publish_server_image.py --repository-url <server_repository_url> --profile commit-lab
+# 3.
+terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha>
+# 4. (after building the client)
+export HEXFALL_MATCH_SERVER_ADDRESS=<client_domain> HEXFALL_MATCH_SERVER_PORT=443
+export HEXFALL_MATCH_SERVER_SECURE=true HEXFALL_MATCH_SERVER_PATH=/match
+python tools/deploy_webgl.py --build-dir game/Builds/WebGL --bucket <bucket_name> --distribution-id <distribution_id>
+```
+
+`build.ps1 -Target LinuxServer` also writes `build-commit.txt` (the full HEAD commit) next to the binary. `publish_server_image.py` refuses a build without that file or made from another commit, always: there is no override, so commit first and build after (a later commit makes the build stale and means building again). With `--allow-dirty` and no `--tag`, the tag gets a `-dirty` suffix so it never takes the clean tag of that commit; the printed `terraform apply` line carries whichever tag was pushed.
+
+**Smoke test the container before pushing** (Docker Desktop running; `<image>` is any local tag, for example `hexfall-server:local`):
+
+```powershell
+# Windows PowerShell
+docker build --platform linux/amd64 -f server/Dockerfile -t hexfall-server:local game/Builds/LinuxServer
+docker run --rm -p 7777:7777 hexfall-server:local
+# in a second terminal (curl.exe, not the PowerShell alias):
+curl.exe -i http://127.0.0.1:7777/match
+curl.exe -i --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" http://127.0.0.1:7777/match
+curl.exe -i --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" http://127.0.0.1:7777/other
+```
+
+```bash
+# bash / zsh
+docker build --platform linux/amd64 -f server/Dockerfile -t hexfall-server:local game/Builds/LinuxServer
+docker run --rm -p 7777:7777 hexfall-server:local
+# in a second terminal:
+curl -i http://127.0.0.1:7777/match
+curl -i --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" http://127.0.0.1:7777/match
+curl -i --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" http://127.0.0.1:7777/other
+```
+
+Expected:
+
+- The container log shows `[Server] Listening on 0.0.0.0:7777 (WebSockets)`. A container that exits at start-up with a missing shared library needs that library added to `server/Dockerfile`.
+- A plain GET (no upgrade headers) answers `400 Bad Request` on any path: the transport checks the headers before the path. This is also what the ALB health check relies on (matcher `400` on `/match`).
+- A proper upgrade request on `/match` answers `101 Switching Protocols` (curl then waits for frames, hence `--max-time`); on another path it answers `404`, because the server matches the path exactly.
+
+Then stop it (Ctrl+C) and push with step 2.
 
 The image is pushed before `terraform apply` so the task definition never points at a tag that does not exist, and the client is published last so no visitor is sent to a server that is not running yet.
 
@@ -249,7 +294,7 @@ The image is pushed before `terraform apply` so the task definition never points
 
 **One value must match on both sides**: the container's `-wsPath` (default `/match`, set in `server/Dockerfile`) must equal `HEXFALL_MATCH_SERVER_PATH` (`matchServer.path` in `config.json`). The server compares the path exactly and answers any other with 404, and CloudFront forwards the path unchanged.
 
-`HEXFALL_MATCH_SERVER_SECURE` accepts only `true` or `false`; the path must start with `/` and contain no whitespace, `?` or `#` (the same rule as the client). Leave these variables unset to keep the local-server defaults (`ws://localhost:7777`).
+`HEXFALL_MATCH_SERVER_SECURE` accepts only `true` or `false`; the path must start with `/` and contain no whitespace, control characters, `?` or `#` (the same rule as the client). Leave these variables unset to keep the local-server defaults (`ws://localhost:7777`).
 
 `deploy_webgl.py` stays S3 and CloudFront only: it never builds or pushes the image.
 

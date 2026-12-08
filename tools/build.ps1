@@ -13,6 +13,10 @@
   The Unity editor must be closed for this project. Set UNITY_EDITOR to override
   the editor path (default: Unity Hub install matching ProjectVersion.txt).
 
+  LinuxServer also writes build-commit.txt (the full HEAD commit) next to the binary
+  after a successful build, and removes an old one before building.
+  tools/publish_server_image.py refuses a build without it or made from another commit.
+
   NOTE: a batch build dirties some tracked settings files (URP assets,
   ProjectSettings.asset) and creates game/Data. The script does not restore them;
   see docs/BUILD.md for the restore command.
@@ -88,11 +92,28 @@ if ((Test-Path $lockfile) -and (Get-Process -Name 'Unity' -ErrorAction SilentlyC
 
 New-Item -ItemType Directory -Force -Path $buildsDir | Out-Null
 
+# The commit stamp (LinuxServer only) lets the image publish prove the build comes from HEAD.
+$stampPath = $null
+if ($Target -eq 'LinuxServer') {
+    $relative = if ($OutputPath) { $OutputPath } else { 'Builds/LinuxServer/HexFallServer.x86_64' }
+    $binaryPath = if ([System.IO.Path]::IsPathRooted($relative)) { $relative } else { Join-Path $project $relative }
+    $stampPath = Join-Path (Split-Path -Parent $binaryPath) 'build-commit.txt'
+    Remove-Item -LiteralPath $stampPath -Force -ErrorAction SilentlyContinue
+}
+
 Write-Host "Building $Target with Unity $version (log: $log) ..."
 $process = Start-Process -FilePath $unity -ArgumentList $unityArgs -Wait -PassThru -NoNewWindow
 $exitCode = $process.ExitCode
 
 if (Test-Path $log) {
     Select-String -Path $log -Pattern 'HEXFALL_BUILD_RESULT' | Select-Object -Last 1 | ForEach-Object { Write-Host $_.Line }
+}
+
+if ($stampPath -and $exitCode -eq 0) {
+    $commit = (& git -C $repoRoot rev-parse HEAD).Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $commit) { throw 'Could not read HEAD to stamp the build (git rev-parse failed).' }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $stampPath) | Out-Null
+    [System.IO.File]::WriteAllText($stampPath, "$commit`n")
+    Write-Host "Stamped $stampPath with $commit"
 }
 exit $exitCode

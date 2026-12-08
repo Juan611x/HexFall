@@ -270,10 +270,15 @@ class MatchServerSecurePathTests(unittest.TestCase):
         self.assertIn("HEXFALL_MATCH_SERVER_PATH", str(caught.exception))
 
     def test_path_rejects_whitespace_control_query_and_fragment(self):
-        for bad in ("/a b", "/a	b", "/ab", "/match?x=1", "/match#top"):
+        for bad in ("/a b", "/a\tb", "/a\x01b", "/a\x7fb", "/match?x=1", "/match#top"):
             with self.subTest(path=bad):
                 with self.assertRaises(d.DeployError):
                     self.match_server(path=bad)
+
+    def test_the_path_error_names_control_characters(self):
+        with self.assertRaises(d.DeployError) as caught:
+            self.match_server(path="/a b")
+        self.assertIn("control characters", str(caught.exception))
 
     def test_root_path_is_valid(self):
         self.assertEqual(self.match_server(path="/"), {"path": "/"})

@@ -167,7 +167,7 @@ def _match_server(env):
     if path:
         if not _valid_match_path(path):
             raise DeployError(
-                f"HEXFALL_MATCH_SERVER_PATH must start with '/' and have no whitespace, '?' or '#', got '{path}'."
+                f"HEXFALL_MATCH_SERVER_PATH must start with '/' and have no whitespace, control characters, '?' or '#', got {path!r}."
             )
         section["path"] = path
     return section

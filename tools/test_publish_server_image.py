@@ -8,12 +8,13 @@ import publish_server_image as p
 REPO = "123456789012.dkr.ecr.eu-west-1.amazonaws.com/hexfall-dev-server"
 REGISTRY = "123456789012.dkr.ecr.eu-west-1.amazonaws.com"
 SHA = "abc123def456"
+FULL_SHA = SHA + "0123456789abcdef0123456789ab"[:28]
 
 
 class FakeRunner:
     """Records every command; answers the git and aws queries the script makes."""
 
-    def __init__(self, dirty="", sha=SHA, password="s3cret-token", fail_on=None):
+    def __init__(self, dirty="", sha=FULL_SHA, password="s3cret-token", fail_on=None):
         self.calls = []
         self.inputs = []
         self.dirty = dirty
@@ -100,6 +101,11 @@ class MainTests(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
         with open(os.path.join(self.dir.name, p.SERVER_BINARY), "wb") as handle:
             handle.write(b"x")
+        self.stamp(FULL_SHA)
+
+    def stamp(self, commit):
+        with open(os.path.join(self.dir.name, p.BUILD_COMMIT_FILE), "w", encoding="ascii") as handle:
+            handle.write(commit + "\n")
 
     def run_main(self, *argv, env=None, runner=None, build_dir=True):
         out, err = io.StringIO(), io.StringIO()
@@ -126,10 +132,11 @@ class MainTests(unittest.TestCase):
             self.assertNotIn("s3cret-token", " ".join(command))
         self.assertNotIn("s3cret-token", out + err)
 
-    def test_tag_defaults_to_the_short_git_sha_and_is_a_twelve_character_request(self):
+    def test_tag_defaults_to_the_first_twelve_characters_of_head(self):
         _, runner, out, _ = self.run_main("--repository-url", REPO)
-        self.assertIn(["git", "-C", p.REPO_ROOT, "rev-parse", "--short=12", "HEAD"], runner.calls)
+        self.assertIn(["git", "-C", p.REPO_ROOT, "rev-parse", "HEAD"], runner.calls)
         self.assertIn(f"{REPO}:{SHA}", out)
+        self.assertEqual(len(SHA), 12)
 
     def test_explicit_tag_wins(self):
         _, runner, out, _ = self.run_main("--repository-url", REPO, "--tag", "v7")
@@ -138,7 +145,7 @@ class MainTests(unittest.TestCase):
     def test_prints_the_image_uri_and_the_terraform_follow_up(self):
         _, _, out, _ = self.run_main("--repository-url", REPO)
         self.assertIn(f"Image: {REPO}:{SHA}", out)
-        self.assertIn(f"terraform apply -var server_image_tag={SHA}", out)
+        self.assertIn(f"terraform -chdir=infra/envs/dev apply -var server_image_tag={SHA}", out)
 
     def test_region_comes_from_the_url_unless_overridden(self):
         _, runner, _, _ = self.run_main("--repository-url", REPO)
@@ -179,6 +186,54 @@ class MainTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(len(runner.named("docker", "push")), 1)
 
+    def test_allow_dirty_without_a_tag_never_reuses_the_clean_sha_tag(self):
+        runner = FakeRunner(dirty=" M tools/build.ps1\n")
+        code, runner, out, _ = self.run_main("--repository-url", REPO, "--allow-dirty", runner=runner)
+        self.assertEqual(code, 0)
+        self.assertEqual(runner.named("docker", "push")[0][-1], f"{REPO}:{SHA}-dirty")
+        self.assertIn(f"server_image_tag={SHA}-dirty", out)
+
+    def test_allow_dirty_on_a_clean_tree_keeps_the_plain_tag(self):
+        _, runner, _, _ = self.run_main("--repository-url", REPO, "--allow-dirty")
+        self.assertEqual(runner.named("docker", "push")[0][-1], f"{REPO}:{SHA}")
+
+    def test_an_explicit_tag_is_kept_even_with_allow_dirty(self):
+        runner = FakeRunner(dirty=" M x\n")
+        _, runner, _, _ = self.run_main("--repository-url", REPO, "--allow-dirty", "--tag", "v7", runner=runner)
+        self.assertEqual(runner.named("docker", "push")[0][-1], f"{REPO}:v7")
+
+    def test_a_build_without_a_commit_stamp_is_refused(self):
+        os.remove(os.path.join(self.dir.name, p.BUILD_COMMIT_FILE))
+        code, runner, _, err = self.run_main("--repository-url", REPO)
+        self.assertNotEqual(code, 0)
+        self.assertIn(p.BUILD_COMMIT_FILE, err)
+        self.assertIn("build.ps1 -Target LinuxServer", err)
+        self.assertEqual(runner.named("docker"), [])
+        self.assertEqual(runner.named("aws"), [])
+
+    def test_a_build_from_another_commit_is_refused_with_both_commits_named(self):
+        self.stamp("f" * 40)
+        code, runner, _, err = self.run_main("--repository-url", REPO)
+        self.assertNotEqual(code, 0)
+        self.assertIn("f" * 12, err)
+        self.assertIn(SHA, err)
+        self.assertIn("build.ps1 -Target LinuxServer", err)
+        self.assertEqual(runner.named("docker"), [])
+
+    def test_a_stale_build_is_refused_even_with_allow_dirty_and_dry_run(self):
+        self.stamp("f" * 40)
+        for extra in (["--allow-dirty"], ["--dry-run"]):
+            with self.subTest(extra=extra):
+                code, runner, _, _ = self.run_main("--repository-url", REPO, *extra)
+                self.assertNotEqual(code, 0)
+                self.assertEqual(runner.named("docker"), [])
+
+    def test_a_blank_stamp_is_refused(self):
+        self.stamp("")
+        code, _, _, err = self.run_main("--repository-url", REPO)
+        self.assertNotEqual(code, 0)
+        self.assertIn(p.BUILD_COMMIT_FILE, err)
+
     def test_a_missing_linux_build_is_refused_before_anything_runs(self):
         os.remove(os.path.join(self.dir.name, p.SERVER_BINARY))
         code, runner, _, err = self.run_main("--repository-url", REPO)
@@ -199,7 +254,7 @@ class MainTests(unittest.TestCase):
         self.assertIn("docker push", out)
         self.assertLess(out.index("docker build"), out.index("docker login"))
         self.assertLess(out.index("docker login"), out.index("docker push"))
-        self.assertIn(f"terraform apply -var server_image_tag={SHA}", out)
+        self.assertIn(f"terraform -chdir=infra/envs/dev apply -var server_image_tag={SHA}", out)
 
     def test_a_failing_command_stops_the_publish(self):
         runner = FakeRunner(fail_on=["docker", "build"])

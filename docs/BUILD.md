@@ -129,7 +129,7 @@ Add `-OutputPath <path>` to change the output file (passed to Unity as `-buildOu
 
 ### Container image (Linux server)
 
-`server/Dockerfile` packages `game/Builds/LinuxServer` as a Debian-slim image that runs `HexFallServer.x86_64 -port 7777 -wsPath /match -logFile -` as a non-root user. `tools/publish_server_image.py` builds and pushes it to ECR; see [DEPLOY.md, Match server](DEPLOY.md#match-server-layer-2).
+`server/Dockerfile` packages `game/Builds/LinuxServer` as a Debian-slim image that runs `HexFallServer.x86_64 -port 7777 -wsPath /match -logFile -` as a non-root user. `tools/publish_server_image.py` builds and pushes it to ECR; see [DEPLOY.md, Match server](DEPLOY.md#match-server-layer-2). A successful `-Target LinuxServer` build also writes `build-commit.txt` (the HEAD commit) next to the binary; the publish script refuses a build whose stamp is missing or differs from HEAD, so rebuild after committing.
 
 ### Run the server
 
