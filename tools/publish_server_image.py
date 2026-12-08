@@ -1,0 +1,168 @@
+"""Build the match server image and push it to ECR with an immutable tag.
+
+Usage:
+  python tools/publish_server_image.py --repository-url <ecr-repo-url> [--tag <tag>] \
+      [--profile <aws-profile>] [--region <region>] [--build-dir game/Builds/LinuxServer] \
+      [--allow-dirty] [--dry-run]
+
+The repository URL is the Terraform output `server_repository_url`; it can also come
+from HEXFALL_SERVER_REPOSITORY_URL. The region is the one in the URL (override with
+--region); the profile defaults to AWS_PROFILE.
+
+The tag defaults to the short git SHA (12 characters), so it identifies the code the image
+was built from; a working tree with uncommitted changes is refused unless --allow-dirty.
+Build the Linux server first: `powershell -File tools/build.ps1 -Target LinuxServer`.
+
+The image is built from server/Dockerfile with the Linux build folder as the Docker build
+context. The ECR password is requested from the AWS CLI and handed to `docker login`
+through stdin; it is never part of a command line and never printed. The script ends by
+printing the follow-up `terraform apply -var server_image_tag=<tag>`.
+
+Planning is pure (functions returning commands); only run_command touches the outside
+world, so everything else is unit-tested without Docker or AWS.
+"""
+import argparse
+import os
+import re
+import shlex
+import subprocess
+import sys
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DOCKERFILE = os.path.join(REPO_ROOT, "server", "Dockerfile")
+DEFAULT_BUILD_DIR = os.path.join(REPO_ROOT, "game", "Builds", "LinuxServer")
+SERVER_BINARY = "HexFallServer.x86_64"
+PLATFORM = "linux/amd64"  # Fargate tasks run on x86_64 here
+
+_REPOSITORY_URL = re.compile(
+    r"^(?P<registry>(?P<account>\d{12})\.dkr\.ecr\.(?P<region>[a-z0-9-]+)\.amazonaws\.com(?:\.cn)?)/(?P<name>[a-z0-9][a-z0-9._/-]*)$"
+)
+_TAG = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$")
+
+
+class PublishError(Exception):
+    """A problem the user can fix; printed without a traceback."""
+
+
+class CommandFailed(PublishError):
+    def __init__(self, command, returncode, stderr):
+        super().__init__(
+            f"Command failed ({returncode}): {' '.join(command)}\n{stderr}".rstrip()
+        )
+        self.command = command
+
+
+def parse_repository_url(url):
+    """(registry host, repository name, region) of an ECR repository URL."""
+    match = _REPOSITORY_URL.match(url or "")
+    if not match:
+        raise PublishError(
+            f"'{url}' is not an ECR repository URL "
+            "(expected <account>.dkr.ecr.<region>.amazonaws.com/<name>, without scheme or tag)."
+        )
+    return match["registry"], match["name"], match["region"]
+
+
+def validate_tag(tag):
+    if not _TAG.match(tag or ""):
+        raise PublishError(f"'{tag}' is not a valid Docker tag (letters, digits, '_', '.', '-'; max 128).")
+
+
+def build_command(dockerfile, context, image):
+    return ["docker", "build", "--platform", PLATFORM, "-f", dockerfile, "-t", image, context]
+
+
+def password_command(region, profile):
+    command = ["aws", "ecr", "get-login-password", "--region", region]
+    if profile:
+        command += ["--profile", profile]
+    return command
+
+
+def login_command(registry):
+    return ["docker", "login", "--username", "AWS", "--password-stdin", registry]
+
+
+def push_command(image):
+    return ["docker", "push", image]
+
+
+def run_command(command, input_text=None):
+    """Run a command and return its stdout. Raises CommandFailed on a non-zero exit."""
+    result = subprocess.run(command, input=input_text, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise CommandFailed(command, result.returncode, result.stderr.strip())
+    return result.stdout
+
+
+def _parse_args(argv, env):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--repository-url", default=env.get("HEXFALL_SERVER_REPOSITORY_URL"))
+    parser.add_argument("--region", help="default: the region in the repository URL")
+    parser.add_argument("--profile", default=env.get("AWS_PROFILE"))
+    parser.add_argument("--tag", help="default: the short git SHA of HEAD")
+    parser.add_argument("--build-dir", default=DEFAULT_BUILD_DIR)
+    parser.add_argument("--allow-dirty", action="store_true",
+                        help="publish even with uncommitted changes (the tag then does not identify the code)")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="print the docker and aws commands without running them")
+    return parser.parse_args(argv)
+
+
+def publish(args, runner, out):
+    if not args.repository_url:
+        raise PublishError(
+            "Missing repository: pass --repository-url or set HEXFALL_SERVER_REPOSITORY_URL "
+            "(the Terraform output server_repository_url)."
+        )
+    registry, name, url_region = parse_repository_url(args.repository_url)
+    # AWS_REGION is deliberately not read: the registry lives in the URL's region and a stray variable would break the login.
+    region = args.region or url_region
+    if not os.path.isfile(os.path.join(args.build_dir, SERVER_BINARY)):
+        raise PublishError(
+            f"{SERVER_BINARY} not found in {args.build_dir}. "
+            "Build it first: powershell -File tools/build.ps1 -Target LinuxServer"
+        )
+
+    git = ["git", "-C", REPO_ROOT]
+    if not args.allow_dirty and runner(git + ["status", "--porcelain"]).strip():
+        raise PublishError(
+            "The working tree has uncommitted changes, so the tag would not identify the code. "
+            "Commit them or pass --allow-dirty."
+        )
+    tag = args.tag or runner(git + ["rev-parse", "--short=12", "HEAD"]).strip()
+    validate_tag(tag)
+    image = f"{args.repository_url}:{tag}"
+
+    build = build_command(DOCKERFILE, args.build_dir, image)
+    password = password_command(region, args.profile)
+    login = login_command(registry)
+    push = push_command(image)
+
+    if args.dry_run:
+        out.write(shlex.join(build) + "\n")
+        out.write(f"{shlex.join(password)} | {shlex.join(login)}\n")
+        out.write(shlex.join(push) + "\n")
+    else:
+        runner(build)
+        runner(login, input_text=runner(password).strip())
+        runner(push)
+
+    out.write(f"Image: {image}\n")
+    out.write(f"Next: terraform apply -var server_image_tag={tag}\n")
+
+
+def main(argv=None, env=None, runner=run_command, out=None, err=None):
+    env = os.environ if env is None else env
+    out = out or sys.stdout
+    err = err or sys.stderr
+    try:
+        publish(_parse_args(argv, env), runner, out)
+    except PublishError as error:
+        err.write(f"error: {error}\n")
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

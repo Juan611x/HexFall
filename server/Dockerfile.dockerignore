@@ -1,0 +1,4 @@
+# Applies to the build context (the Linux server build folder) when building with -f server/Dockerfile.
+*_DoNotShip
+*.log
+*.pdb

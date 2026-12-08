@@ -127,6 +127,10 @@ powershell -File tools/build.ps1 -Target LinuxServer     # game/Builds/LinuxServ
 
 Add `-OutputPath <path>` to change the output file (passed to Unity as `-buildOutput`). The script maps each target to its entry point and Unity arguments (`-buildTarget Win64` or `Linux64`, and `-standaloneBuildSubtarget Server` for the dedicated servers, `Player` for the client); `-DryRun` shows them. Each target writes its own log under `game/Builds/`. The editor exits with 0 on success and 1 otherwise, and the script returns that code. (The batch-mode builds are not run yet: the editor was open while this script was written, so only `-DryRun` was verified; the builds were verified from the editor menu code path.)
 
+### Container image (Linux server)
+
+`server/Dockerfile` packages `game/Builds/LinuxServer` as a Debian-slim image that runs `HexFallServer.x86_64 -port 7777 -wsPath /match -logFile -` as a non-root user. `tools/publish_server_image.py` builds and pushes it to ECR; see [DEPLOY.md, Match server](DEPLOY.md#match-server-layer-2).
+
 ### Run the server
 
 ```powershell
