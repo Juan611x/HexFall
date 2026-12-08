@@ -15,6 +15,11 @@ Terraform owns the infrastructure only. Files are uploaded by `tools/deploy_webg
 | `force_destroy` | bool | `false` | Let `terraform destroy` delete a non-empty bucket. |
 | `default_root_object` | string | `index.html` | Object served for the bare URL. |
 | `tags` | map(string) | `{}` | Extra tags. |
+| `enable_match_server` | bool | `false` | Add the match server origin and the `/match` behavior. Off: the distribution is exactly the client-only site. |
+| `match_server_origin_domain` | string | `null` | ALB DNS name (HTTP on port 80). Required when `enable_match_server` is true. |
+| `match_server_path_pattern` | string | `/match` | Path routed to the match server; must equal the server's `-wsPath`. |
+
+With the match server on, the path goes to the ALB with `https-only`, `GET/HEAD/OPTIONS`, the managed `CachingDisabled` cache policy and the managed `AllViewer` origin request policy (AWS's WebSocket guide asks for all viewer headers, or at least `Sec-WebSocket-Key` and `Sec-WebSocket-Version`, to reach the origin).
 
 ## Outputs
 

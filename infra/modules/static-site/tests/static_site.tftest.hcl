@@ -215,3 +215,88 @@ run "bucket_policy_only_trusts_this_distribution" {
     error_message = "url output must be https://<domain>."
   }
 }
+
+run "no_match_server_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(aws_cloudfront_distribution.client.origin) == 1
+    error_message = "Without the match server the distribution keeps its single S3 origin."
+  }
+
+  assert {
+    condition     = length(aws_cloudfront_distribution.client.ordered_cache_behavior) == 0
+    error_message = "Without the match server there is no extra cache behavior."
+  }
+}
+
+run "match_server_gets_its_own_origin_and_behavior" {
+  command = apply
+
+  variables {
+    enable_match_server        = true
+    match_server_origin_domain = "hexfall-dev-server-123.eu-west-1.elb.amazonaws.com"
+  }
+
+  assert {
+    condition     = length(aws_cloudfront_distribution.client.origin) == 2
+    error_message = "The match server must be a second origin."
+  }
+
+  assert {
+    condition     = one([for o in aws_cloudfront_distribution.client.origin : o if o.origin_id == "match-server"]).domain_name == "hexfall-dev-server-123.eu-west-1.elb.amazonaws.com"
+    error_message = "The second origin must be the ALB."
+  }
+
+  assert {
+    condition     = one([for o in aws_cloudfront_distribution.client.origin : o if o.origin_id == "match-server"]).custom_origin_config[0].origin_protocol_policy == "http-only"
+    error_message = "CloudFront reaches the ALB over plain HTTP."
+  }
+
+  assert {
+    condition     = one(aws_cloudfront_distribution.client.ordered_cache_behavior).path_pattern == "/match"
+    error_message = "Only /match must go to the match server."
+  }
+
+  assert {
+    condition     = one(aws_cloudfront_distribution.client.ordered_cache_behavior).viewer_protocol_policy == "https-only"
+    error_message = "The WebSocket must be wss:// only."
+  }
+
+  assert {
+    condition     = one(aws_cloudfront_distribution.client.ordered_cache_behavior).cache_policy_id == data.aws_cloudfront_cache_policy.caching_disabled[0].id
+    error_message = "Caching must be disabled on the match server route."
+  }
+
+  assert {
+    condition     = one(aws_cloudfront_distribution.client.ordered_cache_behavior).origin_request_policy_id == data.aws_cloudfront_origin_request_policy.all_viewer[0].id
+    error_message = "All viewer headers (Sec-WebSocket-*) must reach the origin."
+  }
+
+  assert {
+    condition     = aws_cloudfront_distribution.client.default_cache_behavior[0].target_origin_id == "s3-client"
+    error_message = "Everything else still goes to the bucket."
+  }
+}
+
+run "match_server_needs_an_origin_domain" {
+  command = plan
+
+  variables {
+    enable_match_server = true
+  }
+
+  expect_failures = [aws_cloudfront_distribution.client]
+}
+
+run "path_pattern_must_be_rooted" {
+  command = plan
+
+  variables {
+    enable_match_server        = true
+    match_server_origin_domain = "x.elb.amazonaws.com"
+    match_server_path_pattern  = "match"
+  }
+
+  expect_failures = [var.match_server_path_pattern]
+}

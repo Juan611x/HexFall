@@ -7,6 +7,23 @@ data "aws_cloudfront_cache_policy" "caching_optimized" {
 
 locals {
   bucket_name = "${var.project}-${var.environment}-client-${data.aws_caller_identity.current.account_id}"
+
+  # A separate flag, not "domain != null": the ALB name is unknown until it exists, and count and
+  # for_each cannot depend on an unknown value.
+  has_match_server = var.enable_match_server
+}
+
+# Managed policies for the optional match server route, looked up only when it is enabled.
+data "aws_cloudfront_cache_policy" "caching_disabled" {
+  count = local.has_match_server ? 1 : 0
+  name  = "Managed-CachingDisabled"
+}
+
+# AllViewer forwards every viewer header, including the Sec-WebSocket-* handshake headers that
+# CloudFront's WebSocket guide says must reach the origin. Host is forwarded too; the ALB ignores it.
+data "aws_cloudfront_origin_request_policy" "all_viewer" {
+  count = local.has_match_server ? 1 : 0
+  name  = "Managed-AllViewer"
 }
 
 # ---------------------------------------------------------------------------
@@ -81,6 +98,41 @@ resource "aws_cloudfront_distribution" "client" {
     origin_access_control_id = aws_cloudfront_origin_access_control.client.id
   }
 
+  # Optional: the dedicated match server (ALB) behind the same distribution, so the browser reaches
+  # it over wss:// on the page's own host with CloudFront's certificate.
+  dynamic "origin" {
+    for_each = local.has_match_server ? [1] : []
+
+    content {
+      origin_id   = "match-server"
+      domain_name = var.match_server_origin_domain
+
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "http-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+      }
+    }
+  }
+
+  # Only this exact path is routed to the server. A longer pattern (for example /match/*) belongs to
+  # the layer 3 per-match paths and is added with them.
+  dynamic "ordered_cache_behavior" {
+    for_each = local.has_match_server ? [1] : []
+
+    content {
+      path_pattern             = var.match_server_path_pattern
+      target_origin_id         = "match-server"
+      viewer_protocol_policy   = "https-only"
+      allowed_methods          = ["GET", "HEAD", "OPTIONS"]
+      cached_methods           = ["GET", "HEAD"]
+      cache_policy_id          = data.aws_cloudfront_cache_policy.caching_disabled[0].id
+      origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer[0].id
+      compress                 = false
+    }
+  }
+
   default_cache_behavior {
     target_origin_id       = "s3-client"
     viewer_protocol_policy = "redirect-to-https"
@@ -90,6 +142,13 @@ resource "aws_cloudfront_distribution" "client" {
     # Unity ships Brotli files with their own Content-Encoding; CloudFront
     # must not try to compress them again.
     compress = false
+  }
+
+  lifecycle {
+    precondition {
+      condition     = !var.enable_match_server || var.match_server_origin_domain != null
+      error_message = "match_server_origin_domain is required when enable_match_server is true."
+    }
   }
 
   restrictions {

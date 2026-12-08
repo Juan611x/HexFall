@@ -217,7 +217,7 @@ Unity writes debug folders ending in `_DoNotShip` (for example Burst symbols) in
 
 ## Match server (layer 2)
 
-The dedicated match server runs as a container on AWS Fargate behind an ALB. The browser reaches it over WSS through the same CloudFront distribution as the client (the `/match*` behavior), so there is no custom domain and no extra certificate. Terraform owns the infrastructure and the task definition; the image is published separately and Terraform is told which tag to run.
+The dedicated match server runs as a container on AWS Fargate behind an ALB. The browser reaches it over WSS through the same CloudFront distribution as the client (a `/match` behavior that forwards to the ALB), so there is no custom domain and no extra certificate. Terraform owns the infrastructure and the task definition; the image is published separately and Terraform is told which tag to run.
 
 **Prerequisites**: Docker Desktop running, the **Linux Dedicated Server Build Support** module for the editor ([BUILD.md](BUILD.md#container-image-linux-server)), and an AWS CLI profile with ECR access (`commit-lab` below).
 
@@ -237,7 +237,7 @@ terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha>
 
 # 4. Build the client and publish it, pointing it at the CloudFront domain
 powershell -File tools/build.ps1 -Target WebGL
-$env:HEXFALL_MATCH_SERVER_ADDRESS = "<client_domain>"   # the dxxxx.cloudfront.net host, no scheme
+$env:HEXFALL_MATCH_SERVER_ADDRESS = "<match_server_address>"   # the dxxxx.cloudfront.net host, no scheme: terraform output -raw match_server_address
 $env:HEXFALL_MATCH_SERVER_PORT = "443"
 $env:HEXFALL_MATCH_SERVER_SECURE = "true"
 $env:HEXFALL_MATCH_SERVER_PATH = "/match"
@@ -251,7 +251,7 @@ python tools/publish_server_image.py --repository-url <server_repository_url> --
 # 3.
 terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha>
 # 4. (after building the client)
-export HEXFALL_MATCH_SERVER_ADDRESS=<client_domain> HEXFALL_MATCH_SERVER_PORT=443
+export HEXFALL_MATCH_SERVER_ADDRESS=<match_server_address> HEXFALL_MATCH_SERVER_PORT=443
 export HEXFALL_MATCH_SERVER_SECURE=true HEXFALL_MATCH_SERVER_PATH=/match
 python tools/deploy_webgl.py --build-dir game/Builds/WebGL --bucket <bucket_name> --distribution-id <distribution_id>
 ```
@@ -290,7 +290,30 @@ Then stop it (Ctrl+C) and push with step 2.
 
 The image is pushed before `terraform apply` so the task definition never points at a tag that does not exist, and the client is published last so no visitor is sent to a server that is not running yet.
 
-**Terraform outputs**: `server_repository_url` (ECR repository, input of step 2; added with the `game-server` module in T4) and the static-site module's existing `distribution_domain_name` (the host for `HEXFALL_MATCH_SERVER_ADDRESS`, exposed by the dev environment as `client_domain` or similar; check `terraform output`), `bucket_name` and `distribution_id`. The server variable `server_image_tag` is also added in T4. Until then the Terraform parts of this section describe the target setup.
+**First time (bootstrap order).** The ECR repository must exist before an image can be pushed, and the task definition must not name an image that is not there. So `server_image_tag` defaults to empty: with it empty the apply creates the repository, the ALB, the target group, the cluster, the log group and the CloudFront route, but no task definition and no service.
+
+1. `terraform -chdir=infra/envs/dev apply` (empty tag; also adds the `/match` behavior to the distribution, which takes a few minutes to deploy).
+2. `terraform -chdir=infra/envs/dev output -raw server_repository_url`, then build and push the image (steps 1 and 2 above).
+3. `terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha> -var server_desired_count=1` creates the service and starts one task.
+
+**Run and stop.** The service exists only while a tag is given, and `server_desired_count` (default 0) decides whether a task runs:
+
+```bash
+# start (or roll to a new image)
+terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha> -var server_desired_count=1
+# stop paying for the task, keep everything else
+terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha> -var server_desired_count=0
+```
+
+Pass the same tag when stopping: omitting it removes the service and the task definition (also fine, the next apply recreates them). Variables do not persist between runs, so repeat both on every apply, or put them in a git-ignored `terraform.tfvars`.
+
+**Cost.** The ALB bills by the hour for as long as it exists, running task or not (a few dollars a month in `eu-west-1`); a running 1 vCPU / 2 GiB Fargate task bills per second on top. `terraform destroy` removes everything, including the ECR repository with its images (`force_delete` is on in dev).
+
+**Terraform outputs** (`terraform -chdir=infra/envs/dev output`): `server_repository_url` (ECR repository, input of `publish_server_image.py`), `match_server_address` (the CloudFront host for `HEXFALL_MATCH_SERVER_ADDRESS`; the same value as `distribution_domain_name`), `alb_dns_name` (the ALB itself; it only answers requests that come through CloudFront), `server_cluster_name` and `server_service_name` (empty until a tag is applied), plus the existing `bucket_name` and `distribution_id`.
+
+**Routing.** The viewer connects to `wss://<match_server_address>/match`. CloudFront matches the `/match` path (the path without any query string) to the ALB origin, caching disabled and every viewer header forwarded (the `AllViewer` managed policy, which AWS names for WebSocket so the `Sec-WebSocket-*` headers reach the server), HTTPS only. The ALB accepts port 80 only from the CloudFront origin-facing address list and forwards `/match` to the task on 7777; anything else gets 404. The ALB idle timeout is 3600 seconds, but CloudFront closes a WebSocket that stays silent for its own idle limit, so a quiet match depends on game traffic or heartbeats (check this in the browser test).
+
+**Lab risks to check on the first apply.** Creating the first ALB in an account also creates the `AWSServiceRoleForElasticLoadBalancing` service-linked role, and the lab only allows service-linked roles for ECS and EFS; if the apply fails on it, ask the lab admins (or check with `aws iam get-role --role-name AWSServiceRoleForElasticLoadBalancing`). The task execution role is created by Terraform as `student-hexfall-dev-server-exec` with `StudentBoundary`; if the boundary denies the ECR or CloudWatch Logs actions the role needs, the task fails to start with an `AccessDenied` in its stopped reason. The ECR repository has immutable tags: pushing a tag that already exists fails, so each build needs a new commit (or an explicit new `--tag`).
 
 **One value must match on both sides**: the container's `-wsPath` (default `/match`, set in `server/Dockerfile`) must equal `HEXFALL_MATCH_SERVER_PATH` (`matchServer.path` in `config.json`). The server compares the path exactly and answers any other with 404, and CloudFront forwards the path unchanged.
 
