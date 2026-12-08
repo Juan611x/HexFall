@@ -12,23 +12,11 @@ namespace HexFall.Editor.Build
     public static class WebGLBuildConfig
     {
         public const string DefaultOutputPath = "Builds/WebGL";
-        public const string OutputArgument = "-buildOutput";
+        public const string OutputArgument = BuildArguments.OutputArgument;
 
         public static string ResolveOutputPath(string[] commandLineArgs)
         {
-            if (commandLineArgs == null)
-            {
-                return DefaultOutputPath;
-            }
-
-            var index = Array.IndexOf(commandLineArgs, OutputArgument);
-            if (index < 0 || index + 1 >= commandLineArgs.Length)
-            {
-                return DefaultOutputPath;
-            }
-
-            var value = commandLineArgs[index + 1];
-            return string.IsNullOrWhiteSpace(value) ? DefaultOutputPath : value;
+            return BuildArguments.ResolveOutputPath(commandLineArgs, DefaultOutputPath);
         }
 
         public static BuildPlayerOptions CreateOptions(string[] scenes, string outputPath)
