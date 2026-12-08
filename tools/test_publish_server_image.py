@@ -7,8 +7,9 @@ import publish_server_image as p
 
 REPO = "123456789012.dkr.ecr.eu-west-1.amazonaws.com/hexfall-dev-server"
 REGISTRY = "123456789012.dkr.ecr.eu-west-1.amazonaws.com"
-SHA = "abc123def456"
-FULL_SHA = SHA + "0123456789abcdef0123456789ab"[:28]
+FULL_SHA = "abc123def4560123456789abcdef0123456789ab"
+assert len(FULL_SHA) == 40
+SHA = FULL_SHA[:12]
 
 
 class FakeRunner:
@@ -103,9 +104,9 @@ class MainTests(unittest.TestCase):
             handle.write(b"x")
         self.stamp(FULL_SHA)
 
-    def stamp(self, commit):
+    def stamp(self, commit, dirty=False):
         with open(os.path.join(self.dir.name, p.BUILD_COMMIT_FILE), "w", encoding="ascii") as handle:
-            handle.write(commit + "\n")
+            handle.write(commit + "\n" + ("dirty\n" if dirty else ""))
 
     def run_main(self, *argv, env=None, runner=None, build_dir=True):
         out, err = io.StringIO(), io.StringIO()
@@ -136,7 +137,7 @@ class MainTests(unittest.TestCase):
         _, runner, out, _ = self.run_main("--repository-url", REPO)
         self.assertIn(["git", "-C", p.REPO_ROOT, "rev-parse", "HEAD"], runner.calls)
         self.assertIn(f"{REPO}:{SHA}", out)
-        self.assertEqual(len(SHA), 12)
+        self.assertEqual(runner.named("docker", "push")[0][-1], f"{REPO}:{FULL_SHA[:12]}")
 
     def test_explicit_tag_wins(self):
         _, runner, out, _ = self.run_main("--repository-url", REPO, "--tag", "v7")
@@ -201,6 +202,33 @@ class MainTests(unittest.TestCase):
         runner = FakeRunner(dirty=" M x\n")
         _, runner, _, _ = self.run_main("--repository-url", REPO, "--allow-dirty", "--tag", "v7", runner=runner)
         self.assertEqual(runner.named("docker", "push")[0][-1], f"{REPO}:v7")
+
+    def test_a_build_made_from_a_dirty_tree_is_refused_even_if_the_tree_is_clean_now(self):
+        self.stamp(FULL_SHA, dirty=True)
+        code, runner, _, err = self.run_main("--repository-url", REPO)
+        self.assertNotEqual(code, 0)
+        self.assertIn("uncommitted", err)
+        self.assertIn("--allow-dirty", err)
+        self.assertEqual(runner.named("docker"), [])
+        self.assertEqual(runner.named("aws"), [])
+
+    def test_a_dirty_build_is_refused_on_a_dry_run_too(self):
+        self.stamp(FULL_SHA, dirty=True)
+        code, runner, _, _ = self.run_main("--repository-url", REPO, "--dry-run")
+        self.assertNotEqual(code, 0)
+
+    def test_allow_dirty_publishes_a_dirty_build_under_the_dirty_tag(self):
+        self.stamp(FULL_SHA, dirty=True)
+        code, runner, out, _ = self.run_main("--repository-url", REPO, "--allow-dirty")
+        self.assertEqual(code, 0)
+        self.assertEqual(runner.named("docker", "push")[0][-1], f"{REPO}:{SHA}-dirty")
+        self.assertIn(f"server_image_tag={SHA}-dirty", out)
+
+    def test_a_dirty_build_still_needs_the_matching_commit(self):
+        self.stamp("f" * 40, dirty=True)
+        code, runner, _, err = self.run_main("--repository-url", REPO, "--allow-dirty")
+        self.assertNotEqual(code, 0)
+        self.assertEqual(runner.named("docker"), [])
 
     def test_a_build_without_a_commit_stamp_is_refused(self):
         os.remove(os.path.join(self.dir.name, p.BUILD_COMMIT_FILE))

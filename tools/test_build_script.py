@@ -7,6 +7,7 @@ import unittest
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(TOOLS, "build.ps1")
+BUILD_CONFIG = os.path.join(os.path.dirname(TOOLS), "game", "Assets", "_Project", "Editor", "Build", "StandaloneBuildConfig.cs")
 
 WEBGL = "HexFall.Editor.Build.WebGLBuilder.BuildFromCommandLine"
 STANDALONE = "HexFall.Editor.Build.StandaloneBuilder."
@@ -142,6 +143,12 @@ class BuildCommitStampTests(unittest.TestCase):
         os.makedirs(os.path.join(self.root, "tools"))
         os.makedirs(os.path.join(self.root, "game", "ProjectSettings"))
         shutil.copy(SCRIPT, os.path.join(self.root, "tools", "build.ps1"))
+        # The script reads the default Linux output path from the editor's build config.
+        config_dir = os.path.join(self.root, "game", "Assets", "_Project", "Editor", "Build")
+        os.makedirs(config_dir)
+        shutil.copy(BUILD_CONFIG, os.path.join(config_dir, "StandaloneBuildConfig.cs"))
+        self.fake_unity_dir = tempfile.TemporaryDirectory()  # outside the repo: it must not dirty the tree
+        self.addCleanup(self.fake_unity_dir.cleanup)
         with open(os.path.join(self.root, "game", "ProjectSettings", "ProjectVersion.txt"), "w") as handle:
             handle.write("m_EditorVersion: 6000.0.0f1\n")
         self.git("init", "-q")
@@ -154,16 +161,17 @@ class BuildCommitStampTests(unittest.TestCase):
         return subprocess.run(["git", "-C", self.root, *args], capture_output=True, text=True, check=True).stdout
 
     def fake_unity(self, exit_code):
-        path = os.path.join(self.root, f"unity{exit_code}.cmd")
+        path = os.path.join(self.fake_unity_dir.name, f"unity{exit_code}.cmd")
         with open(path, "w") as handle:
             handle.write(f"@exit /b {exit_code}\r\n")
         return path
 
-    def build(self, target, exit_code, *extra):
+    def build(self, target, exit_code, *extra, output=True):
         env = dict(os.environ, UNITY_EDITOR=self.fake_unity(exit_code))
+        output_args = ["-OutputPath", self.output] if output else []
         return subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-File", os.path.join(self.root, "tools", "build.ps1"),
-             "-Target", target, "-OutputPath", self.output, *extra],
+             "-Target", target, *output_args, *extra],
             capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120, env=env,
         )
 
@@ -171,14 +179,35 @@ class BuildCommitStampTests(unittest.TestCase):
     def stamp(self):
         return os.path.join(os.path.dirname(self.output), "build-commit.txt")
 
-    def read_stamp(self):
-        with open(self.stamp, encoding="ascii") as handle:
-            return handle.read().strip()
+    def read_stamp(self, path=None):
+        with open(path or self.stamp, encoding="ascii") as handle:
+            return handle.read().split()
 
     def test_a_successful_linux_build_stamps_the_head_commit_next_to_the_binary(self):
         result = self.build("LinuxServer", 0)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(self.read_stamp(), self.head)
+        self.assertEqual(self.read_stamp(), [self.head])
+
+    def test_a_build_from_a_dirty_tree_adds_a_dirty_marker_line(self):
+        with open(os.path.join(self.root, "scratch.txt"), "w") as handle:
+            handle.write("uncommitted")
+        result = self.build("LinuxServer", 0)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.read_stamp(), [self.head, "dirty"])
+
+    def test_the_default_output_folder_comes_from_the_editor_build_config(self):
+        config = os.path.join(self.root, "game", "Assets", "_Project", "Editor", "Build", "StandaloneBuildConfig.cs")
+        with open(config, encoding="utf-8") as handle:
+            text = handle.read()
+        text = text.replace("Builds/LinuxServer/HexFallServer.x86_64", "Builds/Elsewhere/Server.x86_64")
+        with open(config, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "config")
+        result = self.build("LinuxServer", 0, output=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        stamp = os.path.join(self.root, "game", "Builds", "Elsewhere", "build-commit.txt")
+        self.assertEqual(self.read_stamp(stamp), [self.git("rev-parse", "HEAD").strip()])
 
     def test_a_failed_build_leaves_no_stamp_and_removes_an_old_one(self):
         os.makedirs(os.path.dirname(self.output))

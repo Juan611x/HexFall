@@ -13,9 +13,10 @@
   The Unity editor must be closed for this project. Set UNITY_EDITOR to override
   the editor path (default: Unity Hub install matching ProjectVersion.txt).
 
-  LinuxServer also writes build-commit.txt (the full HEAD commit) next to the binary
-  after a successful build, and removes an old one before building.
-  tools/publish_server_image.py refuses a build without it or made from another commit.
+  LinuxServer also writes build-commit.txt next to the binary after a successful build (the
+  full HEAD commit, plus a second line "dirty" when git status listed changes before the build
+  started), and removes an old one before building. tools/publish_server_image.py refuses a
+  build without it, made from another commit, or made from a dirty tree (unless --allow-dirty).
 
   NOTE: a batch build dirties some tracked settings files (URP assets,
   ProjectSettings.asset) and creates game/Data. The script does not restore them;
@@ -92,13 +93,25 @@ if ((Test-Path $lockfile) -and (Get-Process -Name 'Unity' -ErrorAction SilentlyC
 
 New-Item -ItemType Directory -Force -Path $buildsDir | Out-Null
 
-# The commit stamp (LinuxServer only) lets the image publish prove the build comes from HEAD.
+# The commit stamp (LinuxServer only) lets the image publish prove the build comes from HEAD and
+# from a clean tree. Dirty state is read now: the build itself dirties tracked settings files.
 $stampPath = $null
+$stampDirty = $false
 if ($Target -eq 'LinuxServer') {
-    $relative = if ($OutputPath) { $OutputPath } else { 'Builds/LinuxServer/HexFallServer.x86_64' }
+    $relative = $OutputPath
+    if (-not $relative) {
+        # One source of truth for the default output: the constant the Unity builder uses.
+        $configPath = Join-Path $project 'Assets/_Project/Editor/Build/StandaloneBuildConfig.cs'
+        $declared = Select-String -Path $configPath -Pattern 'DefaultLinuxServerOutputPath\s*=\s*"([^"]+)"'
+        if (-not $declared) { throw "Could not read DefaultLinuxServerOutputPath from $configPath." }
+        $relative = $declared.Matches[0].Groups[1].Value
+    }
     $binaryPath = if ([System.IO.Path]::IsPathRooted($relative)) { $relative } else { Join-Path $project $relative }
     $stampPath = Join-Path (Split-Path -Parent $binaryPath) 'build-commit.txt'
     Remove-Item -LiteralPath $stampPath -Force -ErrorAction SilentlyContinue
+    $status = & git -C $repoRoot status --porcelain
+    if ($LASTEXITCODE -ne 0) { throw 'Could not read the git status to stamp the build.' }
+    $stampDirty = [bool]$status
 }
 
 Write-Host "Building $Target with Unity $version (log: $log) ..."
@@ -113,7 +126,9 @@ if ($stampPath -and $exitCode -eq 0) {
     $commit = (& git -C $repoRoot rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0 -or -not $commit) { throw 'Could not read HEAD to stamp the build (git rev-parse failed).' }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $stampPath) | Out-Null
-    [System.IO.File]::WriteAllText($stampPath, "$commit`n")
-    Write-Host "Stamped $stampPath with $commit"
+    $content = "$commit`n"
+    if ($stampDirty) { $content += "dirty`n" }
+    [System.IO.File]::WriteAllText($stampPath, $content)
+    Write-Host "Stamped $stampPath with $commit$(if ($stampDirty) { ' (dirty tree)' })"
 }
 exit $exitCode

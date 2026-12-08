@@ -10,12 +10,14 @@ from HEXFALL_SERVER_REPOSITORY_URL. The region is the one in the URL (override w
 --region); the profile defaults to AWS_PROFILE.
 
 The tag defaults to the short git SHA (12 characters), so it identifies the code the image
-was built from; a working tree with uncommitted changes is refused unless --allow-dirty, and
-then the default tag gets a "-dirty" suffix so it never reuses the clean tag of that commit.
+was built from; a working tree with uncommitted changes (now or when the build ran) is refused
+unless --allow-dirty, and then the default tag gets a "-dirty" suffix so it never reuses the clean tag of that commit.
 Build the Linux server first: `powershell -File tools/build.ps1 -Target LinuxServer`. That
-script writes build-commit.txt (the HEAD commit) into the build folder; the publish refuses a
-build without it or made from another commit, so the image always matches HEAD. There is no
-override: rebuild after committing.
+script writes build-commit.txt (the HEAD commit, plus a "dirty" line when the tree had
+uncommitted changes at build time) into the build folder; the publish refuses a build without it
+or made from another commit, so the image always matches HEAD. A dirty build is refused unless
+--allow-dirty, and is then tagged -dirty like a dirty tree. There is no override for a stale
+build: rebuild after committing.
 
 The image is built from server/Dockerfile with the Linux build folder as the Docker build
 context. The ECR password is requested from the AWS CLI and handed to `docker login`
@@ -70,22 +72,27 @@ def parse_repository_url(url):
 
 
 def check_build_commit(build_dir, head):
-    """Refuse a Linux build that was not made from the commit being published."""
+    """Refuse a Linux build that was not made from the commit being published.
+
+    Returns True when the build was made from a dirty tree (the stamp's second line is "dirty").
+    """
     stamp_path = os.path.join(build_dir, BUILD_COMMIT_FILE)
     try:
         with open(stamp_path, encoding="ascii") as handle:
-            stamped = handle.read().strip().lower()
+            lines = handle.read().split()
     except (OSError, UnicodeDecodeError):
-        stamped = ""
-    if not stamped:
+        lines = []
+    if not lines:
         raise PublishError(
             f"{BUILD_COMMIT_FILE} is missing or empty in {build_dir}, so the build cannot be tied to a commit. "
             + BUILD_HINT
         )
+    stamped = lines[0].lower()
     if stamped != head.lower():
         raise PublishError(
             f"The Linux build was made from {stamped[:12]} but HEAD is {head[:12]}. " + BUILD_HINT
         )
+    return lines[1:2] == ["dirty"]
 
 
 def validate_tag(tag):
@@ -150,14 +157,20 @@ def publish(args, runner, out):
         )
 
     git = ["git", "-C", REPO_ROOT]
-    dirty = bool(runner(git + ["status", "--porcelain"]).strip())
-    if dirty and not args.allow_dirty:
+    tree_dirty = bool(runner(git + ["status", "--porcelain"]).strip())
+    if tree_dirty and not args.allow_dirty:
         raise PublishError(
             "The working tree has uncommitted changes, so the tag would not identify the code. "
             "Commit them or pass --allow-dirty."
         )
     head = runner(git + ["rev-parse", "HEAD"]).strip()
-    check_build_commit(args.build_dir, head)
+    build_dirty = check_build_commit(args.build_dir, head)
+    if build_dirty and not args.allow_dirty:
+        raise PublishError(
+            f"The Linux build was made from a working tree with uncommitted changes, so it is not the code of {head[:12]}. "
+            "Commit them and rebuild, or pass --allow-dirty. " + BUILD_HINT
+        )
+    dirty = tree_dirty or build_dirty
     tag = args.tag or head[:12] + ("-dirty" if dirty else "")
     validate_tag(tag)
     image = f"{args.repository_url}:{tag}"
