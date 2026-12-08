@@ -107,6 +107,31 @@ namespace HexFall.Net.Tests
         }
 
         [UnityTest]
+        public IEnumerator The_server_accepts_websockets_on_the_requested_path()
+        {
+            var port = TestPorts.For(7890);
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            LogAssert.Expect(LogType.Log, $"[Server] Listening on 0.0.0.0:{port} (WebSockets)");
+            Launch(Options("-server", "-port", port.ToString(), "-wsPath", "/match"));
+            yield return null;
+
+            Assert.IsTrue(manager.IsListening);
+            Assert.AreEqual("/match", manager.GetComponent<UnityTransport>().ConnectionData.WebSocketPath);
+        }
+
+        [UnityTest]
+        public IEnumerator Without_a_path_the_server_listens_on_the_root()
+        {
+            var port = TestPorts.For(7891);
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            LogAssert.Expect(LogType.Log, $"[Server] Listening on 0.0.0.0:{port} (WebSockets)");
+            Launch(Options("-server", "-port", port.ToString()));
+            yield return null;
+
+            Assert.AreEqual("/", manager.GetComponent<UnityTransport>().ConnectionData.WebSocketPath);
+        }
+
+        [UnityTest]
         public IEnumerator A_server_runs_at_the_network_tick_rate_so_a_headless_loop_does_not_spin()
         {
             var manager = NetworkManagerProvider.Ensure(_prefab);

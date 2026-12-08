@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using HexFall.UI;
 
 namespace HexFall.Net
 {
@@ -13,6 +14,8 @@ namespace HexFall.Net
     //   -server            run as the match server (implied when the process is a dedicated server)
     //   -port <1..65535>   port to listen on, default 7777
     //   -listen <ip>       local address to bind, default 0.0.0.0 (all interfaces)
+//   -wsPath <path>     URL path to accept WebSocket connections on, default "/". The server matches it exactly, so
+//                      it must equal the path the client asks for (config.json matchServer.path)
     //
     // A value that is missing or not valid never stops the server from starting: the default is used and a
     // warning text is returned for the caller to log.
@@ -24,18 +27,21 @@ namespace HexFall.Net
         private const string ServerFlag = "-server";
         private const string PortFlag = "-port";
         private const string ListenFlag = "-listen";
+        private const string WsPathFlag = "-wsPath";
 
-        private ServerLaunchOptions(bool isServer, ushort port, string listenAddress, IReadOnlyList<string> warnings)
+        private ServerLaunchOptions(bool isServer, ushort port, string listenAddress, string webSocketPath, IReadOnlyList<string> warnings)
         {
             IsServer = isServer;
             Port = port;
             ListenAddress = listenAddress;
+            WebSocketPath = webSocketPath;
             Warnings = warnings;
         }
 
         public bool IsServer { get; }
         public ushort Port { get; }
         public string ListenAddress { get; }
+        public string WebSocketPath { get; }
         public IReadOnlyList<string> Warnings { get; }
 
         public static ServerLaunchOptions Parse(IReadOnlyList<string> args, bool dedicatedProcess)
@@ -44,6 +50,7 @@ namespace HexFall.Net
             var isServer = dedicatedProcess;
             var port = DefaultPort;
             var listen = DefaultListenAddress;
+            var wsPath = MatchServerPath.Default;
 
             if (args != null)
             {
@@ -56,10 +63,12 @@ namespace HexFall.Net
                         port = ReadPort(Value(args, i), warnings);
                     else if (string.Equals(arg, ListenFlag, StringComparison.OrdinalIgnoreCase))
                         listen = ReadListen(Value(args, i), warnings);
+                    else if (string.Equals(arg, WsPathFlag, StringComparison.OrdinalIgnoreCase))
+                        wsPath = ReadWsPath(Value(args, i), warnings);
                 }
             }
 
-            return new ServerLaunchOptions(isServer, port, listen, warnings);
+            return new ServerLaunchOptions(isServer, port, listen, wsPath, warnings);
         }
 
         // The argument after a flag, unless it is missing or is itself a flag.
@@ -84,6 +93,16 @@ namespace HexFall.Net
                 ? $"{PortFlag} needs a port from 1 to 65535; using {DefaultPort}."
                 : $"{PortFlag} '{value}' is not a port from 1 to 65535; using {DefaultPort}.");
             return DefaultPort;
+        }
+
+        private static string ReadWsPath(string value, List<string> warnings)
+        {
+            if (MatchServerPath.IsValid(value)) return value.Trim();
+
+            warnings.Add(value == null
+                ? $"{WsPathFlag} needs a path starting with '/'; using {MatchServerPath.Default}."
+                : $"{WsPathFlag} '{value}' is not a path starting with '/' without spaces, '?' or '#'; using {MatchServerPath.Default}.");
+            return MatchServerPath.Default;
         }
 
         private static string ReadListen(string value, List<string> warnings)

@@ -136,6 +136,7 @@ game\Builds\Server\HexFallServer.exe -port 7777 -listen 0.0.0.0 -logFile -   # l
 - A dedicated server build always runs as the match server (`UNITY_SERVER`), so `-server` is not needed. It is also headless, so `-batchmode -nographics` are not needed (Unity prints `Unknown arg: -batchmode` if you pass them; harmless).
 - `-server` matters only for a regular (non-server) player build. There, a headless batch-mode run is also treated as the server.
 - `-port` defaults to `7777` and `-listen` to `0.0.0.0` (all interfaces). `-listen` accepts a full dotted IPv4 address or an IPv6 literal.
+- `-wsPath <path>` (default `/`) is the URL path the server accepts WebSocket connections on, for example `-wsPath /match` behind a load balancer that routes `/match*`. The server matches the path **exactly** and answers anything else with 404, so it must equal the path the client asks for (`matchServer.path` in the client's `config.json`). A value that does not start with `/` or contains spaces, `?` or `#` is ignored with a warning and `/` is used.
 - The log contains `[Server] Listening on 0.0.0.0:7777 (WebSockets)` once the server is ready. If the port cannot be bound the process exits with a non-zero code.
 - The server boots into the `MatchServer` waiting scene and moves everyone into the arena when two players have connected.
 
@@ -152,6 +153,7 @@ The Windows client reads `config.json` from the folder of `HexFall.exe` (see [DE
 ```
 
 - `address` is the LAN IP of the PC running the server (`ipconfig`), `port` the value passed to `-port`.
+- Optional `secure` (default `false`) connects over `wss://` instead of `ws://`, and `path` (default `/`) is the WebSocket URL path; use them for a server behind TLS (see [DEPLOY.md](DEPLOY.md#4-publish)). `address` may then be a host name, and the certificate is checked against it. A `path` that does not start with `/` (or has spaces, `?` or `#`) falls back to `/`.
 - Without the file (or without the `matchServer` section) the client uses `127.0.0.1:7777`, which works for a server on the same PC.
 - The other fields (`environment`, `region`, `apiBaseUrl`, `realtimeUrl`, `cognito.userPoolId`, `cognito.clientId`) are optional; without Cognito values the client uses the in-memory fake accounts.
 - `Builds/` is git-ignored, so a `config.json` inside `game/Builds/WindowsClient/` stays out of git; the copy in the `game/` project folder (used by the Editor) is git-ignored as well.

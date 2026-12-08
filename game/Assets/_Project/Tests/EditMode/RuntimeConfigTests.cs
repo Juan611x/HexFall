@@ -113,10 +113,44 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void MatchServerCanBeSecureWithAPath()
+        {
+            var config = RuntimeConfig.Parse(
+                "{\"matchServer\":{\"address\":\"d1.cloudfront.net\",\"port\":443,\"secure\":true,\"path\":\" /match \"}}");
+            Assert.AreEqual("d1.cloudfront.net", config.MatchServerAddress);
+            Assert.AreEqual(443, config.MatchServerPort);
+            Assert.IsTrue(config.MatchServerSecure);
+            Assert.AreEqual("/match", config.MatchServerPath);
+        }
+
+        [TestCase("{\"matchServer\":{\"address\":\"10.0.0.5\",\"port\":7777}}")]
+        [TestCase("{\"matchServer\":{}}")]
+        [TestCase("{\"region\":\"us-east-1\"}")]
+        [TestCase("not json")]
+        public void AnOlderMatchServerIsPlainWithTheRootPath(string json)
+        {
+            var config = RuntimeConfig.Parse(json);
+            Assert.IsFalse(config.MatchServerSecure);
+            Assert.AreEqual("/", config.MatchServerPath);
+        }
+
+        [TestCase("match")]
+        [TestCase("")]
+        [TestCase("/a b")]
+        [TestCase("/a?x=1")]
+        public void AnInvalidMatchServerPathFallsBackToTheRoot(string path)
+        {
+            var config = RuntimeConfig.Parse("{\"matchServer\":{\"address\":\"10.0.0.5\",\"path\":\"" + path + "\"}}");
+            Assert.AreEqual("/", config.MatchServerPath);
+        }
+
+        [Test]
         public void EmptyConfigUsesTheLocalMatchServer()
         {
             Assert.AreEqual("127.0.0.1", RuntimeConfig.Empty.MatchServerAddress);
             Assert.AreEqual(7777, RuntimeConfig.Empty.MatchServerPort);
+            Assert.IsFalse(RuntimeConfig.Empty.MatchServerSecure);
+            Assert.AreEqual("/", RuntimeConfig.Empty.MatchServerPath);
         }
 
         [Test]

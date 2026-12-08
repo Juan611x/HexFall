@@ -63,6 +63,8 @@ namespace HexFall.Net
             transport.UseWebSockets = true;
             // Forced: the transport would otherwise let its own -port/-ip arguments override these values.
             transport.SetConnectionData(true, options.ListenAddress, options.Port, options.ListenAddress);
+            // After SetConnectionData, which rebuilds the address data. The transport matches the request path exactly.
+            transport.ConnectionData.WebSocketPath = options.WebSocketPath;
 
             if (manager.StartServer())
             {

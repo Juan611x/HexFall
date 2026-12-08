@@ -20,6 +20,26 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void AnswersWithTheSecureServerAndItsPath()
+        {
+            var matchmaker = new LocalMatchmaker("d1.cloudfront.net", 443, true, "/match");
+            MatchResult result = default;
+            matchmaker.FindMatch(Player, r => result = r);
+            Assert.IsTrue(result.Ticket.Secure);
+            Assert.AreEqual("/match", result.Ticket.Path);
+        }
+
+        [Test]
+        public void AServerWithoutSecurityOrPathIsPlainOnTheRoot()
+        {
+            var matchmaker = new LocalMatchmaker("192.168.1.20", 9000);
+            MatchResult result = default;
+            matchmaker.FindMatch(Player, r => result = r);
+            Assert.IsFalse(result.Ticket.Secure);
+            Assert.AreEqual("/", result.Ticket.Path);
+        }
+
+        [Test]
         public void CancelBeforeASearchDoesNotBlockTheNextOne()
         {
             var matchmaker = new LocalMatchmaker("127.0.0.1", 7777);
