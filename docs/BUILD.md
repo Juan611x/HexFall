@@ -99,12 +99,13 @@ Both outputs are git-ignored (`/game/[Bb]uilds/`).
 ### Prerequisites
 
 - Unity `6000.5.3f1` with the **Windows Build Support** and **Windows Dedicated Server Build Support** modules (Unity Hub). Both are installed in the development editor.
-- A **Linux** server build (needed for AWS Fargate in layer 2) requires the **Linux Dedicated Server Build Support** module, which is not installed yet.
+- The **Linux** dedicated server build (the container image for AWS Fargate) requires the **Linux Dedicated Server Build Support** module, which is not installed yet. Without it the Linux build fails at once with a `HEXFALL_BUILD_RESULT Failed` line that names the missing module; add it in Unity Hub (Installs > Add modules).
 - The first build for a platform switches the editor's active build target and reimports assets, which can take several minutes. Switch back to WebGL afterwards if you keep working on the web build.
 
 ### Build from the editor
 
 - **HexFall > Build > Windows Dedicated Server**
+- **HexFall > Build > Linux Dedicated Server** (output `game/Builds/LinuxServer/HexFallServer.x86_64`, same scene rules as the Windows server)
 - **HexFall > Build > Windows Client**
 
 Both use the enabled scenes of **File > Build Profiles** and only reorder them inside the build call (the project's scene order is not modified): the server puts `Assets/_Project/Scenes/MatchServer.unity` first and fails with a clear error if that scene is not enabled; the client puts `MainMenu` first. Both builds keep all enabled scenes: Netcode for GameObjects (NGO) identifies scenes by a hash of their path and resolves it against the scenes of the local build, so the player needs `MatchServer` and `NetworkSandbox` in its list.
@@ -124,7 +125,7 @@ $Unity = "C:\Program Files\Unity\Hub\Editor\6000.5.3f1\Editor\Unity.exe"
   -executeMethod HexFall.Editor.Build.StandaloneBuilder.BuildClientFromCommandLine -logFile game/Builds/client_build.log
 ```
 
-Add `-buildOutput <path>` to change the output file. The editor exits with 0 on success and 1 otherwise. (The batch-mode commands are not run yet; the builds were verified from the editor menu code path.)
+For the Linux server use `-buildTarget Linux64` and `-executeMethod HexFall.Editor.Build.StandaloneBuilder.BuildLinuxServerFromCommandLine`. Add `-buildOutput <path>` to change the output file. The editor exits with 0 on success and 1 otherwise. (The batch-mode commands are not run yet; the builds were verified from the editor menu code path.)
 
 ### Run the server
 
