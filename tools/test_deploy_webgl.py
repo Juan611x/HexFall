@@ -236,6 +236,54 @@ class ConfigTests(unittest.TestCase):
                 )
 
 
+class MatchServerSecurePathTests(unittest.TestCase):
+    def match_server(self, **env):
+        return d.build_config({f"HEXFALL_MATCH_SERVER_{k.upper()}": v for k, v in env.items()})["matchServer"]
+
+    def test_secure_and_path_come_from_env(self):
+        self.assertEqual(
+            self.match_server(address="d111.cloudfront.net", port="443", secure="true", path="/match"),
+            {"address": "d111.cloudfront.net", "port": 443, "secure": True, "path": "/match"},
+        )
+
+    def test_secure_accepts_true_and_false_in_any_case(self):
+        for text, expected in (("true", True), ("TRUE", True), ("False", False), (" false ", False)):
+            with self.subTest(text=text):
+                self.assertEqual(self.match_server(secure=text)["secure"], expected)
+
+    def test_secure_rejects_anything_else(self):
+        for bad in ("1", "yes", "on", "ture"):
+            with self.subTest(value=bad):
+                with self.assertRaises(d.DeployError) as caught:
+                    self.match_server(secure=bad)
+                self.assertIn("HEXFALL_MATCH_SERVER_SECURE", str(caught.exception))
+
+    def test_unset_or_blank_secure_and_path_are_omitted(self):
+        self.assertEqual(self.match_server(address="10.0.0.5", secure="", path="  "), {"address": "10.0.0.5"})
+
+    def test_path_is_trimmed(self):
+        self.assertEqual(self.match_server(path="  /match "), {"path": "/match"})
+
+    def test_path_must_start_with_a_slash(self):
+        with self.assertRaises(d.DeployError) as caught:
+            self.match_server(path="match")
+        self.assertIn("HEXFALL_MATCH_SERVER_PATH", str(caught.exception))
+
+    def test_path_rejects_whitespace_control_query_and_fragment(self):
+        for bad in ("/a b", "/a\tb", "/a\x01b", "/a\x7fb", "/match?x=1", "/match#top"):
+            with self.subTest(path=bad):
+                with self.assertRaises(d.DeployError):
+                    self.match_server(path=bad)
+
+    def test_the_path_error_names_control_characters(self):
+        with self.assertRaises(d.DeployError) as caught:
+            self.match_server(path="/a\x01b")  # U+0001, written as an escape so it is visible
+        self.assertIn("control characters", str(caught.exception))
+
+    def test_root_path_is_valid(self):
+        self.assertEqual(self.match_server(path="/"), {"path": "/"})
+
+
 class FakeRunner:
     def __init__(self, remote_keys=None):
         self.calls = []

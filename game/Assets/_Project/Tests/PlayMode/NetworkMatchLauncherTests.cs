@@ -82,6 +82,57 @@ namespace HexFall.Net.Tests
         }
 
         [UnityTest]
+        public IEnumerator A_plain_ticket_uses_the_root_path_without_encryption()
+        {
+            _launcher.Launch(ClosedPort(7864), _player, error => { });
+            yield return null;
+
+            var transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
+            Assert.AreEqual("/", transport.ConnectionData.WebSocketPath);
+            Assert.IsFalse(transport.UseEncryption);
+        }
+
+        [UnityTest]
+        public IEnumerator A_secure_ticket_encrypts_and_asks_for_its_path()
+        {
+            _launcher.Launch(new MatchTicket("127.0.0.1", TestPorts.For(7865), true, "/match"), _player, error => { });
+            yield return null;
+
+            var transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
+            Assert.IsTrue(transport.UseWebSockets);
+            Assert.IsTrue(transport.UseEncryption);
+            Assert.AreEqual("/match", transport.ConnectionData.WebSocketPath);
+            Assert.AreEqual(TestPorts.For(7865), transport.ConnectionData.Port);
+            // The transport has no getter for the common name it checks the certificate against; read its private field.
+            var field = typeof(UnityTransport).GetField("m_ServerCommonName", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.IsNotNull(field, "UnityTransport keeps the common name in m_ServerCommonName");
+            Assert.AreEqual("127.0.0.1", field.GetValue(transport), "the certificate is checked against the ticket host");
+        }
+
+        [UnityTest]
+        public IEnumerator A_plain_ticket_after_a_secure_one_turns_encryption_off()
+        {
+            _launcher.Launch(new MatchTicket("127.0.0.1", TestPorts.For(7866), true, "/match"), _player, error => { });
+            yield return null;
+            _launcher.Cancel();
+            yield return null;
+            yield return null;
+            Assert.IsNull(NetworkManager.Singleton);
+
+            // A prefab-made manager is rebuilt; set the secure setup on the next one by hand to prove the launcher resets it.
+            var manager = NetworkManagerProvider.Ensure(_prefab);
+            var transport = manager.GetComponent<UnityTransport>();
+            transport.UseEncryption = true;
+            transport.ConnectionData.WebSocketPath = "/match";
+
+            _launcher.Launch(ClosedPort(7867), _player, error => { });
+            yield return null;
+
+            Assert.IsFalse(transport.UseEncryption);
+            Assert.AreEqual("/", transport.ConnectionData.WebSocketPath);
+        }
+
+        [UnityTest]
         public IEnumerator A_server_that_cannot_be_reached_reports_failed_within_the_timeout()
         {
             string failure = null;

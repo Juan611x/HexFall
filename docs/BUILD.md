@@ -13,11 +13,13 @@ This page covers the WebGL build and, near the end, the [Windows dedicated serve
 From the repo root:
 
 ```powershell
-powershell -File tools/build-webgl.ps1            # output: game/Builds/WebGL
-powershell -File tools/build-webgl.ps1 -OutputPath Builds/Custom
+powershell -File tools/build.ps1 -Target WebGL            # output: game/Builds/WebGL
+powershell -File tools/build.ps1 -Target WebGL -OutputPath Builds/Custom
+powershell -File tools/build.ps1 -Target LinuxServer -DryRun   # print the Unity command line, do not build
 ```
 
-- Takes about 6 minutes. The log is `game/Builds/webgl_build.log`.
+- `-Target` is one of `WebGL`, `LinuxServer`, `WindowsServer`, `WindowsClient` (the last three are described [below](#windows-dedicated-server-and-client)). `-DryRun` prints the Unity command line and exits 0 without launching Unity.
+- The WebGL build takes about 6 minutes. The log is `game/Builds/<target>_build.log` (`webgl_build.log`, `linux_server_build.log`, `windows_server_build.log`, `windows_client_build.log`).
 - The script prints one result line and exits with Unity's exit code (0 = success):
   `HEXFALL_BUILD_RESULT Succeeded errors=0 size=<bytes> output=<path>`
 - Scenes come from **File > Build Profiles** (enabled scenes only).
@@ -99,12 +101,13 @@ Both outputs are git-ignored (`/game/[Bb]uilds/`).
 ### Prerequisites
 
 - Unity `6000.5.3f1` with the **Windows Build Support** and **Windows Dedicated Server Build Support** modules (Unity Hub). Both are installed in the development editor.
-- A **Linux** server build (needed for AWS Fargate in layer 2) requires the **Linux Dedicated Server Build Support** module, which is not installed yet.
+- The **Linux** dedicated server build (the container image for AWS Fargate) requires the **Linux Dedicated Server Build Support** module, which is not installed yet. Without it the Linux build fails at once with a `HEXFALL_BUILD_RESULT Failed` line that names the missing module; add it in Unity Hub (Installs > Add modules).
 - The first build for a platform switches the editor's active build target and reimports assets, which can take several minutes. Switch back to WebGL afterwards if you keep working on the web build.
 
 ### Build from the editor
 
 - **HexFall > Build > Windows Dedicated Server**
+- **HexFall > Build > Linux Dedicated Server** (output `game/Builds/LinuxServer/HexFallServer.x86_64`, same scene rules as the Windows server)
 - **HexFall > Build > Windows Client**
 
 Both use the enabled scenes of **File > Build Profiles** and only reorder them inside the build call (the project's scene order is not modified): the server puts `Assets/_Project/Scenes/MatchServer.unity` first and fails with a clear error if that scene is not enabled; the client puts `MainMenu` first. Both builds keep all enabled scenes: Netcode for GameObjects (NGO) identifies scenes by a hash of their path and resolves it against the scenes of the local build, so the player needs `MatchServer` and `NetworkSandbox` in its list.
@@ -117,14 +120,16 @@ Each build logs one result line in the editor console:
 Close the editor first (batch mode needs exclusive access to the project). From the repo root:
 
 ```powershell
-$Unity = "C:\Program Files\Unity\Hub\Editor\6000.5.3f1\Editor\Unity.exe"
-& $Unity -batchmode -nographics -quit -projectPath game -buildTarget StandaloneWindows64 `
-  -executeMethod HexFall.Editor.Build.StandaloneBuilder.BuildServerFromCommandLine -logFile game/Builds/server_build.log
-& $Unity -batchmode -nographics -quit -projectPath game -buildTarget StandaloneWindows64 `
-  -executeMethod HexFall.Editor.Build.StandaloneBuilder.BuildClientFromCommandLine -logFile game/Builds/client_build.log
+powershell -File tools/build.ps1 -Target WindowsServer   # game/Builds/Server/HexFallServer.exe
+powershell -File tools/build.ps1 -Target WindowsClient   # game/Builds/WindowsClient/HexFall.exe
+powershell -File tools/build.ps1 -Target LinuxServer     # game/Builds/LinuxServer/HexFallServer.x86_64
 ```
 
-Add `-buildOutput <path>` to change the output file. The editor exits with 0 on success and 1 otherwise. (The batch-mode commands are not run yet; the builds were verified from the editor menu code path.)
+Add `-OutputPath <path>` to change the output file (passed to Unity as `-buildOutput`). The script maps each target to its entry point and Unity arguments (`-buildTarget Win64` or `Linux64`, and `-standaloneBuildSubtarget Server` for the dedicated servers, `Player` for the client); `-DryRun` shows them. Each target writes its own log under `game/Builds/`. The editor exits with 0 on success and 1 otherwise, and the script returns that code. (The batch-mode builds are not run yet: the editor was open while this script was written, so only `-DryRun` was verified; the builds were verified from the editor menu code path.)
+
+### Container image (Linux server)
+
+`server/Dockerfile` packages `game/Builds/LinuxServer` as a Debian-slim image that runs `HexFallServer.x86_64 -port 7777 -wsPath /match -logFile -` as a non-root user. `tools/publish_server_image.py` builds and pushes it to ECR; see [DEPLOY.md, Match server](DEPLOY.md#match-server-layer-2). A successful `-Target LinuxServer` build also writes `build-commit.txt` (the HEAD commit, plus a `dirty` line when the tree had uncommitted changes when the build started) next to the binary; the publish script refuses a build whose stamp is missing, differs from HEAD or says `dirty` (unless `--allow-dirty`), so commit first and rebuild.
 
 ### Run the server
 
@@ -136,6 +141,7 @@ game\Builds\Server\HexFallServer.exe -port 7777 -listen 0.0.0.0 -logFile -   # l
 - A dedicated server build always runs as the match server (`UNITY_SERVER`), so `-server` is not needed. It is also headless, so `-batchmode -nographics` are not needed (Unity prints `Unknown arg: -batchmode` if you pass them; harmless).
 - `-server` matters only for a regular (non-server) player build. There, a headless batch-mode run is also treated as the server.
 - `-port` defaults to `7777` and `-listen` to `0.0.0.0` (all interfaces). `-listen` accepts a full dotted IPv4 address or an IPv6 literal.
+- `-wsPath <path>` (default `/`) is the URL path the server accepts WebSocket connections on, for example `-wsPath /match` behind a load balancer that routes `/match*`. The server matches the path **exactly** and answers anything else with 404, so it must equal the path the client asks for (`matchServer.path` in the client's `config.json`). A value that does not start with `/` or contains spaces, `?` or `#` is ignored with a warning and `/` is used.
 - The log contains `[Server] Listening on 0.0.0.0:7777 (WebSockets)` once the server is ready. If the port cannot be bound the process exits with a non-zero code.
 - The server boots into the `MatchServer` waiting scene and moves everyone into the arena when two players have connected.
 
@@ -152,6 +158,7 @@ The Windows client reads `config.json` from the folder of `HexFall.exe` (see [DE
 ```
 
 - `address` is the LAN IP of the PC running the server (`ipconfig`), `port` the value passed to `-port`.
+- Optional `secure` (default `false`) connects over `wss://` instead of `ws://`, and `path` (default `/`) is the WebSocket URL path; use them for a server behind TLS (see [DEPLOY.md](DEPLOY.md#4-publish)). `address` may then be a host name, and the certificate is checked against it. A `path` that does not start with `/` (or has spaces, `?` or `#`) falls back to `/`.
 - Without the file (or without the `matchServer` section) the client uses `127.0.0.1:7777`, which works for a server on the same PC.
 - The other fields (`environment`, `region`, `apiBaseUrl`, `realtimeUrl`, `cognito.userPoolId`, `cognito.clientId`) are optional; without Cognito values the client uses the in-memory fake accounts.
 - `Builds/` is git-ignored, so a `config.json` inside `game/Builds/WindowsClient/` stays out of git; the copy in the `game/` project folder (used by the Editor) is git-ignored as well.

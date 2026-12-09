@@ -91,6 +91,33 @@ namespace HexFall.Editor.Build.Tests
         }
 
         [Test]
+        public void CreateLinuxServerOptions_BuildsTheLinuxDedicatedServer()
+        {
+            var scenes = new[] { Server, Sandbox };
+
+            var options = StandaloneBuildConfig.CreateLinuxServerOptions(scenes, StandaloneBuildConfig.DefaultLinuxServerOutputPath);
+
+            Assert.AreEqual(BuildTarget.StandaloneLinux64, options.target);
+            Assert.AreEqual(BuildTargetGroup.Standalone, options.targetGroup);
+            Assert.AreEqual((int)StandaloneBuildSubtarget.Server, options.subtarget);
+            Assert.AreEqual("Builds/LinuxServer/HexFallServer.x86_64", options.locationPathName);
+            CollectionAssert.AreEqual(scenes, options.scenes);
+        }
+
+        [Test]
+        public void CreateLinuxServerOptions_NoScenes_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => StandaloneBuildConfig.CreateLinuxServerOptions(null, "o"));
+        }
+
+        [Test]
+        public void LinuxModuleMissingMessage_NamesTheUnityHubModule()
+        {
+            StringAssert.Contains("Linux Dedicated Server Build Support", StandaloneBuildConfig.LinuxModuleMissingMessage);
+            StringAssert.Contains("Unity Hub", StandaloneBuildConfig.LinuxModuleMissingMessage);
+        }
+
+        [Test]
         public void CreateClientOptions_BuildsTheWindowsPlayer()
         {
             var scenes = new[] { Menu, Server, Sandbox };

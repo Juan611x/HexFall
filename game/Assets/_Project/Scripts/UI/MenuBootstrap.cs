@@ -107,7 +107,7 @@ namespace HexFall.UI
                 config = LoadLocalConfig();
             }
 
-            _matchmaker = new LocalMatchmaker(config.MatchServerAddress, config.MatchServerPort);
+            _matchmaker = new LocalMatchmaker(config.MatchServerAddress, config.MatchServerPort, config.MatchServerSecure, config.MatchServerPath);
             // The networking layer adds an IMatchLauncher to this object; without one the lobby reports it is unavailable.
             _launcher = TryGetComponent<IMatchLauncher>(out var launcher) ? launcher : new NoMatchLauncher();
 

@@ -125,7 +125,7 @@ def invalidation_command(distribution_id):
 def build_config(env):
     """Runtime config the client fetches at startup. Unset values become ''.
 
-    The optional matchServer section holds only the values that are set; the client
+    The optional matchServer section (address, port, secure, path) holds only the values that are set; the client
     falls back to a server on the local machine for the rest.
     """
     config = {
@@ -158,7 +158,26 @@ def _match_server(env):
         if not 1 <= number <= 65535:
             raise DeployError(f"HEXFALL_MATCH_SERVER_PORT must be between 1 and 65535, got '{port}'.")
         section["port"] = number
+    secure = env.get("HEXFALL_MATCH_SERVER_SECURE", "").strip()
+    if secure:
+        if secure.lower() not in ("true", "false"):
+            raise DeployError(f"HEXFALL_MATCH_SERVER_SECURE must be true or false, got '{secure}'.")
+        section["secure"] = secure.lower() == "true"
+    path = env.get("HEXFALL_MATCH_SERVER_PATH", "").strip()
+    if path:
+        if not _valid_match_path(path):
+            raise DeployError(
+                f"HEXFALL_MATCH_SERVER_PATH must start with '/' and have no whitespace, control characters, '?' or '#', got {path!r}."
+            )
+        section["path"] = path
     return section
+
+
+def _valid_match_path(path):
+    """Same rule as the client's MatchServerPath: rooted, no whitespace/control characters, query or fragment."""
+    return path.startswith("/") and not any(
+        c.isspace() or ord(c) < 32 or ord(c) == 127 or c in "?#" for c in path
+    )
 
 
 def collect_keys(build_dir):

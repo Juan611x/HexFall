@@ -6,7 +6,7 @@ using UnityEngine;
 namespace HexFall.Editor.Build
 {
     /// <summary>
-    /// Editor glue for the Windows dedicated server and the Windows player. Verified by running real builds.
+    /// Editor glue for the Windows and Linux dedicated servers and the Windows player. Verified by running real builds.
     /// </summary>
     public static class StandaloneBuilder
     {
@@ -26,10 +26,24 @@ namespace HexFall.Editor.Build
                     Environment.GetCommandLineArgs(), StandaloneBuildConfig.DefaultClientOutputPath)));
         }
 
+        /// <summary>Batch-mode entry point for the Linux server. Exits the editor with 0 on success, 1 otherwise.</summary>
+        public static void BuildLinuxServerFromCommandLine()
+        {
+            Exit(() => BuildLinuxServer(
+                StandaloneBuildConfig.ResolveOutputPath(
+                    Environment.GetCommandLineArgs(), StandaloneBuildConfig.DefaultLinuxServerOutputPath)));
+        }
+
         [MenuItem("HexFall/Build/Windows Dedicated Server")]
         public static void BuildServerFromMenu()
         {
             BuildServer(StandaloneBuildConfig.DefaultServerOutputPath);
+        }
+
+        [MenuItem("HexFall/Build/Linux Dedicated Server")]
+        public static void BuildLinuxServerFromMenu()
+        {
+            BuildLinuxServer(StandaloneBuildConfig.DefaultLinuxServerOutputPath);
         }
 
         [MenuItem("HexFall/Build/Windows Client")]
@@ -58,6 +72,19 @@ namespace HexFall.Editor.Build
         {
             var scenes = StandaloneBuildConfig.OrderScenes(EnabledScenes(), StandaloneBuildConfig.ServerFirstScene);
             return Run(StandaloneBuildConfig.CreateServerOptions(scenes, outputPath));
+        }
+
+        // Needs the Linux Dedicated Server module; without it the build would fail late with an obscure error.
+        private static BuildResult BuildLinuxServer(string outputPath)
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneLinux64))
+            {
+                Debug.LogError($"HEXFALL_BUILD_RESULT Failed {StandaloneBuildConfig.LinuxModuleMissingMessage}");
+                return BuildResult.Failed;
+            }
+
+            var scenes = StandaloneBuildConfig.OrderScenes(EnabledScenes(), StandaloneBuildConfig.ServerFirstScene);
+            return Run(StandaloneBuildConfig.CreateLinuxServerOptions(scenes, outputPath));
         }
 
         // The menu is the entry point of the player. The other scenes stay in the list because NGO scene

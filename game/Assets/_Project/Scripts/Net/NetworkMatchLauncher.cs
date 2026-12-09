@@ -59,11 +59,21 @@ namespace HexFall.Net
 
             // The owner's wizard asks the server for this name when it spawns.
             LocalPlayerName.Source = () => player.Nickname;
-            transport.UseWebSockets = true;
-            transport.SetConnectionData(ticket.Address, (ushort)ticket.Port);
+            ApplyPlan(transport, ClientTransportPlan.For(ticket));
             _connection = MatchConnection.Attach(manager, player, new ConnectionAttempt(connectTimeoutSeconds), failed);
             if (manager.StartClient()) _connection.BindScenes();
             else _connection.StartFailed();
+        }
+
+        // SetConnectionData rebuilds the address data, so the path goes after it. Encryption is always set, so a
+        // reused manager never keeps the secure setup of an earlier ticket.
+        private static void ApplyPlan(UnityTransport transport, ClientTransportPlan plan)
+        {
+            transport.UseWebSockets = true;
+            transport.SetConnectionData(plan.Address, plan.Port);
+            transport.ConnectionData.WebSocketPath = plan.WebSocketPath;
+            transport.UseEncryption = plan.UseEncryption;
+            if (plan.UseEncryption) transport.SetClientSecrets(plan.ServerCommonName);
         }
 
         public void Cancel()

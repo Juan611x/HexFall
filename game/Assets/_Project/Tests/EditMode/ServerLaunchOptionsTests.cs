@@ -36,6 +36,45 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void The_websocket_path_defaults_to_the_root()
+        {
+            Assert.AreEqual("/", Parse(false, "-server").WebSocketPath);
+        }
+
+        [Test]
+        public void Reads_the_websocket_path()
+        {
+            var options = Parse(false, "-server", "-wsPath", "/match");
+            Assert.AreEqual("/match", options.WebSocketPath);
+            Assert.IsEmpty(options.Warnings);
+        }
+
+        [Test]
+        public void The_websocket_flag_is_case_insensitive()
+        {
+            Assert.AreEqual("/match", Parse(false, "-server", "-WSPATH", "/match").WebSocketPath);
+        }
+
+        [TestCase("match")]
+        [TestCase("/a b")]
+        [TestCase("/a?x=1")]
+        public void An_invalid_websocket_path_keeps_the_root_and_warns(string value)
+        {
+            var options = Parse(false, "-server", "-wsPath", value);
+            Assert.AreEqual("/", options.WebSocketPath);
+            Assert.AreEqual(1, options.Warnings.Count);
+            StringAssert.Contains("-wsPath", options.Warnings[0]);
+        }
+
+        [Test]
+        public void A_websocket_flag_without_a_value_keeps_the_root_and_warns()
+        {
+            var options = Parse(false, "-server", "-wsPath");
+            Assert.AreEqual("/", options.WebSocketPath);
+            Assert.AreEqual(1, options.Warnings.Count);
+        }
+
+        [Test]
         public void Reads_the_port()
         {
             var options = Parse(false, "-server", "-port", "9000");

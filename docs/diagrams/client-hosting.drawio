@@ -13,7 +13,7 @@
         <mxCell id="unity" value="&lt;b&gt;Unity editor&lt;/b&gt;&lt;br&gt;HexFall project in &lt;code&gt;game/&lt;/code&gt;" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;strokeColor=#C5CCD3;fillColor=#FFFFFF;fontColor=#232F3E;fontSize=11;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=8;" vertex="1" parent="dev">
           <mxGeometry x="25" y="50" width="270" height="56" as="geometry" />
         </mxCell>
-        <mxCell id="build" value="&lt;b&gt;tools/build-webgl.ps1&lt;/b&gt;&lt;br&gt;headless WebGL build (batch mode)" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;strokeColor=#C5CCD3;fillColor=#FFFFFF;fontColor=#232F3E;fontSize=11;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=8;" vertex="1" parent="dev">
+        <mxCell id="build" value="&lt;b&gt;tools/build.ps1&lt;/b&gt;&lt;br&gt;headless WebGL build (batch mode)" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;strokeColor=#C5CCD3;fillColor=#FFFFFF;fontColor=#232F3E;fontSize=11;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=8;" vertex="1" parent="dev">
           <mxGeometry x="25" y="130" width="270" height="56" as="geometry" />
         </mxCell>
         <mxCell id="out" value="&lt;b&gt;game/Builds/WebGL&lt;/b&gt;&lt;br&gt;index.html + Brotli &lt;code&gt;.br&lt;/code&gt; files (~18 MB)" style="rounded=1;arcSize=18;html=1;whiteSpace=wrap;strokeColor=#C5CCD3;fillColor=#FFFFFF;fontColor=#232F3E;fontSize=11;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=8;" vertex="1" parent="dev">

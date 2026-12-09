@@ -23,6 +23,8 @@ namespace HexFall.UI
         {
             public string address;
             public int port;
+            public bool secure;
+            public string path;
         }
 
         [Serializable]
@@ -50,6 +52,8 @@ namespace HexFall.UI
             var port = body?.matchServer?.port ?? 0;
             MatchServerAddress = address.Length > 0 ? address : DefaultMatchServerAddress;
             MatchServerPort = port >= 1 && port <= 65535 ? port : DefaultMatchServerPort;
+            MatchServerSecure = body?.matchServer?.secure ?? false;
+            MatchServerPath = UI.MatchServerPath.OrDefault(body?.matchServer?.path);
         }
 
         public string Environment { get; }
@@ -61,6 +65,9 @@ namespace HexFall.UI
         // Where the local matchmaker sends players; absent or invalid values fall back to a server on this machine.
         public string MatchServerAddress { get; }
         public int MatchServerPort { get; }
+        // Whether the server is reached over wss (behind CloudFront) and the URL path it listens on; an old config is plain on "/".
+        public bool MatchServerSecure { get; }
+        public string MatchServerPath { get; }
 
         public bool HasCognito =>
             Region.Length > 0 && CognitoUserPoolId.Length > 0 && CognitoClientId.Length > 0;

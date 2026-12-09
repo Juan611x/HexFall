@@ -78,7 +78,7 @@ Everything above, plus:
 
 - Unity Hub with **Unity 6000.5.3f1** and the **WebGL Build Support** module (a Unity Personal license is enough)
 - Git LFS (`git lfs install`): textures, models and audio are stored with it
-- Windows with PowerShell for `tools/build-webgl.ps1` (it launches Unity in batch mode; see [docs/BUILD.md](docs/BUILD.md))
+- Windows with PowerShell for `tools/build.ps1` (it launches Unity in batch mode; see [docs/BUILD.md](docs/BUILD.md))
 
 ```bash
 git clone https://github.com/Juan611x/HexFall.git

@@ -9,7 +9,7 @@ The client is hosted on S3 + CloudFront (design: [client-hosting journal](journa
 ```
 Once per AWS account     1. Bootstrap ............ state bucket            (infra/bootstrap, local state)
 Once per environment     2. Infrastructure ....... bucket + CloudFront     (infra/envs/<env>, state in S3)
-Every new game build     3. Build ................ tools/build-webgl.ps1   (Unity closed)
+Every new game build     3. Build ................ tools/build.ps1 -Target WebGL   (Unity closed)
                          4. Publish .............. tools/deploy_webgl.py   (upload + invalidate)
                          5. Check ................ open the URL
 ```
@@ -90,7 +90,7 @@ Re-run `apply` only when the infrastructure code changes. A new game build does 
 With the Unity editor closed ([BUILD.md](BUILD.md)):
 
 ```powershell
-powershell -File tools/build-webgl.ps1
+powershell -File tools/build.ps1 -Target WebGL
 ```
 
 Restore the files a batch build re-serializes before committing anything (BUILD.md, "Build side effects").
@@ -156,7 +156,7 @@ echo "Distribution=$DIST"
 
 All seven lines must have a value.
 
-Run it only after the build has finished: `build-webgl.ps1` prints `HEXFALL_BUILD_RESULT Succeeded`. A half-written build (for example a 0-byte `WebGL.wasm.br`) would be published as is.
+Run it only after the build has finished: `build.ps1` prints `HEXFALL_BUILD_RESULT Succeeded`. A half-written build (for example a 0-byte `WebGL.wasm.br`) would be published as is.
 
 `--dry-run` prints every command without running it. Folders ending in `_DoNotShip` (Unity debug output such as Burst symbols) are never uploaded. `HEXFALL_BUCKET` and `HEXFALL_DISTRIBUTION_ID` can replace the flags.
 
@@ -164,7 +164,7 @@ Order of operations: assets, then `config.json` and `index.html` (never cached),
 
 `config.json` is generated from `HEXFALL_ENVIRONMENT`, `HEXFALL_REGION`, `HEXFALL_API_BASE_URL`, `HEXFALL_REALTIME_URL`, `HEXFALL_COGNITO_USER_POOL_ID` and `HEXFALL_COGNITO_CLIENT_ID`; unset values become empty strings. The client fetches it at startup, next to `index.html`. When `region`, `cognito.userPoolId` and `cognito.clientId` are all set it signs players in through Amazon Cognito; otherwise it uses the in-memory fake accounts. The Unity Editor reads a local `config.json` instead (see below), so it uses the fake accounts only when that file has no Cognito values. Backend URLs can be changed without rebuilding the game.
 
-An optional `matchServer` section (`{"address": "192.168.1.20", "port": 7777}`) tells the lobby which game server "Find match" connects to. It is written only when `HEXFALL_MATCH_SERVER_ADDRESS` and/or `HEXFALL_MATCH_SERVER_PORT` are set (the port must be a number from 1 to 65535); a missing address or port falls back to `127.0.0.1` and `7777`, and an older `config.json` without the section behaves the same way.
+An optional `matchServer` section (`{"address": "192.168.1.20", "port": 7777}`) tells the lobby which game server "Find match" connects to. Two more optional fields describe a server behind TLS: `secure` (boolean, default `false`) connects over `wss://`, and `path` (default `/`) is the WebSocket URL path. For a server reached through CloudFront on the same host as the page: `{"address": "dxxxx.cloudfront.net", "port": 443, "secure": true, "path": "/match"}`. The path must start with `/` (anything else falls back to `/`) and must equal the `-wsPath` the server was started with, because the server matches it exactly. When `secure` is `true` the address must be a host name that the certificate covers. Missing fields keep the plain `ws://<address>:<port>/` behavior. It is written only when `HEXFALL_MATCH_SERVER_ADDRESS` and/or `HEXFALL_MATCH_SERVER_PORT` are set (the port must be a number from 1 to 65535); a missing address or port falls back to `127.0.0.1` and `7777`, and an older `config.json` without the section behaves the same way.
 
 Outside WebGL the game reads `config.json` from disk instead of fetching it: next to the executable in a standalone build, and in the `game/` project folder (git-ignored) in the Editor. The file is optional; without it the defaults above apply and the in-memory fake accounts are used.
 
@@ -214,6 +214,123 @@ Unity writes debug folders ending in `_DoNotShip` (for example Burst symbols) in
 **Publish the release**: tag the commit the build came from (`git tag v0.1.0`, then `git push origin v0.1.0`), open **Releases → Draft a new release** on GitHub, choose the tag and attach the zip. Note the Unity version and the commit in the release notes.
 
 **Use a release**: unzip it anywhere and pass that folder to the publish step, `python tools/deploy_webgl.py --build-dir <unzipped folder> --bucket ... --distribution-id ...` (step 4). No Unity installation is needed.
+
+## Match server (layer 2)
+
+The dedicated match server runs as a container on AWS Fargate behind an ALB. The browser reaches it over WSS through the same CloudFront distribution as the client (a `/match` behavior that forwards to the ALB), so there is no custom domain and no extra certificate. Terraform owns the infrastructure and the task definition; the image is published separately and Terraform is told which tag to run.
+
+**Prerequisites**: Docker Desktop running, the **Linux Dedicated Server Build Support** module for the editor ([BUILD.md](BUILD.md#container-image-linux-server)), and an AWS CLI profile with ECR access (`commit-lab` below).
+
+**Release order** (everything from the same git SHA, with a clean working tree):
+
+```powershell
+# Windows PowerShell
+# 1. Build the Linux server (Unity closed): game/Builds/LinuxServer/HexFallServer.x86_64 plus build-commit.txt
+powershell -File tools/build.ps1 -Target LinuxServer
+
+# 2. Build and push the image; the tag is the 12-character git SHA. Prints the next command.
+python tools/publish_server_image.py --repository-url <server_repository_url> --profile commit-lab
+#    Add --dry-run to print the docker and aws commands without running them.
+
+# 3. Roll the service to that image
+terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha>
+
+# 4. Build the client and publish it, pointing it at the CloudFront domain
+powershell -File tools/build.ps1 -Target WebGL
+$env:HEXFALL_MATCH_SERVER_ADDRESS = "<match_server_address>"   # the dxxxx.cloudfront.net host, no scheme: terraform output -raw match_server_address
+$env:HEXFALL_MATCH_SERVER_PORT = "443"
+$env:HEXFALL_MATCH_SERVER_SECURE = "true"
+$env:HEXFALL_MATCH_SERVER_PATH = "/match"
+python tools/deploy_webgl.py --build-dir game/Builds/WebGL --bucket <bucket_name> --distribution-id <distribution_id>
+```
+
+```bash
+# bash / zsh (step 1 is the same PowerShell command: the build script is PowerShell)
+# 2.
+python tools/publish_server_image.py --repository-url <server_repository_url> --profile commit-lab
+# 3.
+terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha>
+# 4. (after building the client)
+export HEXFALL_MATCH_SERVER_ADDRESS=<match_server_address> HEXFALL_MATCH_SERVER_PORT=443
+export HEXFALL_MATCH_SERVER_SECURE=true HEXFALL_MATCH_SERVER_PATH=/match
+python tools/deploy_webgl.py --build-dir game/Builds/WebGL --bucket <bucket_name> --distribution-id <distribution_id>
+```
+
+`build.ps1 -Target LinuxServer` also writes `build-commit.txt` next to the binary: the full HEAD commit, plus a second line `dirty` when `git status` listed changes when the build started. `publish_server_image.py` refuses a build without that file or made from another commit, always: there is no override, so commit first and build after (a later commit makes the build stale and means building again). A build made from a dirty tree (even if the tree is clean by now) is refused too, unless you pass `--allow-dirty`. With `--allow-dirty` and no `--tag`, the tag gets a `-dirty` suffix (a dirty tree or a dirty build) so it never takes the clean tag of that commit; the printed `terraform apply` line carries whichever tag was pushed.
+
+**Smoke test the container before pushing** (Docker Desktop running; `<image>` is any local tag, for example `hexfall-server:local`):
+
+```powershell
+# Windows PowerShell
+docker build --platform linux/amd64 -f server/Dockerfile -t hexfall-server:local game/Builds/LinuxServer
+docker run --rm -p 7777:7777 hexfall-server:local
+# in a second terminal (curl.exe, not the PowerShell alias):
+curl.exe -i http://127.0.0.1:7777/match
+curl.exe -i --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" http://127.0.0.1:7777/match
+curl.exe -i --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" http://127.0.0.1:7777/other
+```
+
+```bash
+# bash / zsh
+docker build --platform linux/amd64 -f server/Dockerfile -t hexfall-server:local game/Builds/LinuxServer
+docker run --rm -p 7777:7777 hexfall-server:local
+# in a second terminal:
+curl -i http://127.0.0.1:7777/match
+curl -i --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" http://127.0.0.1:7777/match
+curl -i --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" http://127.0.0.1:7777/other
+```
+
+Expected:
+
+- The container log shows `[Server] Listening on 0.0.0.0:7777 (WebSockets)`. A container that exits at start-up with a missing shared library needs that library added to `server/Dockerfile`.
+- A plain GET (no upgrade headers) answers `400 Bad Request` on any path: the transport checks the headers before the path. This is also what the ALB health check relies on (matcher `400` on `/match`).
+- A proper upgrade request on `/match` answers `101 Switching Protocols` (curl then waits for frames, hence `--max-time`); on another path it answers `404`, because the server matches the path exactly.
+
+Then stop it (Ctrl+C) and push with step 2.
+
+The image is pushed before `terraform apply` so the task definition never points at a tag that does not exist, and the client is published last so no visitor is sent to a server that is not running yet.
+
+**First time (bootstrap order).** The ECR repository must exist before an image can be pushed, and the task definition must not name an image that is not there. So `server_image_tag` defaults to empty: with it empty the apply creates the repository, the ALB, the target group, the cluster, the log group and the CloudFront route, but no task definition and no service.
+
+1. `terraform -chdir=infra/envs/dev apply` (empty tag; also adds the `/match` behavior to the distribution, which takes a few minutes to deploy).
+2. `terraform -chdir=infra/envs/dev output -raw server_repository_url`, then build and push the image (steps 1 and 2 above).
+3. `terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha> -var server_desired_count=1` creates the service and starts one task.
+
+**Run and stop.** The service exists only while a tag is given, and `server_desired_count` (default 0) decides whether a task runs:
+
+```bash
+# start (or roll to a new image)
+terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha> -var server_desired_count=1
+# stop paying for the task, keep everything else
+terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha> -var server_desired_count=0
+```
+
+Pass the same tag when stopping: omitting it removes the service and the task definition (also fine, the next apply recreates them). Variables do not persist between runs, so repeat both on every apply, or put them in a git-ignored `terraform.tfvars`.
+
+**Cost.** The ALB bills by the hour for as long as it exists, running task or not (a few dollars a month in `eu-west-1`); a running 1 vCPU / 2 GiB Fargate task bills per second on top. `terraform destroy` removes everything, including the ECR repository with its images (`force_delete` is on in dev).
+
+**Terraform outputs** (`terraform -chdir=infra/envs/dev output`): `server_repository_url` (ECR repository, input of `publish_server_image.py`), `match_server_address` (the CloudFront host for `HEXFALL_MATCH_SERVER_ADDRESS`; the same value as `distribution_domain_name`), `alb_dns_name` (the ALB itself; it only answers requests that come through CloudFront), `server_cluster_name` and `server_service_name` (empty until a tag is applied), plus the existing `bucket_name` and `distribution_id`.
+
+**Routing.** The viewer connects to `wss://<match_server_address>/match`. CloudFront matches the `/match` path (the path without any query string) to the ALB origin, caching disabled and every viewer header forwarded (the `AllViewer` managed policy, which AWS names for WebSocket so the `Sec-WebSocket-*` headers reach the server), HTTPS only on the viewer side; CloudFront reaches the ALB over plain HTTP on port 80. The ALB accepts port 80 only from the CloudFront origin-facing address list and forwards `/match` to the task on 7777 only with the origin secret header (below); anything else gets 404. The ALB idle timeout is 3600 seconds, but CloudFront closes a WebSocket that stays silent for its own idle limit, so a quiet match depends on game traffic or heartbeats (check this in the browser test).
+
+**Origin secret.** The ALB is reachable from the internet in principle (the security group only admits CloudFront's address list, but every CloudFront distribution in the world is in that list). So CloudFront adds a custom origin header `X-HexFall-Origin-Verify` to the `/match` origin and the ALB listener rule forwards `/match` only when the header carries the secret; everything else gets the default 404. Terraform generates the secret (`random_password.origin_verify` in `infra/envs/dev`, 40 letters and digits) and gives the same value to both modules; it is never an output, never needs typing, and lives in the state (sensitive) and in the distribution's origin configuration. ALB health checks go straight from the ALB to the targets and do not pass through listener rules, so they need no header. Rotate it with `terraform -chdir=infra/envs/dev apply -replace=random_password.origin_verify`: the ALB rule updates at once while the distribution takes a few minutes to deploy, so `/match` answers 404 for that window (do it between matches). This is a shared secret on a plain-HTTP hop, not strong authentication; layer 3 revisits the hop with a custom domain and TLS.
+
+**Deployments.** The service has a deployment circuit breaker with rollback: if a new task keeps failing to start or to pass its health check, ECS stops the deployment and goes back to the last completed task definition instead of retrying forever. `apply` waits for the deployment to settle (`wait_for_steady_state`, default true), so a rolled-back deployment fails the apply with a message instead of passing silently; this can take several minutes (the grace period is 120 seconds, and the provider gives up at 20 minutes). Set `wait_for_steady_state = false` on the module to return at once. Deployments use minimum healthy 0% and maximum 100%: the single match server stops before its replacement starts (a short gap with no server per deploy; there is only one task by design, and a second one would split players over two servers), and a rollback needs the previous task definition and image, so the previous tag must still be in ECR.
+
+**ECR retention.** Untagged images expire after 7 days; tagged images beyond the newest 30 (by push time) expire. The running tag, and the one a rollback would use, are the newest pushes, so they are not at risk; but Fargate pulls the image at every task start, so do not keep a service on a tag that is more than 30 pushes old (publish again, or raise `image_retention_count`). Pushing 31 builds of other commits while an old tag runs would remove it.
+
+**If apply fails.** Two lab-specific failures are possible on the first apply:
+
+- **ELB service-linked role.** Creating the first ALB in an account also creates the `AWSServiceRoleForElasticLoadBalancing` service-linked role, and the lab only allows service-linked roles for ECS and EFS. Check with `aws iam get-role --role-name AWSServiceRoleForElasticLoadBalancing --profile commit-lab`: if it exists, the ALB creates fine; if not and the apply fails on `aws_lb`, ask the lab admins to create it.
+- **AccessDenied when a task starts.** The task execution role is created by Terraform as `student-hexfall-dev-server-exec` with `StudentBoundary`; if the boundary denies the ECR pull or CloudWatch Logs actions the role needs, the task stops with an `AccessDenied` in its stopped reason (ECS console, service events). Switch to the pre-provisioned role with one variable: `terraform -chdir=infra/envs/dev apply -var server_image_tag=<sha> -var server_desired_count=1 -var server_execution_role_arn=arn:aws:iam::<account id>:role/studentEcsTaskExecutionRole`. That skips creating `student-hexfall-dev-server-exec` (Terraform removes it if it already exists); repeat the variable on every apply.
+
+The ECR repository has immutable tags: pushing a tag that already exists fails, so each build needs a new commit (or an explicit new `--tag`). After pulling this change, run `terraform -chdir=infra/envs/dev init "-backend-config=backend.hcl"` once: it adds the `hashicorp/random` provider.
+
+**One value must match on both sides**: the container's `-wsPath` (default `/match`, set in `server/Dockerfile`) must equal `HEXFALL_MATCH_SERVER_PATH` (`matchServer.path` in `config.json`). The server compares the path exactly and answers any other with 404, and CloudFront forwards the path unchanged.
+
+`HEXFALL_MATCH_SERVER_SECURE` accepts only `true` or `false`; the path must start with `/` and contain no whitespace, control characters, `?` or `#` (the same rule as the client). Leave these variables unset to keep the local-server defaults (`ws://localhost:7777`).
+
+`deploy_webgl.py` stays S3 and CloudFront only: it never builds or pushes the image.
 
 ## Accounts (Cognito)
 
@@ -317,10 +434,14 @@ terraform -chdir=infra/envs/dev destroy
 |---|---|---|
 | `InvalidClientTokenId` on `plan` | No profile selected; Terraform used stale default credentials | `$env:AWS_PROFILE = "commit-lab"` (or `export`) |
 | `ExpiredToken` / `Token has expired` | The SSO session ended (it lasts hours) | `aws sso login --profile commit-lab` |
+| `Inconsistent dependency lock file` or `provider hashicorp/random` missing after pulling | The match server origin secret added the `random` provider | Re-run `terraform -chdir=infra/envs/dev init "-backend-config=backend.hcl"` |
 | `Module not installed` after pulling infra changes | A new module (for example `user-pool`) was added since the last `init` | Re-run `terraform -chdir=infra/envs/dev init "-backend-config=backend.hcl"` |
 | Sign-up never sends an email code | `config.json` has empty Cognito ids, so the client uses the fake accounts | Set the `HEXFALL_COGNITO_*` variables (new shell?) and publish again |
 | `No positional arguments are expected` | PowerShell split `-backend-config=backend.hcl` at the dot | Quote it: `"-backend-config=backend.hcl"` |
 | `AccessDenied` creating IAM resources | The lab only allows roles/policies `student-*`; no OIDC providers or users | Expected; see [CI/CD status](#cicd-status) |
+| `S3 bucket "hexfall-tfstate-<account>" does not exist` on `init` | The account was wiped and the state bucket went with it | Start again from [Bootstrap](#1-bootstrap-once-per-account); move the stale `infra/bootstrap/terraform.tfstate` aside first, it still lists the deleted bucket |
+| `EntityAlreadyExists` (409) creating a resource, for example `student-hexfall-dev-name-check` | The resource survived while the state was lost, so Terraform tries to create it again | Adopt it instead of deleting it: `terraform -chdir=infra/envs/dev import <address> <name>` (the address is in the error, e.g. `module.auth.aws_iam_role.name_check`), then `apply` again |
+| `docker login` fails with `The stub received bad data` | Docker stores the ECR password in Windows Credential Manager, which rejects secrets over 2560 bytes; ECR passwords from SSO credentials are longer | Use a throwaway Docker config that lists an `auths` entry (an empty config still falls back to `wincred`): `$env:DOCKER_CONFIG = "$env:TEMP\docker-ecr"`, write `{"auths":{"<registry>":{}}}` to `config.json` there, publish, then delete the folder and `Remove-Item Env:DOCKER_CONFIG` |
 | The page shows the previous build | CloudFront or the browser cache | Wait 1–2 minutes for the invalidation; hard refresh (Ctrl+F5) |
 | `403 AccessDenied` (XML) for a file | The file is not in the bucket (no `s3:ListBucket`, so missing files answer 403, not 404) | Check the path in the build and re-run publish |
 | The game fails to load, `.wasm` errors in the console | Wrong `Content-Encoding`/`Content-Type` on an object, or a half-written build was published | Re-run publish after a finished build; check headers with `curl.exe -sI` |

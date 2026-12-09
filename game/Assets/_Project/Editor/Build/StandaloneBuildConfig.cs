@@ -6,12 +6,13 @@ using UnityEditor;
 namespace HexFall.Editor.Build
 {
     /// <summary>
-    /// Pure Windows standalone build configuration: the dedicated server and the player.
+    /// Pure standalone build configuration: the Windows and Linux dedicated servers and the Windows player.
     /// Has no side effects, so it is unit-testable without running a build.
     /// </summary>
     public static class StandaloneBuildConfig
     {
         public const string DefaultServerOutputPath = "Builds/Server/HexFallServer.exe";
+        public const string DefaultLinuxServerOutputPath = "Builds/LinuxServer/HexFallServer.x86_64";
         public const string DefaultClientOutputPath = "Builds/WindowsClient/HexFall.exe";
         public const string ServerFirstScene = "Assets/_Project/Scenes/MatchServer.unity";
         public const string ClientFirstScene = "Assets/_Project/Scenes/MainMenu.unity";
@@ -41,15 +42,25 @@ namespace HexFall.Editor.Build
         /// <summary>Windows dedicated server: headless, always runs as the match server (UNITY_SERVER).</summary>
         public static BuildPlayerOptions CreateServerOptions(string[] scenes, string outputPath)
         {
-            return Create(scenes, outputPath, StandaloneBuildSubtarget.Server);
+            return Create(scenes, outputPath, StandaloneBuildSubtarget.Server, BuildTarget.StandaloneWindows64);
+        }
+
+        public const string LinuxModuleMissingMessage =
+            "The Linux Dedicated Server Build Support module is not installed for this editor. " +
+            "Add it in Unity Hub (Installs > Add modules) and build again.";
+
+        /// <summary>Linux dedicated server (for the container image): headless, always runs as the match server.</summary>
+        public static BuildPlayerOptions CreateLinuxServerOptions(string[] scenes, string outputPath)
+        {
+            return Create(scenes, outputPath, StandaloneBuildSubtarget.Server, BuildTarget.StandaloneLinux64);
         }
 
         public static BuildPlayerOptions CreateClientOptions(string[] scenes, string outputPath)
         {
-            return Create(scenes, outputPath, StandaloneBuildSubtarget.Player);
+            return Create(scenes, outputPath, StandaloneBuildSubtarget.Player, BuildTarget.StandaloneWindows64);
         }
 
-        private static BuildPlayerOptions Create(string[] scenes, string outputPath, StandaloneBuildSubtarget subtarget)
+        private static BuildPlayerOptions Create(string[] scenes, string outputPath, StandaloneBuildSubtarget subtarget, BuildTarget target)
         {
             if (scenes == null || scenes.Length == 0)
             {
@@ -60,7 +71,7 @@ namespace HexFall.Editor.Build
             {
                 scenes = scenes,
                 locationPathName = outputPath,
-                target = BuildTarget.StandaloneWindows64,
+                target = target,
                 targetGroup = BuildTargetGroup.Standalone,
                 subtarget = (int)subtarget,
                 options = BuildOptions.None,
