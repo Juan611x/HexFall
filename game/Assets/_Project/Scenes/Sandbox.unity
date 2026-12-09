@@ -1719,6 +1719,71 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5868158447979875621, guid: 6d89c102e23c5a1448fbef31303ce794, type: 3}
   m_PrefabInstance: {fileID: 559258628}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &559738119
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 559738121}
+  - component: {fileID: 559738120}
+  m_Layer: 0
+  m_Name: RespawnCirclePreview
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &559738120
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 559738119}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4d0679fa91cb8240be9567048daa47a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.RespawnCirclePreview
+  prefab: {fileID: 8383858290879214433, guid: 45f523f8d28c3cf4f821bbb095ecb18a, type: 3}
+  anchor: {fileID: 2068536019}
+  distance: 3
+  holdSeconds: 2
+  spawn:
+    m_Name: SpawnRespawnCircle
+    m_Type: 1
+    m_ExpectedControlType: 
+    m_Id: 9d84020b-0530-4722-aef4-f104c03a6949
+    m_Processors: 
+    m_Interactions: 
+    m_SingletonActionBindings:
+    - m_Name: 
+      m_Id: edc3a9b6-ea61-4592-81a5-d78d921cfe3c
+      m_Path: <Keyboard>/g
+      m_Interactions: 
+      m_Processors: 
+      m_Groups: 
+      m_Action: SpawnRespawnCircle
+      m_Flags: 0
+    m_Flags: 0
+--- !u!4 &559738121
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 559738119}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &589412305
 GameObject:
   m_ObjectHideFlags: 0
@@ -5438,6 +5503,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 272048863862014920, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
   m_PrefabInstance: {fileID: 2068536017}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &2068536019 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 649607375809318820, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
+  m_PrefabInstance: {fileID: 2068536017}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2088935478
 GameObject:
   m_ObjectHideFlags: 0
@@ -5962,3 +6032,4 @@ SceneRoots:
   - {fileID: 1245586655}
   - {fileID: 1977864843}
   - {fileID: 36937560}
+  - {fileID: 559738121}
