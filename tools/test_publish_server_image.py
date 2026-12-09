@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -15,19 +16,22 @@ SHA = FULL_SHA[:12]
 class FakeRunner:
     """Records every command; answers the git and aws queries the script makes."""
 
-    def __init__(self, dirty="", sha=FULL_SHA, password="s3cret-token", fail_on=None):
+    def __init__(self, dirty="", sha=FULL_SHA, password="s3cret-token", fail_on=None, fail_message="boom"):
         self.calls = []
         self.inputs = []
+        self.envs = []
+        self.fail_message = fail_message
         self.dirty = dirty
         self.sha = sha
         self.password = password
         self.fail_on = fail_on
 
-    def __call__(self, command, input_text=None):
+    def __call__(self, command, input_text=None, env=None):
         self.calls.append(command)
         self.inputs.append(input_text)
+        self.envs.append(env)
         if self.fail_on and command[:2] == self.fail_on:
-            raise p.CommandFailed(command, 1, "boom")
+            raise p.CommandFailed(command, 1, self.fail_message)
         if "rev-parse" in command:
             return self.sha + "\n"
         if "status" in command:
@@ -38,6 +42,9 @@ class FakeRunner:
 
     def named(self, first, second=None):
         return [c for c in self.calls if c[0] == first and (second is None or c[1] == second)]
+
+    def env_of(self, command):
+        return self.envs[self.calls.index(command)]
 
 
 class RepositoryUrlTests(unittest.TestCase):
@@ -94,6 +101,73 @@ class CommandTests(unittest.TestCase):
 
     def test_push_command(self):
         self.assertEqual(p.push_command("repo:tag"), ["docker", "push", "repo:tag"])
+
+
+class DockerConfigTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+
+    def write(self, content, folder=None):
+        folder = folder or self.dir.name
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "config.json"), "w", encoding="utf-8") as handle:
+            handle.write(content if isinstance(content, str) else json.dumps(content))
+
+    def configured(self, env=None):
+        return p.uses_ecr_credential_helper(REGISTRY, {"DOCKER_CONFIG": self.dir.name} if env is None else env)
+
+    def test_a_cred_helper_entry_for_the_registry_is_detected(self):
+        self.write({"credsStore": "desktop", "credHelpers": {REGISTRY: "ecr-login"}})
+        self.assertTrue(self.configured())
+
+    def test_a_cred_helper_for_another_registry_does_not_count(self):
+        self.write({"credHelpers": {"999999999999.dkr.ecr.eu-west-1.amazonaws.com": "ecr-login"}})
+        self.assertFalse(self.configured())
+
+    def test_another_helper_for_the_registry_does_not_count(self):
+        self.write({"credHelpers": {REGISTRY: "desktop"}})
+        self.assertFalse(self.configured())
+
+    def test_a_global_ecr_login_creds_store_counts(self):
+        self.write({"credsStore": "ecr-login"})
+        self.assertTrue(self.configured())
+
+    def test_the_desktop_creds_store_alone_does_not_count(self):
+        self.write({"credsStore": "desktop"})
+        self.assertFalse(self.configured())
+
+    def test_a_missing_config_is_not_configured(self):
+        self.assertFalse(self.configured())
+
+    def test_an_invalid_config_is_not_configured(self):
+        for content in ("{not json", "[]", '{"credHelpers": "ecr-login"}', ""):
+            with self.subTest(content=content):
+                self.write(content)
+                self.assertFalse(self.configured())
+
+    def test_docker_config_points_at_a_folder_with_config_json(self):
+        self.assertEqual(p.docker_config_file({"DOCKER_CONFIG": "/x/cfg"}), os.path.join("/x/cfg", "config.json"))
+
+    def test_without_docker_config_the_file_is_under_the_home_folder(self):
+        self.assertEqual(p.docker_config_file({"USERPROFILE": "/u/me"}),
+                         os.path.join("/u/me", ".docker", "config.json"))
+        self.assertEqual(p.docker_config_file({"HOME": "/h/me"}),
+                         os.path.join("/h/me", ".docker", "config.json"))
+
+    def test_docker_config_wins_over_the_home_folder(self):
+        self.write({"credHelpers": {REGISTRY: "ecr-login"}})
+        home = os.path.join(self.dir.name, "home")
+        self.write({}, folder=os.path.join(home, ".docker"))
+        self.assertTrue(self.configured({"DOCKER_CONFIG": self.dir.name, "HOME": home}))
+
+    def test_the_home_config_is_read_when_docker_config_is_unset(self):
+        home = os.path.join(self.dir.name, "home")
+        self.write({"credHelpers": {REGISTRY: "ecr-login"}}, folder=os.path.join(home, ".docker"))
+        self.assertTrue(p.uses_ecr_credential_helper(REGISTRY, {"HOME": home}))
+
+    def test_no_home_and_no_docker_config_is_not_configured(self):
+        self.assertFalse(p.uses_ecr_credential_helper(REGISTRY, {}))
 
 
 class MainTests(unittest.TestCase):
@@ -283,6 +357,73 @@ class MainTests(unittest.TestCase):
         self.assertLess(out.index("docker build"), out.index("docker login"))
         self.assertLess(out.index("docker login"), out.index("docker push"))
         self.assertIn(f"terraform -chdir=infra/envs/dev apply -var server_image_tag={SHA}", out)
+
+    def helper_env(self, **extra):
+        folder = os.path.join(self.dir.name, "docker-config")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "config.json"), "w", encoding="utf-8") as handle:
+            json.dump({"credHelpers": {REGISTRY: "ecr-login"}}, handle)
+        return {"DOCKER_CONFIG": folder, **extra}
+
+    def test_with_the_ecr_helper_no_password_is_requested_and_docker_login_is_skipped(self):
+        code, runner, out, _ = self.run_main("--repository-url", REPO, env=self.helper_env())
+        self.assertEqual(code, 0)
+        self.assertEqual([c[1] for c in runner.named("docker")], ["build", "push"])
+        self.assertEqual(runner.named("aws"), [])
+        self.assertIn("ECR credential helper", out)
+
+    def test_with_the_ecr_helper_docker_build_and_push_get_the_profile_in_their_environment(self):
+        _, runner, _, _ = self.run_main("--repository-url", REPO, "--profile", "commit-lab", env=self.helper_env())
+        for step in ("build", "push"):
+            env = runner.env_of(runner.named("docker", step)[0])
+            self.assertEqual(env, {"AWS_PROFILE": "commit-lab"})
+
+    def test_with_the_ecr_helper_the_profile_from_the_environment_is_passed_on_too(self):
+        _, runner, _, _ = self.run_main("--repository-url", REPO, env=self.helper_env(AWS_PROFILE="from-env"))
+        self.assertEqual(runner.env_of(runner.named("docker", "push")[0]), {"AWS_PROFILE": "from-env"})
+
+    def test_with_the_ecr_helper_and_no_profile_the_environment_is_left_alone(self):
+        _, runner, _, _ = self.run_main("--repository-url", REPO, env=self.helper_env())
+        self.assertIsNone(runner.env_of(runner.named("docker", "push")[0]))
+
+    def test_without_the_ecr_helper_the_login_stays_and_no_environment_is_set(self):
+        _, runner, out, _ = self.run_main("--repository-url", REPO, "--profile", "commit-lab")
+        self.assertEqual([c[1] for c in runner.named("docker")], ["build", "login", "push"])
+        self.assertTrue(all(env is None for env in runner.envs))
+        self.assertNotIn("ECR credential helper", out)
+
+    def test_dry_run_with_the_ecr_helper_shows_no_login_and_the_profile(self):
+        code, runner, out, _ = self.run_main("--repository-url", REPO, "--profile", "commit-lab",
+                                             "--dry-run", env=self.helper_env())
+        self.assertEqual(code, 0)
+        self.assertNotIn("--password-stdin", out)
+        self.assertNotIn("get-login-password", out)
+        self.assertIn("ECR credential helper", out)
+        self.assertIn("AWS_PROFILE=commit-lab", out)
+        self.assertEqual(runner.named("docker"), [])
+
+    def test_the_wincred_size_failure_explains_the_cause_and_the_fix(self):
+        runner = FakeRunner(
+            fail_on=["docker", "login"],
+            fail_message="Error saving credentials: error storing credentials - err: exit status 1, "
+                         "out: `The stub received bad data.`")
+        code, runner, _, err = self.run_main("--repository-url", REPO, runner=runner)
+        self.assertNotEqual(code, 0)
+        self.assertIn("credHelpers", err)
+        self.assertIn(f'"{REGISTRY}": "ecr-login"', err)
+        self.assertIn("docs/DEPLOY.md", err)
+        self.assertEqual(runner.named("docker", "push"), [])
+
+    def test_the_error_storing_credentials_message_alone_gets_the_same_explanation(self):
+        runner = FakeRunner(fail_on=["docker", "login"], fail_message="Error saving credentials: error storing credentials")
+        _, _, _, err = self.run_main("--repository-url", REPO, runner=runner)
+        self.assertIn("ecr-login", err)
+
+    def test_another_docker_login_failure_is_reported_as_is(self):
+        runner = FakeRunner(fail_on=["docker", "login"], fail_message="unauthorized: bad token")
+        _, _, _, err = self.run_main("--repository-url", REPO, runner=runner)
+        self.assertIn("unauthorized: bad token", err)
+        self.assertNotIn("credHelpers", err)
 
     def test_a_failing_command_stops_the_publish(self):
         runner = FakeRunner(fail_on=["docker", "build"])
