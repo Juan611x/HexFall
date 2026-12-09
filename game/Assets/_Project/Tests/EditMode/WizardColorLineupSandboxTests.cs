@@ -71,18 +71,28 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void TheDemoReassignsSixDistinctColorsEveryTime()
+        public void TheDemoReassignsSixDistinctColorsEveryTimeAndLeavesTheSceneAsItFound()
         {
             WithSandbox(scene =>
             {
                 var demo = Lineup(scene).GetComponent<WizardColorLineupDemo>();
                 Assert.IsNotNull(demo);
-                for (var seed = 0; seed < 25; seed++)
+                var original = demo.Wizards.Select(w => w.Color).ToArray();
+                try
                 {
-                    var colors = demo.Reassign(new System.Random(seed));
-                    Assert.AreEqual(6, colors.Distinct().Count());
-                    CollectionAssert.AreEqual(colors, demo.Wizards.Select(w => w.Color).ToArray());
+                    for (var seed = 0; seed < 25; seed++)
+                    {
+                        var colors = demo.Reassign(new System.Random(seed));
+                        Assert.AreEqual(6, colors.Distinct().Count());
+                        CollectionAssert.AreEqual(colors, demo.Wizards.Select(w => w.Color).ToArray());
+                    }
                 }
+                finally
+                {
+                    for (var i = 0; i < original.Length; i++) demo.Wizards[i].Color = original[i];
+                }
+
+                CollectionAssert.AreEqual(original, demo.Wizards.Select(w => w.Color).ToArray());
             });
         }
 

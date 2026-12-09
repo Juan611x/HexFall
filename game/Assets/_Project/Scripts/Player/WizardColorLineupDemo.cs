@@ -29,16 +29,28 @@ namespace HexFall.Player
             _reassign.Disable();
         }
 
-        private void OnReassign(InputAction.CallbackContext _) => Reassign(new System.Random());
+        private void OnReassign(InputAction.CallbackContext _)
+        {
+            var colors = Reassign(new System.Random());
+            Debug.Log("Wizard colors: " + string.Join(", ", colors.Select((c, i) => $"{_wizards.Where(w => w != null).ElementAt(i).name}={c}")));
+        }
 
-        // Deals every wizard a distinct color and returns them in wizard order.
+        // Deals the wizards a distinct color each, exactly as a match would, and returns the colors in wizard order.
+        // Missing (null) entries are skipped; a lineup can only hold as many wizards as there are colors, so any
+        // beyond the first ones are left as they are, with one warning.
         public WizardColor[] Reassign(System.Random random)
         {
-            var colors = new WizardColorAssigner(random).AssignMatch(_wizards.Length);
-            for (var i = 0; i < _wizards.Length; i++)
-                _wizards[i].Color = colors[i];
+            var wizards = _wizards.Where(w => w != null).ToArray();
+            if (wizards.Length > WizardColorAssigner.MaxPlayers)
+            {
+                Debug.LogWarning($"Wizard lineup has {wizards.Length} wizards but only {WizardColorAssigner.MaxPlayers} colors: coloring the first {WizardColorAssigner.MaxPlayers}.");
+                wizards = wizards.Take(WizardColorAssigner.MaxPlayers).ToArray();
+            }
 
-            Debug.Log("Wizard colors: " + string.Join(", ", _wizards.Select((w, i) => $"{w.name}={colors[i]}")));
+            var colors = new WizardColorAssigner(random).AssignMatch(wizards.Length);
+            for (var i = 0; i < wizards.Length; i++)
+                wizards[i].Color = colors[i];
+
             return colors;
         }
 
