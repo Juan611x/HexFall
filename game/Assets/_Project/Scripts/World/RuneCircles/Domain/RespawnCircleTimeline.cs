@@ -14,16 +14,22 @@ namespace HexFall.World.RuneCircles
 
     // The life of a respawn circle as a 0..1 scale: Idle until Open, grow with an ease, hold open at full
     // scale until Close, shrink with an ease, then Done (terminal). Closing while still growing shrinks from the
-    // scale reached so far, and never raises Opened. Pure: the owner feeds it time with Tick.
+    // scale reached so far, and never raises Opened. An optional hold closes it by itself once it has been fully open
+    // for that many seconds, counted from the exact moment it filled (the overshoot of the opening tick counts).
+    // Pure: the owner feeds it time with Tick; negative steps are ignored.
     public sealed class RespawnCircleTimeline
     {
         private readonly float _growSeconds;
         private readonly float _shrinkSeconds;
         private float _elapsed;
         private float _shrinkFrom;
+        private readonly float _holdSeconds;
+        private float _openSeconds;
 
-        public RespawnCircleTimeline(float growSeconds, float shrinkSeconds)
+        // holdSeconds <= 0 keeps the circle open until Close is called.
+        public RespawnCircleTimeline(float growSeconds, float shrinkSeconds, float holdSeconds = 0f)
         {
+            _holdSeconds = Mathf.Max(0f, holdSeconds);
             _growSeconds = Mathf.Max(0f, growSeconds);
             _shrinkSeconds = Mathf.Max(0f, shrinkSeconds);
         }
@@ -70,7 +76,13 @@ namespace HexFall.World.RuneCircles
                     Scale = Smooth(grown);
                     if (grown < 1f) return;
                     Phase = RespawnCirclePhase.Open;
+                    _openSeconds = Mathf.Max(0f, _elapsed - _growSeconds);
                     Opened?.Invoke();
+                    CloseWhenHeldLongEnough();
+                    break;
+                case RespawnCirclePhase.Open:
+                    _openSeconds += deltaTime;
+                    CloseWhenHeldLongEnough();
                     break;
                 case RespawnCirclePhase.Shrinking:
                     _elapsed += deltaTime;
@@ -83,6 +95,11 @@ namespace HexFall.World.RuneCircles
                     }
                     break;
             }
+        }
+
+        private void CloseWhenHeldLongEnough()
+        {
+            if (_holdSeconds > 0f && Phase == RespawnCirclePhase.Open && _openSeconds >= _holdSeconds) Close();
         }
 
         private float Progress(float duration) => duration <= 0f ? 1f : Mathf.Clamp01(_elapsed / duration);

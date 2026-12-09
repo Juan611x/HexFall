@@ -23,7 +23,7 @@ namespace HexFall.World.RuneCircles
 
         private RespawnCircleTimeline _timeline;
         private ParticleSystem[] _particles;
-        private float _openSeconds;
+        private float _drainLeft;
         private bool _started;
         private bool _destroying;
 
@@ -33,6 +33,21 @@ namespace HexFall.World.RuneCircles
         public float AutoCloseAfter => autoCloseAfter;
         public RespawnCirclePhase Phase => TheTimeline.Phase;
 
+        // Seconds the object outlives its shrink so the last particles fade: longest lifetime / simulation speed.
+        internal float DrainDelay
+        {
+            get
+            {
+                var delay = 0f;
+                foreach (var particles in Particles)
+                {
+                    var main = particles.main;
+                    delay = Mathf.Max(delay, RespawnCircleDrain.Delay(RespawnCircleDrain.MaxLifetime(main.startLifetime), main.simulationSpeed));
+                }
+                return delay;
+            }
+        }
+
         // Raised once, when the circle reaches its full radius.
         public event Action Opened;
 
@@ -41,7 +56,7 @@ namespace HexFall.World.RuneCircles
             get
             {
                 if (_timeline != null) return _timeline;
-                _timeline = new RespawnCircleTimeline(growSeconds, shrinkSeconds);
+                _timeline = new RespawnCircleTimeline(growSeconds, shrinkSeconds, autoCloseAfter);
                 _timeline.Opened += () => Opened?.Invoke();
                 return _timeline;
             }
@@ -49,7 +64,12 @@ namespace HexFall.World.RuneCircles
 
         private ParticleSystem[] Particles => _particles ??= GetComponentsInChildren<ParticleSystem>(true);
 
-        public void SetAutoCloseAfter(float seconds) => autoCloseAfter = seconds;
+        // Takes effect for the next Open; a circle already opening keeps the hold it started with.
+        public void SetAutoCloseAfter(float seconds)
+        {
+            autoCloseAfter = seconds;
+            if (_timeline == null || _timeline.Phase == RespawnCirclePhase.Idle) _timeline = null;
+        }
 
         internal void Configure(float newRadius, float newGrowSeconds, float newShrinkSeconds, float newAutoCloseAfter)
         {
@@ -84,15 +104,14 @@ namespace HexFall.World.RuneCircles
 
         internal void Tick(float deltaTime)
         {
-            if (_destroying) return;
-            var wasOpen = TheTimeline.Phase == RespawnCirclePhase.Open;
+            if (_destroying)
+            {
+                Drain(deltaTime);
+                return;
+            }
             TheTimeline.Tick(deltaTime);
             Apply();
-            if (wasOpen && autoCloseAfter > 0f)
-            {
-                _openSeconds += deltaTime;
-                if (_openSeconds >= autoCloseAfter) Close();
-            }
+            if (TheTimeline.Phase == RespawnCirclePhase.Shrinking) StopEmitting();
             if (TheTimeline.Phase == RespawnCirclePhase.Done && _started) Finish();
         }
 
@@ -107,9 +126,20 @@ namespace HexFall.World.RuneCircles
         {
             _destroying = true;
             StopEmitting();
-            var drain = 0f;
-            foreach (var particles in Particles) drain = Mathf.Max(drain, particles.main.startLifetime.constantMax);
-            if (Application.isPlaying) Destroy(gameObject, drain);
+            _drainLeft = DrainDelay;
+            if (_drainLeft <= 0f) Remove();
+        }
+
+        private void Drain(float deltaTime)
+        {
+            if (deltaTime <= 0f) return;
+            _drainLeft -= deltaTime;
+            if (_drainLeft <= 0f) Remove();
+        }
+
+        private void Remove()
+        {
+            if (Application.isPlaying) Destroy(gameObject);
             else DestroyImmediate(gameObject);
         }
     }

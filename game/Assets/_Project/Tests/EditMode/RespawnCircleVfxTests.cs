@@ -100,16 +100,122 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void NeverReparentsItself()
+        public void StaysWhereItWasPlacedAndUnparentedThroughoutItsLife()
         {
-            _parent = new GameObject("Player");
             var vfx = New();
+            _go.transform.position = new Vector3(3f, 0f, 4f);
+            vfx.Open();
+            AssertPlacedAndFree(vfx.Tick, 0.25f);
+            AssertPlacedAndFree(vfx.Tick, 0.25f);
+            AssertPlacedAndFree(vfx.Tick, 1f);
+            vfx.Close();
+            AssertPlacedAndFree(vfx.Tick, 0.2f);
+            Assert.IsNotNull(_go, "Still shrinking, so still alive.");
+        }
+
+        private void AssertPlacedAndFree(System.Action<float> tick, float dt)
+        {
+            tick(dt);
+            Assert.IsNull(_go.transform.parent, "The circle never attaches itself to anything.");
+            Assert.AreEqual(new Vector3(3f, 0f, 4f), _go.transform.position);
+        }
+
+        [Test]
+        public void KeepsItsParentUntouchedWhenPlacedUnderOne()
+        {
+            _parent = new GameObject("Holder");
+            _parent.transform.position = new Vector3(10f, 0f, 0f);
+            var vfx = New();
+            _go.transform.SetParent(_parent.transform, false);
             vfx.Open();
             vfx.Tick(0.5f);
             vfx.Close();
-            Assert.IsNull(_go.transform.parent);
-            _parent.transform.position = Vector3.one;
-            Assert.AreEqual(Vector3.zero, _go.transform.position);
+            vfx.Tick(0.1f);
+            Assert.AreSame(_parent.transform, _go.transform.parent, "It neither detaches nor moves to another parent.");
+        }
+
+        [Test]
+        public void AutoCloseCarriesTheOvershootOfTheOpeningTick()
+        {
+            _go = new GameObject("RespawnCircle");
+            var vfx = _go.AddComponent<RespawnCircleVfx>();
+            vfx.Configure(1.2f, 0.5f, 0.4f, 2f);
+            vfx.Open();
+            vfx.Tick(0.6f);
+            vfx.Tick(1.8f);
+            Assert.AreEqual(RespawnCirclePhase.Open, vfx.Phase);
+            vfx.Tick(0.1f);
+            Assert.AreEqual(RespawnCirclePhase.Shrinking, vfx.Phase);
+        }
+
+        [Test]
+        public void AutoCloseIgnoresNegativeSteps()
+        {
+            var vfx = New(autoClose: 1f);
+            vfx.Open();
+            vfx.Tick(0.5f);
+            vfx.Tick(-3f);
+            vfx.Tick(0.9f);
+            Assert.AreEqual(RespawnCirclePhase.Open, vfx.Phase);
+            vfx.Tick(0.1f);
+            Assert.AreEqual(RespawnCirclePhase.Shrinking, vfx.Phase);
+        }
+
+        private ParticleSystem AddParticles(float lifetime, float simulationSpeed)
+        {
+            var child = new GameObject("Particles");
+            child.transform.SetParent(_go.transform, false);
+            var particles = child.AddComponent<ParticleSystem>();
+            particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = particles.main;
+            main.playOnAwake = false;
+            main.startLifetime = lifetime;
+            main.simulationSpeed = simulationSpeed;
+            return particles;
+        }
+
+        [Test]
+        public void OpenPlaysTheParticlesAndCloseStopsEmittingButLetsThemLive()
+        {
+            var vfx = New();
+            var particles = AddParticles(2f, 1f);
+            Assert.IsFalse(particles.isEmitting);
+            vfx.Open();
+            Assert.IsTrue(particles.isEmitting, "Open starts the rising particles.");
+            vfx.Tick(0.5f);
+            vfx.Close();
+            Assert.IsFalse(particles.isEmitting, "Close stops new particles.");
+            Assert.IsTrue(_go != null, "The circle waits for the particles to drain.");
+        }
+
+        [Test]
+        public void IsRemovedOnlyAfterTheParticlesDrain()
+        {
+            var vfx = New();
+            AddParticles(2f, 2f);
+            vfx.Open();
+            vfx.Tick(0.5f);
+            vfx.Close();
+            vfx.Tick(0.4f);
+            Assert.AreEqual(RespawnCirclePhase.Done, vfx.Phase);
+            Assert.AreEqual(1f, vfx.DrainDelay, 1e-4f, "Lifetime 2 s at simulation speed 2 drains in 1 s.");
+            Assert.IsTrue(_go != null, "Shrunk, but the last particles are still alive.");
+            vfx.Tick(0.9f);
+            Assert.IsTrue(_go != null);
+            vfx.Tick(0.2f);
+            Assert.IsTrue(_go == null, "Removed once the drain delay has passed.");
+        }
+
+        [Test]
+        public void ClosingBeforeOpeningStillDrainsThenRemoves()
+        {
+            var vfx = New();
+            AddParticles(0.5f, 1f);
+            vfx.Close();
+            Assert.AreEqual(RespawnCirclePhase.Done, vfx.Phase);
+            Assert.IsTrue(_go != null, "Particles still need to drain.");
+            vfx.Tick(0.6f);
+            Assert.IsTrue(_go == null);
         }
 
         [Test]

@@ -196,5 +196,53 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(RespawnCirclePhase.Done, timeline.Phase);
             Assert.AreEqual(0f, timeline.Scale);
         }
+
+        private static RespawnCircleTimeline Held(float hold) => new RespawnCircleTimeline(Grow, Shrink, hold);
+
+        [Test]
+        public void HoldCarriesTheOvershootOfTheOpeningTick()
+        {
+            var timeline = new RespawnCircleTimeline(0.5f, Shrink, 2f);
+            timeline.Open();
+            timeline.Tick(0.6f);
+            Assert.AreEqual(RespawnCirclePhase.Open, timeline.Phase);
+            timeline.Tick(1.8f);
+            Assert.AreEqual(RespawnCirclePhase.Open, timeline.Phase);
+            timeline.Tick(0.1f);
+            Assert.AreEqual(RespawnCirclePhase.Shrinking, timeline.Phase, "0.1 overshoot + 1.8 + 0.1 = 2 s fully open.");
+        }
+
+        [Test]
+        public void HoldIgnoresNegativeAndZeroSteps()
+        {
+            var timeline = Held(1f);
+            timeline.Open();
+            timeline.Tick(0.5f);
+            timeline.Tick(-5f);
+            timeline.Tick(0f);
+            timeline.Tick(0.9f);
+            Assert.AreEqual(RespawnCirclePhase.Open, timeline.Phase);
+            timeline.Tick(0.1f);
+            Assert.AreEqual(RespawnCirclePhase.Shrinking, timeline.Phase);
+        }
+
+        [Test]
+        public void ZeroHoldKeepsTheCircleOpenUntilClosed()
+        {
+            var timeline = Held(0f);
+            timeline.Open();
+            timeline.Tick(Grow);
+            timeline.Tick(600f);
+            Assert.AreEqual(RespawnCirclePhase.Open, timeline.Phase);
+        }
+
+        [Test]
+        public void HoldDoesNotRunWhileGrowing()
+        {
+            var timeline = Held(1f);
+            timeline.Open();
+            timeline.Tick(Grow * 0.9f);
+            Assert.AreEqual(RespawnCirclePhase.Growing, timeline.Phase);
+        }
     }
 }
