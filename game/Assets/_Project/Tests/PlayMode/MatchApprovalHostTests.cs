@@ -50,6 +50,24 @@ namespace HexFall.Net.Tests
         }
 
         [UnityTest]
+        public IEnumerator AManagerInstantiatedStraightFromThePrefabHasTheSeatRuleInstalled()
+        {
+#if UNITY_EDITOR
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ManagerPrefabPath);
+#else
+            GameObject prefab = null;
+#endif
+            Assert.IsNotNull(prefab, "NetworkManager prefab missing");
+            // No provider: any creation path gets the callback, because the prefab carries the installer.
+            var instance = Object.Instantiate(prefab);
+            _manager = instance.GetComponent<NetworkManager>();
+            yield return null;
+
+            Assert.IsTrue(_manager.NetworkConfig.ConnectionApproval);
+            Assert.IsNotNull(_manager.ConnectionApprovalCallback, "the installer on the prefab installs the seat rule in Awake");
+        }
+
+        [UnityTest]
         public IEnumerator AManagerMadeByTheProviderApprovesTheHostAndSpawnsItsPlayer()
         {
             yield return StartHost(7880);

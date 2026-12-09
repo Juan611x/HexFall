@@ -17,11 +17,8 @@ namespace HexFall.Net
             if (prefab == null) return null;
             var instance = Object.Instantiate(prefab);
             instance.name = prefab.name;
-            var manager = instance.GetComponent<NetworkManager>();
-            // The seat limit (DD-027). A manager that enables connection approval needs the callback or its clients would
-            // never be approved; it is only ever called on a server or host.
-            if (manager != null) MatchApproval.Install(manager);
-            return manager;
+            // The seat limit (DD-027) is installed by the MatchApprovalInstaller on the prefab itself.
+            return instance.GetComponent<NetworkManager>();
         }
     }
 }
