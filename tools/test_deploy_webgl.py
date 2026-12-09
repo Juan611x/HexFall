@@ -277,7 +277,7 @@ class MatchServerSecurePathTests(unittest.TestCase):
 
     def test_the_path_error_names_control_characters(self):
         with self.assertRaises(d.DeployError) as caught:
-            self.match_server(path="/ab")  # U+0001, written as an escape so it is visible
+            self.match_server(path="/a\x01b")  # U+0001, written as an escape so it is visible
         self.assertIn("control characters", str(caught.exception))
 
     def test_root_path_is_valid(self):
