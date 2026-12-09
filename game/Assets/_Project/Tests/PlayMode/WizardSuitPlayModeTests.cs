@@ -125,7 +125,7 @@ namespace HexFall.Net.Tests
                 yield return null;
                 foreach (var material in asset.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials))
                     Assert.IsTrue(material == null || AssetDatabase.Contains(material),
-                        "the prefab asset got a runtime material: " + material.name);
+                        "the prefab asset got a runtime material: " + (material == null ? "(empty slot)" : material.name));
             }
             finally
             {
