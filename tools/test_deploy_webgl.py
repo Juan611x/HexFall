@@ -198,6 +198,43 @@ class ConfigTests(unittest.TestCase):
             },
         )
 
+    def test_match_server_is_omitted_when_unset(self):
+        self.assertNotIn("matchServer", d.build_config({}))
+
+    def test_match_server_comes_from_env(self):
+        env = {"HEXFALL_MATCH_SERVER_ADDRESS": "192.168.1.20", "HEXFALL_MATCH_SERVER_PORT": "9000"}
+        self.assertEqual(
+            d.build_config(env)["matchServer"], {"address": "192.168.1.20", "port": 9000}
+        )
+
+    def test_match_server_address_alone_leaves_the_port_to_the_client_default(self):
+        self.assertEqual(
+            d.build_config({"HEXFALL_MATCH_SERVER_ADDRESS": "10.0.0.5"})["matchServer"],
+            {"address": "10.0.0.5"},
+        )
+
+    def test_match_server_port_alone_leaves_the_address_to_the_client_default(self):
+        self.assertEqual(
+            d.build_config({"HEXFALL_MATCH_SERVER_PORT": "9000"})["matchServer"], {"port": 9000}
+        )
+
+    def test_match_server_port_must_be_a_number(self):
+        with self.assertRaises(d.DeployError):
+            d.build_config({"HEXFALL_MATCH_SERVER_PORT": "abc"})
+
+    def test_match_server_port_must_be_within_the_port_range(self):
+        for bad in ("0", "65536", "-1", "99999"):
+            with self.subTest(port=bad):
+                with self.assertRaises(d.DeployError):
+                    d.build_config({"HEXFALL_MATCH_SERVER_PORT": bad})
+
+    def test_match_server_port_accepts_the_range_limits(self):
+        for good in (1, 65535):
+            with self.subTest(port=good):
+                self.assertEqual(
+                    d.build_config({"HEXFALL_MATCH_SERVER_PORT": str(good)})["matchServer"], {"port": good}
+                )
+
 
 class FakeRunner:
     def __init__(self, remote_keys=None):

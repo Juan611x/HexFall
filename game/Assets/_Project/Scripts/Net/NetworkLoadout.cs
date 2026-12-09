@@ -103,6 +103,12 @@ namespace HexFall.Net
         public PickupResult ReceiveCollect(byte id)
         {
             if (!IsServer) return PickupResult.UnknownPickup;
+            if (!NetworkMatchState.PlayAllowed)
+            {
+                // The match waits for players: nothing can be taken yet, and the owner is told like for any refusal.
+                PickupRefusedRpc(id, (byte)PickupResult.MatchNotRunning);
+                return PickupResult.MatchNotRunning;
+            }
             var hub = NetworkPickups.Current;
             if (hub == null)
             {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UIElements;
@@ -38,7 +39,10 @@ namespace HexFall.UI
         private SoundSettings _sound;
         private SoundSettingsSaver _soundSaver;
         private SoundMixerPresenter _mixer;
+        private IMatchmaker _matchmaker;
+        private IMatchLauncher _launcher;
         private Coroutine _starting;
+        private string _lobbyNotice;
 
         private void OnEnable()
         {
@@ -84,9 +88,9 @@ namespace HexFall.UI
         private IEnumerator LoadConfigThenShow()
         {
             var config = RuntimeConfig.Empty;
-            // Only the deployed WebGL page has a config.json; the Editor keeps the in-memory fake.
             if (Application.platform == RuntimePlatform.WebGLPlayer)
             {
+                // The deployed page serves config.json next to index.html.
                 using (var request = UnityWebRequest.Get(RuntimeConfig.UrlFor(Application.absoluteURL)))
                 {
                     request.timeout = 5;
@@ -97,6 +101,15 @@ namespace HexFall.UI
                     }
                 }
             }
+            else
+            {
+                // Standalone builds read config.json next to the executable; the Editor reads it from the project root.
+                config = LoadLocalConfig();
+            }
+
+            _matchmaker = new LocalMatchmaker(config.MatchServerAddress, config.MatchServerPort);
+            // The networking layer adds an IMatchLauncher to this object; without one the lobby reports it is unavailable.
+            _launcher = TryGetComponent<IMatchLauncher>(out var launcher) ? launcher : new NoMatchLauncher();
 
             _auth = config.HasCognito
                 ? new CognitoAuthService(new UnityWebRequestCognitoTransport(config.Region), config.CognitoClientId, new PlayerPrefsSessionStore())
@@ -107,6 +120,17 @@ namespace HexFall.UI
             if (config.ApiBaseUrl.Length > 0) _names = new UnityWebRequestNameAvailability(config.ApiBaseUrl);
             else if (_auth is FakeAuthService fake) _names = new FakeNameAvailability(fake);
             else _names = null;
+
+            // Coming back from a match that was lost, the player is still signed in (guests are never restored).
+            if (MenuReturn.TryTake(out var returning, out var notice))
+            {
+                _starting = null;
+                _session.Current = returning;
+                _lobbyNotice = notice;
+                _router.ResetTo(ScreenId.Lobby);
+                CreateMixer();
+                yield break;
+            }
 
             // A saved session skips the title screen; the first screen stays hidden until Restore answers.
             AuthResult restore = default;
@@ -125,7 +149,28 @@ namespace HexFall.UI
                 _host.ShowCurrent();
             }
 
+            CreateMixer();
+        }
+
+        private void CreateMixer() =>
             _mixer = new SoundMixerPresenter(new SoundMixerView(_root.Q<VisualElement>("sound-mixer")), _sound);
+
+        private static RuntimeConfig LoadLocalConfig()
+        {
+            var path = RuntimeConfig.LocalPathFor(Application.dataPath);
+            if (path == null || !File.Exists(path)) return RuntimeConfig.Empty;
+            try
+            {
+                return RuntimeConfig.Parse(File.ReadAllText(path));
+            }
+            catch (IOException)
+            {
+                return RuntimeConfig.Empty;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return RuntimeConfig.Empty;
+            }
         }
 
         private void OnDisable()
@@ -225,9 +270,17 @@ namespace HexFall.UI
                 ScreenId.Verify => new VerifyPresenter(new VerifyView(screen), _router, _auth, _session),
                 ScreenId.ForgotPassword => new ForgotPasswordPresenter(new ForgotPasswordView(screen), _router, _auth, _session),
                 ScreenId.Guest => new GuestPresenter(new GuestView(screen), _router, _auth, _session, _guestNames, _names),
-                ScreenId.Lobby => new LobbyPresenter(new LobbyView(screen), _router, _auth, _session),
+                ScreenId.Lobby => new LobbyPresenter(new LobbyView(screen), _router, _auth, _session, _matchmaker, _launcher, TakeLobbyNotice()),
                 _ => null,
             };
+        }
+
+        // The notice from a lost match is shown once, the first time the lobby appears.
+        private string TakeLobbyNotice()
+        {
+            var notice = _lobbyNotice;
+            _lobbyNotice = null;
+            return notice;
         }
 
         private void OnScreenHidden(ScreenId id)

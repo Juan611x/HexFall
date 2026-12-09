@@ -28,31 +28,115 @@ namespace HexFall.UI.Tests
         private static T Find<T>(Scene scene) where T : Component =>
             scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<T>(true)).FirstOrDefault();
 
+        private const string ManagerPrefabPath = "Assets/_Project/Prefabs/Net/NetworkManager.prefab";
+
+        // The manager lives in a prefab so the menu can create it before the arena loads; the arena scene only makes
+        // one when nobody has (see NetworkManagerSpawner).
         [Test]
-        public void The_scene_has_a_network_manager_with_the_networked_player_prefab()
+        public void The_network_manager_prefab_has_the_networked_player_prefab()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ManagerPrefabPath);
+            Assert.IsNotNull(prefab, ManagerPrefabPath);
+            var manager = prefab.GetComponent<NetworkManager>();
+            Assert.IsNotNull(manager);
+            var expected = AssetDatabase.LoadAssetAtPath<GameObject>(NetworkedPath);
+            Assert.AreEqual(expected, manager.NetworkConfig.PlayerPrefab);
+            Assert.IsTrue(manager.NetworkConfig.EnableSceneManagement, "the server brings clients into the arena through scene management");
+        }
+
+        [Test]
+        public void The_manager_transport_listens_on_websockets_at_localhost_7777()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ManagerPrefabPath);
+            var manager = prefab.GetComponent<NetworkManager>();
+            var transport = prefab.GetComponent<UnityTransport>();
+            Assert.IsNotNull(transport);
+            Assert.AreSame(transport, manager.NetworkConfig.NetworkTransport);
+            Assert.IsTrue(transport.UseWebSockets);
+            Assert.AreEqual("127.0.0.1", transport.ConnectionData.Address);
+            Assert.AreEqual(7777, transport.ConnectionData.Port);
+        }
+
+        [Test]
+        public void The_manager_prefab_carries_no_dev_panel_so_a_menu_client_shows_none()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ManagerPrefabPath);
+            Assert.IsNull(prefab.GetComponent<NetworkDevBootstrap>());
+        }
+
+        [Test]
+        public void The_scene_makes_its_manager_from_the_prefab_and_holds_none_itself()
         {
             WithScene(scene =>
             {
-                var manager = Find<NetworkManager>(scene);
-                Assert.IsNotNull(manager);
-                var expected = AssetDatabase.LoadAssetAtPath<GameObject>(NetworkedPath);
-                Assert.AreEqual(expected, manager.NetworkConfig.PlayerPrefab);
+                Assert.IsNull(Find<NetworkManager>(scene), "a manager in the scene would duplicate the one a menu client brings along");
+                var spawner = Find<NetworkManagerSpawner>(scene);
+                Assert.IsNotNull(spawner);
+                var assigned = new SerializedObject(spawner).FindProperty("networkManagerPrefab").objectReferenceValue;
+                Assert.AreEqual(AssetDatabase.LoadAssetAtPath<GameObject>(ManagerPrefabPath), assigned);
+            });
+        }
+
+        // The match server does not start in the arena: it waits in an empty scene and loads the arena when the match
+        // starts (see MatchCoordinator), so the arena starts no server of its own.
+        [Test]
+        public void The_arena_does_not_turn_the_process_into_the_match_server()
+        {
+            WithScene(scene => Assert.IsNull(Find<DedicatedServerBootstrap>(scene), "the server starts in the waiting scene"));
+        }
+
+        private const string WaitingScenePath = "Assets/_Project/Scenes/MatchServer.unity";
+
+        private static void WithWaitingScene(System.Action<Scene> check)
+        {
+            var scene = SceneManager.GetSceneByPath(WaitingScenePath);
+            var openedHere = !scene.isLoaded;
+            if (openedHere) scene = EditorSceneManager.OpenScene(WaitingScenePath, OpenSceneMode.Additive);
+            try { check(scene); }
+            finally { if (openedHere) EditorSceneManager.CloseScene(scene, true); }
+        }
+
+        [Test]
+        public void The_waiting_scene_can_turn_the_process_into_the_match_server()
+        {
+            WithWaitingScene(scene =>
+            {
+                Assert.IsNotNull(Find<DedicatedServerBootstrap>(scene), "without it a server build would sit idle");
+                var spawner = Find<NetworkManagerSpawner>(scene);
+                Assert.IsNotNull(spawner, "the server needs its network manager");
+                var assigned = new SerializedObject(spawner).FindProperty("networkManagerPrefab").objectReferenceValue;
+                Assert.AreEqual(AssetDatabase.LoadAssetAtPath<GameObject>(ManagerPrefabPath), assigned);
+                Assert.IsNull(Find<NetworkManager>(scene), "the manager comes from the prefab, as in the arena");
             });
         }
 
         [Test]
-        public void The_transport_listens_on_websockets_at_localhost_7777()
+        public void The_waiting_scene_holds_nothing_to_see_or_to_spawn()
         {
-            WithScene(scene =>
+            WithWaitingScene(scene =>
             {
-                var manager = Find<NetworkManager>(scene);
-                var transport = manager.GetComponent<UnityTransport>();
-                Assert.IsNotNull(transport);
-                Assert.AreSame(transport, manager.NetworkConfig.NetworkTransport);
-                Assert.IsTrue(transport.UseWebSockets);
-                Assert.AreEqual("127.0.0.1", transport.ConnectionData.Address);
-                Assert.AreEqual(7777, transport.ConnectionData.Port);
+                Assert.IsNull(Find<NetworkObject>(scene), "nothing networked: a connecting client has nothing to load from it");
+                Assert.IsNull(Find<Camera>(scene));
+                Assert.IsNull(Find<UnityEngine.UIElements.UIDocument>(scene));
+                Assert.IsNull(Find<NetworkDevBootstrap>(scene), "the dev panel is for the arena opened alone");
             });
+        }
+
+        [Test]
+        public void The_build_lists_the_menu_the_arena_and_the_waiting_scene()
+        {
+            var enabled = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToList();
+            CollectionAssert.Contains(enabled, "Assets/_Project/Scenes/MainMenu.unity");
+            CollectionAssert.Contains(enabled, ScenePath);
+            CollectionAssert.Contains(enabled, WaitingScenePath, "Netcode loads scenes by name from the build");
+            Assert.AreEqual("MainMenu", System.IO.Path.GetFileNameWithoutExtension(enabled[0]), "players start in the menu");
+        }
+
+        [Test]
+        public void The_scene_names_the_server_uses_match_the_scene_files()
+        {
+            Assert.AreEqual(MatchScenes.Arena, System.IO.Path.GetFileNameWithoutExtension(ScenePath));
+            Assert.AreEqual(MatchScenes.Waiting, System.IO.Path.GetFileNameWithoutExtension(WaitingScenePath));
         }
 
         [Test]
@@ -88,6 +172,20 @@ namespace HexFall.UI.Tests
                 Assert.IsNotNull(hub.GetComponent<NetworkObject>());
                 var registry = new SerializedObject(hub).FindProperty("registryAsset").objectReferenceValue;
                 Assert.IsNotNull(registry);
+            });
+        }
+
+        [Test]
+        public void The_scene_has_the_match_hub_that_holds_the_match_in_a_waiting_room()
+        {
+            WithScene(scene =>
+            {
+                var state = Find<NetworkMatchState>(scene);
+                Assert.IsNotNull(state, "without the hub a joining player spawns straight into a running fight");
+                Assert.IsNotNull(state.GetComponent<NetworkObject>());
+                Assert.AreEqual(MatchPhaseRules.DefaultMinimumPlayers, new SerializedObject(state).FindProperty("minimumPlayers").intValue);
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Net/MatchHub.prefab");
+                Assert.AreEqual(prefab, PrefabUtility.GetCorrespondingObjectFromSource(state.gameObject));
             });
         }
 

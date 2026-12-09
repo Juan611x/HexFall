@@ -268,7 +268,12 @@ namespace HexFall.Net
             var request = new CastRequest(new SpellId(message.Spell), message.Origin, message.Direction.ToVector3(),
                 CastWire.UnpackCharge(message.Charge));
 
-            if (message.CastId == 0)
+            if (!NetworkMatchState.PlayAllowed)
+            {
+                // The match waits for players: nothing is cast yet. The ordinary refusal path tells the owner.
+                rejection = CastRejection.MatchNotRunning;
+            }
+            else if (message.CastId == 0)
             {
                 rejection = CastRejection.OutOfSequence;
             }
@@ -310,14 +315,14 @@ namespace HexFall.Net
 
         public bool ReceiveParry()
         {
-            if (_caster == null || !_caster.Parry(ServerNow)) return false;
+            if (_caster == null || !NetworkMatchState.PlayAllowed || !_caster.Parry(ServerNow)) return false;
             if (Vitals != null) Vitals.Refresh(); // the guard and the spent charge reach everyone now, not on the next tick
             return true;
         }
 
         public bool ReceiveChargeStart()
         {
-            if (_caster == null) return false;
+            if (_caster == null || !NetworkMatchState.PlayAllowed) return false;
             _caster.ChargeStarted(ServerNow);
             return true;
         }

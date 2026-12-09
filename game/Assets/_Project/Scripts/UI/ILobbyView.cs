@@ -14,5 +14,7 @@ namespace HexFall.UI
         void ShowPlayer(PlayerSession player);
         void ShowSearching(bool searching);
         void SetSearchTime(string label);
+        void ShowError(string message);
+        void ClearError();
     }
 }

@@ -14,6 +14,7 @@ namespace HexFall.UI
         private readonly VisualElement _searching;
         private readonly VisualElement _blink;
         private readonly Label _searchLabel;
+        private readonly Label _error;
         private readonly IVisualElementScheduledItem _blinker;
 
         public event Action FindMatchRequested;
@@ -32,6 +33,7 @@ namespace HexFall.UI
             _searching = root.Q<VisualElement>("searching-block");
             _blink = root.Q<VisualElement>("blink");
             _searchLabel = root.Q<Label>("search-label");
+            _error = root.Q<Label>("error-label");
 
             _findMatch.clicked += () => FindMatchRequested?.Invoke();
             root.Q<Button>("cancel-search-button").clicked += () => CancelSearchRequested?.Invoke();
@@ -67,6 +69,10 @@ namespace HexFall.UI
         }
 
         public void SetSearchTime(string label) => _searchLabel.text = $"SEARCHING {label}";
+
+        public void ShowError(string message) => _error.ShowText(message);
+
+        public void ClearError() => _error.HideText();
 
         private static string Bright(int value) => $"<color={BrightColor}>{value}</color>";
     }

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using UnityEngine;
 
 namespace HexFall.UI
@@ -7,12 +8,21 @@ namespace HexFall.UI
     public sealed class RuntimeConfig
     {
         public const string FileName = "config.json";
+        public const string DefaultMatchServerAddress = "127.0.0.1";
+        public const int DefaultMatchServerPort = 7777;
 
         [Serializable]
         private sealed class CognitoBody
         {
             public string userPoolId;
             public string clientId;
+        }
+
+        [Serializable]
+        private sealed class MatchServerBody
+        {
+            public string address;
+            public int port;
         }
 
         [Serializable]
@@ -23,6 +33,7 @@ namespace HexFall.UI
             public string apiBaseUrl;
             public string realtimeUrl;
             public CognitoBody cognito;
+            public MatchServerBody matchServer;
         }
 
         public static readonly RuntimeConfig Empty = new RuntimeConfig(null);
@@ -35,6 +46,10 @@ namespace HexFall.UI
             RealtimeUrl = Clean(body?.realtimeUrl);
             CognitoUserPoolId = Clean(body?.cognito?.userPoolId);
             CognitoClientId = Clean(body?.cognito?.clientId);
+            var address = Clean(body?.matchServer?.address);
+            var port = body?.matchServer?.port ?? 0;
+            MatchServerAddress = address.Length > 0 ? address : DefaultMatchServerAddress;
+            MatchServerPort = port >= 1 && port <= 65535 ? port : DefaultMatchServerPort;
         }
 
         public string Environment { get; }
@@ -43,6 +58,9 @@ namespace HexFall.UI
         public string RealtimeUrl { get; }
         public string CognitoUserPoolId { get; }
         public string CognitoClientId { get; }
+        // Where the local matchmaker sends players; absent or invalid values fall back to a server on this machine.
+        public string MatchServerAddress { get; }
+        public int MatchServerPort { get; }
 
         public bool HasCognito =>
             Region.Length > 0 && CognitoUserPoolId.Length > 0 && CognitoClientId.Length > 0;
@@ -72,6 +90,15 @@ namespace HexFall.UI
             var lastSlash = path.LastIndexOf('/');
             if (lastSlash < 0 || (schemeEnd >= 0 && lastSlash <= schemeEnd + 2)) return path + "/" + FileName;
             return path.Substring(0, lastSlash + 1) + FileName;
+        }
+
+        // Standalone builds keep config.json beside the executable, the Editor in the project root:
+        // both are the parent of Application.dataPath (`<exe>_Data` or `<project>/Assets`).
+        public static string LocalPathFor(string dataPath)
+        {
+            if (string.IsNullOrEmpty(dataPath)) return null;
+            var parent = Path.GetDirectoryName(dataPath);
+            return string.IsNullOrEmpty(parent) ? null : Path.Combine(parent, FileName);
         }
 
         private static string Clean(string value) => value?.Trim() ?? string.Empty;

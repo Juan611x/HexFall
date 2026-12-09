@@ -82,5 +82,62 @@ namespace HexFall.UI.Tests
             Assert.AreEqual("c", config.CognitoClientId);
             Assert.IsTrue(config.HasCognito);
         }
+
+        [Test]
+        public void MatchServerComesFromTheConfig()
+        {
+            var config = RuntimeConfig.Parse("{\"matchServer\":{\"address\":\" 192.168.1.20 \",\"port\":9000}}");
+            Assert.AreEqual("192.168.1.20", config.MatchServerAddress);
+            Assert.AreEqual(9000, config.MatchServerPort);
+        }
+
+        [TestCase("{\"region\":\"us-east-1\"}")]
+        [TestCase("{\"matchServer\":{}}")]
+        [TestCase("{\"matchServer\":{\"address\":\"\",\"port\":0}}")]
+        [TestCase("not json")]
+        public void MissingMatchServerFallsBackToLocalDefaults(string json)
+        {
+            var config = RuntimeConfig.Parse(json);
+            Assert.AreEqual("127.0.0.1", config.MatchServerAddress);
+            Assert.AreEqual(7777, config.MatchServerPort);
+        }
+
+        [TestCase(-1)]
+        [TestCase(0)]
+        [TestCase(65536)]
+        public void OutOfRangePortFallsBackToTheDefault(int port)
+        {
+            var config = RuntimeConfig.Parse("{\"matchServer\":{\"address\":\"10.0.0.5\",\"port\":" + port + "}}");
+            Assert.AreEqual("10.0.0.5", config.MatchServerAddress);
+            Assert.AreEqual(7777, config.MatchServerPort);
+        }
+
+        [Test]
+        public void EmptyConfigUsesTheLocalMatchServer()
+        {
+            Assert.AreEqual("127.0.0.1", RuntimeConfig.Empty.MatchServerAddress);
+            Assert.AreEqual(7777, RuntimeConfig.Empty.MatchServerPort);
+        }
+
+        [Test]
+        public void LocalConfigSitsNextToTheDataFolderParent()
+        {
+            var path = RuntimeConfig.LocalPathFor(System.IO.Path.Combine("C:", "Games", "HexFall", "HexFall_Data"));
+            Assert.AreEqual(System.IO.Path.Combine("C:", "Games", "HexFall", "config.json"), path);
+        }
+
+        [Test]
+        public void LocalConfigPathIsTheProjectRootInTheEditor()
+        {
+            var path = RuntimeConfig.LocalPathFor(System.IO.Path.Combine("D:", "Proyectos", "HexFall", "game", "Assets"));
+            Assert.AreEqual(System.IO.Path.Combine("D:", "Proyectos", "HexFall", "game", "config.json"), path);
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        public void NoDataPathMeansNoLocalConfig(string dataPath)
+        {
+            Assert.IsNull(RuntimeConfig.LocalPathFor(dataPath));
+        }
     }
 }

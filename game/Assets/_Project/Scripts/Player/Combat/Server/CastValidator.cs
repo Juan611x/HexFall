@@ -20,6 +20,8 @@ namespace HexFall.Player.Server
         OutOfSequence,
         // A follow-up burst shot far off the burst's schedule.
         BadTiming,
+        // The match has not started (it waits for players): nothing can be cast yet.
+        MatchNotRunning,
     }
 
     // Tolerances of the cast check. The origin tolerance has to cover what the server cannot know exactly:

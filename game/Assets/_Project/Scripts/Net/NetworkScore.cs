@@ -131,6 +131,18 @@ namespace HexFall.Net
             EliminationRpc(attackerCombatId, spell.Value);
         }
 
+        // Server: a new match begins, so every player's kills and deaths (and the board behind them) go back to zero.
+        public static void ServerResetAll()
+        {
+            _board?.Reset();
+            foreach (var score in SpawnedScores)
+            {
+                if (score == null || !score.IsServer || !score.IsSpawned) continue;
+                score._kills.Value = 0;
+                score._deaths.Value = 0;
+            }
+        }
+
         // Server: the player is back; its next death is a new one.
         public void ServerRespawned() => _deathCounted = false;
 

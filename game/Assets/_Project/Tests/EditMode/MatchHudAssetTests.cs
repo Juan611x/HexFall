@@ -83,6 +83,7 @@ namespace HexFall.UI.Tests
             Assert.IsNotNull(root.Q(MatchHudNames.ScoreboardRows), "scoreboard rows");
             Assert.IsNotNull(root.Q<Label>(MatchHudNames.Hint), "hint");
             Assert.IsNotNull(root.Q<Label>(MatchHudNames.Notice), "notice");
+            Assert.IsNull(root.Q("waiting-notice"), "the wait for players happens in the lobby, not in the arena");
             Assert.AreEqual("Hold TAB for standings", root.Q<Label>(MatchHudNames.Hint).text);
             Assert.AreEqual("ELIMINATED - respawning...", root.Q<Label>(MatchHudNames.Notice).text);
         }

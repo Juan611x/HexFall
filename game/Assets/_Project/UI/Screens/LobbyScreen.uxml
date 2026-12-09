@@ -27,6 +27,7 @@
                     <ui:Label text="Ready for the arena?" class="hf-text--title" />
                     <ui:Label text="Free-for-all &#183; 2&#8211;8 wizards &#183; 3-minute rounds" class="hf-text--sub" />
                     <ui:Button name="find-match-button" text="FIND MATCH" class="hf-btn hf-btn--primary hf-btn--big" />
+                    <ui:Label name="error-label" class="hf-error" style="display: none;" />
                     <ui:VisualElement name="searching-block" class="hf-panel lobby__searching" style="display: none;">
                         <ui:VisualElement class="lobby__search-row">
                             <ui:VisualElement name="blink" class="lobby__blink" />

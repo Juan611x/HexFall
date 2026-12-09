@@ -1,0 +1,142 @@
+using System;
+using HexFall.UI;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace HexFall.Net
+{
+    // Rides on the client's NetworkManager object, which Netcode keeps alive across scenes, so it outlives the menu
+    // that started the connection. It feeds the manager's events into a ConnectionAttempt and acts on the outcome:
+    // a failed connection, or a server lost while the client waits in the lobby, reports back to the menu that is
+    // still showing; a match lost once the arena began to load shuts the client down and brings the player back to
+    // the menu with a notice.
+    public sealed class MatchConnection : MonoBehaviour
+    {
+        public const string MenuScene = "MainMenu";
+
+        // Loads the menu scene; replaced by tests, which must not leave the test scene.
+        public static Action<string> LoadMenu = name => SceneManager.LoadScene(name);
+
+        private ConnectionAttempt _attempt;
+        private NetworkManager _manager;
+        private PlayerSession _player;
+        private Action<string> _failed;
+        private bool _finished;
+
+        public static MatchConnection Attach(NetworkManager manager, PlayerSession player, ConnectionAttempt attempt, Action<string> failed)
+        {
+            var connection = manager.gameObject.AddComponent<MatchConnection>();
+            connection._manager = manager;
+            connection._player = player;
+            connection._attempt = attempt;
+            connection._failed = failed;
+            manager.OnClientDisconnectCallback += connection.OnDisconnected;
+            manager.OnTransportFailure += connection.OnTransportFailure;
+            return connection;
+        }
+
+        public bool IsFinished => _finished;
+
+        // The scene rules of a client that waits in the lobby: the server's scene is an empty waiting scene the client
+        // must not load (the menu stays), and the arena is taken only when the server moves everyone in (single mode).
+        // An additive arena, which is what a client would get if it connected while the server is between scenes, is
+        // declined as well so it never piles onto the menu. Netcode calls this for every scene the server asks for
+        // (VerifySceneBeforeLoading).
+        public static bool ClientMayLoad(int sceneIndex, string sceneName, LoadSceneMode mode) =>
+            sceneName == MatchScenes.Arena && mode == LoadSceneMode.Single;
+
+        // Hooks the manager's scene events once the client has started (the scene manager exists from then on).
+        public void BindScenes()
+        {
+            var scenes = _manager.SceneManager;
+            if (scenes == null) return;
+            scenes.VerifySceneBeforeLoading = ClientMayLoad;
+            scenes.OnLoad += OnSceneLoad;
+        }
+
+        // The client's own load of the arena marks the point of no return: from here the menu is leaving, so the
+        // lobby can no longer cancel the connection (the load destroys it, which must not drop the player).
+                public void OnSceneLoad(ulong clientId, string sceneName, LoadSceneMode mode, AsyncOperation operation)
+        {
+            if (_finished || clientId != _manager.LocalClientId || sceneName != MatchScenes.Arena) return;
+            _attempt.OnArenaLoading();
+        }
+
+        // `StartClient` returned false: nothing was started.
+        public void StartFailed()
+        {
+            _attempt.OnTransportFailure();
+            Resolve();
+        }
+
+        public void Cancel()
+        {
+            _attempt.Cancel();
+            Resolve();
+        }
+
+        // Netcode raises this on the server for every client that leaves and on a client for itself only, with its own
+        // id (NetworkConnectionManager maps the server's id to LocalClientId before invoking). The match only ends
+        // when the local client is the one that left, so any other id is ignored.
+        public void OnDisconnected(ulong clientId)
+        {
+            if (clientId != _manager.LocalClientId) return;
+            _attempt.OnDisconnected(_manager.DisconnectReason);
+        }
+
+        private void OnTransportFailure() => _attempt.OnTransportFailure();
+
+        private void Update()
+        {
+            if (_finished) return;
+            // The server approved the connection: from here it brings this client into the arena.
+            if (!_attempt.IsApproved && _manager.IsApproved) _attempt.OnApproved();
+            _attempt.Tick(Time.unscaledDeltaTime);
+            Resolve();
+        }
+
+        private void Resolve()
+        {
+            if (_finished) return;
+            switch (_attempt.Outcome)
+            {
+                case ConnectionOutcome.ConnectFailed:
+                {
+                    var failed = _failed;
+                    var message = _attempt.Message;
+                    Finish();
+                    failed?.Invoke(message);
+                    break;
+                }
+                case ConnectionOutcome.Lost:
+                    MenuReturn.Set(_player, _attempt.Message);
+                    Finish();
+                    // The arena locks the cursor; the menu needs it.
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
+                    LoadMenu(MenuScene);
+                    break;
+                case ConnectionOutcome.Cancelled:
+                    Finish();
+                    break;
+            }
+        }
+
+        // Stops the client and removes its manager; the next match starts from a fresh one.
+        private void Finish()
+        {
+            _finished = true;
+            LocalPlayerName.Source = null;
+            if (_manager != null)
+            {
+                _manager.OnClientDisconnectCallback -= OnDisconnected;
+                _manager.OnTransportFailure -= OnTransportFailure;
+                if (_manager.SceneManager != null) _manager.SceneManager.OnLoad -= OnSceneLoad;
+                _manager.Shutdown();
+            }
+
+            Destroy(gameObject);
+        }
+    }
+}
