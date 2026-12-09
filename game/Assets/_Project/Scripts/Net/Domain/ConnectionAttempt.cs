@@ -24,6 +24,7 @@ namespace HexFall.Net
         public const string UnreachableMessage = "Could not reach the match server.";
         public const string TimeoutMessage = "The match server did not answer in time.";
         public const string LostMessage = "Disconnected from the match server.";
+        public const string MatchFullMessage = MatchCapacity.FullMessage;
 
         private readonly float _timeoutSeconds;
         private float _waited;
@@ -58,8 +59,10 @@ namespace HexFall.Net
 
         public void OnDisconnected(string reason)
         {
-            if (InMatch) End(ConnectionOutcome.Lost, string.IsNullOrEmpty(reason) ? LostMessage : reason);
-            else End(ConnectionOutcome.ConnectFailed, string.IsNullOrEmpty(reason) ? (IsApproved ? LostMessage : UnreachableMessage) : reason);
+            // The server's reason (a refusal code such as "match full") becomes the text the player reads.
+            var text = MatchCapacity.MessageFor(reason);
+            if (InMatch) End(ConnectionOutcome.Lost, string.IsNullOrEmpty(text) ? LostMessage : text);
+            else End(ConnectionOutcome.ConnectFailed, string.IsNullOrEmpty(text) ? (IsApproved ? LostMessage : UnreachableMessage) : text);
         }
 
         public void OnTransportFailure()

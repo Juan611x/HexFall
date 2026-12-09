@@ -33,6 +33,16 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void AFullMatchRefusalSendsThePlayerBackToTheLobbyWithAReadableMessage()
+        {
+            _attempt.OnDisconnected(MatchCapacity.FullReason);
+            Assert.AreEqual(ConnectionOutcome.ConnectFailed, _attempt.Outcome);
+            Assert.AreEqual(ConnectionAttempt.MatchFullMessage, _attempt.Message);
+            Assert.AreEqual("The match is full. Try again later.", _attempt.Message);
+            Assert.IsFalse(_attempt.InMatch);
+        }
+
+        [Test]
         public void ATransportFailureBeforeApprovalIsAFailedConnection()
         {
             _attempt.OnTransportFailure();
