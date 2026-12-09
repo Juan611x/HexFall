@@ -7,6 +7,10 @@ Shader "HexFall/PSX Lit"
         [HDR] _EmissionColor("Emission Color", Color) = (0, 0, 0, 1)
         // Tints the emission per texel (white = flat emission, the previous behaviour). Shares the base map UVs.
         [NoScaleOffset] _EmissionMap("Emission Map", 2D) = "white" {}
+        // Optional suit recolor: where the mask is white the base map is retinted to _SuitColor, keeping its shading.
+        // The default black mask leaves every material that does not set one unchanged.
+        [NoScaleOffset] _SuitMask("Suit Mask", 2D) = "black" {}
+        _SuitColor("Suit Color", Color) = (0.125, 0.169, 0.298, 1)
         _SnapResolution("Vertex Snap Resolution", Vector) = (320, 180, 0, 0)
         _AffineStrength("Affine Texture Strength", Range(0, 1)) = 0.6
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
@@ -24,6 +28,7 @@ Shader "HexFall/PSX Lit"
             float4 _BaseMap_ST;
             half4 _BaseColor;
             half4 _EmissionColor;
+            half4 _SuitColor;
             float4 _SnapResolution;
             half _AffineStrength;
         CBUFFER_END
@@ -61,6 +66,10 @@ Shader "HexFall/PSX Lit"
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
             TEXTURE2D(_EmissionMap);
+            TEXTURE2D(_SuitMask);
+
+            // Linear luminance of the original suit color (32, 43, 76): _SuitColor is the average tint.
+            #define SUIT_REFERENCE_LUMINANCE 0.0254
 
             struct Attributes
             {
@@ -127,6 +136,10 @@ Shader "HexFall/PSX Lit"
                 float2 uvAffine = input.uvAffine.xy / input.uvAffine.z;
                 float2 uv = lerp(input.uv, uvAffine, _AffineStrength);
                 half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor;
+
+                half suitMask = SAMPLE_TEXTURE2D(_SuitMask, sampler_BaseMap, uv).r;
+                half luminance = dot(albedo.rgb, half3(0.2126, 0.7152, 0.0722));
+                albedo.rgb = lerp(albedo.rgb, _SuitColor.rgb * (luminance / SUIT_REFERENCE_LUMINANCE), suitMask);
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 half shadow = MainLightRealtimeShadow(shadowCoord);
