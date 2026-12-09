@@ -17,6 +17,7 @@ namespace HexFall.Net
             if (prefab == null) return null;
             var instance = Object.Instantiate(prefab);
             instance.name = prefab.name;
+            // The seat limit (DD-027) is installed by the MatchApprovalInstaller on the prefab itself.
             return instance.GetComponent<NetworkManager>();
         }
     }

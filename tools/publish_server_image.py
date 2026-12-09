@@ -21,13 +21,18 @@ build: rebuild after committing.
 
 The image is built from server/Dockerfile with the Linux build folder as the Docker build
 context. The ECR password is requested from the AWS CLI and handed to `docker login`
-through stdin; it is never part of a command line and never printed. The script ends by
+through stdin; it is never part of a command line and never printed. When the Docker config
+(DOCKER_CONFIG, else ~/.docker/config.json) maps the registry to the Amazon ECR credential helper
+(`"credHelpers": {"<registry>": "ecr-login"}`), the login is skipped: Docker gets a fresh token on
+every push and the script passes --profile to docker as AWS_PROFILE. That is the fix for
+Windows, where `docker login` fails with "The stub received bad data" (see docs/DEPLOY.md). The script ends by
 printing the follow-up `terraform -chdir=infra/envs/dev apply -var server_image_tag=<tag>`.
 
 Planning is pure (functions returning commands); only run_command touches the outside
 world, so everything else is unit-tested without Docker or AWS.
 """
 import argparse
+import json
 import os
 import re
 import shlex
@@ -39,6 +44,8 @@ DOCKERFILE = os.path.join(REPO_ROOT, "server", "Dockerfile")
 DEFAULT_BUILD_DIR = os.path.join(REPO_ROOT, "game", "Builds", "LinuxServer")
 SERVER_BINARY = "HexFallServer.x86_64"
 BUILD_COMMIT_FILE = "build-commit.txt"  # written next to the binary by tools/build.ps1 -Target LinuxServer
+ECR_HELPER = "ecr-login"  # docker-credential-ecr-login, shipped with Docker Desktop
+_LOGIN_STORE_FAILURES = ("stub received bad data", "error storing credentials")
 BUILD_HINT = "Rebuild it: powershell -File tools/build.ps1 -Target LinuxServer"
 PLATFORM = "linux/amd64"  # Fargate tasks run on x86_64 here
 
@@ -119,9 +126,56 @@ def push_command(image):
     return ["docker", "push", image]
 
 
-def run_command(command, input_text=None):
-    """Run a command and return its stdout. Raises CommandFailed on a non-zero exit."""
-    result = subprocess.run(command, input=input_text, capture_output=True, text=True)
+def docker_config_file(env):
+    """Path of the Docker client config, or None when neither DOCKER_CONFIG nor a home folder is known."""
+    folder = env.get("DOCKER_CONFIG")
+    if folder:
+        return os.path.join(folder, "config.json")
+    home = env.get("USERPROFILE") or env.get("HOME")
+    return os.path.join(home, ".docker", "config.json") if home else None
+
+
+def uses_ecr_credential_helper(registry, env):
+    """True when the Docker config hands the registry to the Amazon ECR credential helper.
+
+    Tolerant: a missing, unreadable or malformed config means "not configured".
+    """
+    path = docker_config_file(env)
+    if not path:
+        return False
+    try:
+        with open(path, encoding="utf-8-sig") as handle:
+            config = json.load(handle)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(config, dict):
+        return False
+    helpers = config.get("credHelpers")
+    if isinstance(helpers, dict) and helpers.get(registry) == ECR_HELPER:
+        return True
+    return config.get("credsStore") == ECR_HELPER
+
+
+def login_store_failure_message(registry):
+    return (
+        "docker login could not store the ECR password. On Windows, Docker Desktop saves logins in "
+        "Credential Manager, which rejects secrets over about 2.5 KB, and the ECR password made from "
+        "temporary (SSO) credentials is longer. Fix it once by using the Amazon ECR credential helper for "
+        "this registry: add\n"
+        f'  "credHelpers": {{ "{registry}": "{ECR_HELPER}" }}\n'
+        "to %USERPROFILE%\\.docker\\config.json (docker-credential-ecr-login ships with Docker Desktop). "
+        "Then run this script again: it skips docker login and uses --profile through AWS_PROFILE. "
+        'Details: docs/DEPLOY.md, "ECR credentials on Windows".'
+    )
+
+
+def run_command(command, input_text=None, env=None):
+    """Run a command and return its stdout. Raises CommandFailed on a non-zero exit.
+
+    env holds extra variables for the child process; they are added to the current environment.
+    """
+    child_env = {**os.environ, **env} if env else None
+    result = subprocess.run(command, input=input_text, capture_output=True, text=True, env=child_env)
     if result.returncode != 0:
         raise CommandFailed(command, result.returncode, result.stderr.strip())
     return result.stdout
@@ -141,7 +195,13 @@ def _parse_args(argv, env):
     return parser.parse_args(argv)
 
 
-def publish(args, runner, out):
+def _run(runner, command, env):
+    """Pass env only when there is one, so runners that do not take it keep working."""
+    return runner(command, env=env) if env else runner(command)
+
+
+def publish(args, runner, out, env=None):
+    env = os.environ if env is None else env
     if not args.repository_url:
         raise PublishError(
             "Missing repository: pass --repository-url or set HEXFALL_SERVER_REPOSITORY_URL "
@@ -180,14 +240,33 @@ def publish(args, runner, out):
     login = login_command(registry)
     push = push_command(image)
 
+    helper = uses_ecr_credential_helper(registry, env)
+    # The ECR helper reads the AWS SDK credential chain, not --profile, so hand the profile over as AWS_PROFILE.
+    docker_env = {"AWS_PROFILE": args.profile} if helper and args.profile else None
+    helper_note = f"Using the ECR credential helper for {registry}: no docker login."
+
     if args.dry_run:
         out.write(shlex.join(build) + "\n")
-        out.write(f"{shlex.join(password)} | {shlex.join(login)}\n")
+        if helper:
+            out.write(f"# {helper_note}\n")
+            if docker_env:
+                out.write(f"# docker build and push run with AWS_PROFILE={args.profile}\n")
+        else:
+            out.write(f"{shlex.join(password)} | {shlex.join(login)}\n")
         out.write(shlex.join(push) + "\n")
     else:
-        runner(build)
-        runner(login, input_text=runner(password).strip())
-        runner(push)
+        _run(runner, build, docker_env)
+        if helper:
+            out.write(helper_note + "\n")
+        else:
+            token = runner(password).strip()
+            try:
+                runner(login, input_text=token)
+            except CommandFailed as error:
+                if any(text in str(error).lower() for text in _LOGIN_STORE_FAILURES):
+                    raise PublishError(login_store_failure_message(registry)) from error
+                raise
+        _run(runner, push, docker_env)
 
     out.write(f"Image: {image}\n")
     out.write(f"Next: terraform -chdir=infra/envs/dev apply -var server_image_tag={tag}\n")
@@ -198,7 +277,7 @@ def main(argv=None, env=None, runner=run_command, out=None, err=None):
     out = out or sys.stdout
     err = err or sys.stderr
     try:
-        publish(_parse_args(argv, env), runner, out)
+        publish(_parse_args(argv, env), runner, out, env)
     except PublishError as error:
         err.write(f"error: {error}\n")
         return 2

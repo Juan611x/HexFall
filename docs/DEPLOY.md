@@ -46,6 +46,51 @@ aws sts get-caller-identity
 
 All commands below run from the repository root.
 
+### ECR credentials on Windows
+
+Needed only to push the match server image ([Match server](#match-server-layer-2)). Without it, `docker login` fails with:
+
+```text
+Error saving credentials: error storing credentials - err: exit status 1, out: `The stub received bad data.`
+```
+
+**Why**: Docker Desktop saves logins in Windows Credential Manager, which rejects secrets over about 2.5 KB. The ECR password made from temporary (SSO) credentials is longer, so it fails on every login. The fix is to let the Amazon ECR credential helper fetch a fresh token on every push or pull. Nothing is stored and `docker login` is not needed (the helper cannot store logins, so `docker login` would fail).
+
+1. Check the helper exists. It ships with Docker Desktop in `C:\Program Files\Docker\Docker\resources\bin`:
+
+   ```powershell
+   where.exe docker-credential-ecr-login
+   ```
+
+2. Get the registry host: the part of the repository URL before the first `/`.
+
+   ```powershell
+   (terraform -chdir=infra/envs/dev output -raw server_repository_url).Split("/")[0]
+   ```
+
+3. Add a `credHelpers` entry to `%USERPROFILE%\.docker\config.json`. Keep the other keys (for example `"credsStore": "desktop"`):
+
+   ```json
+   {
+     "credHelpers": {
+       "<account id>.dkr.ecr.<region>.amazonaws.com": "ecr-login"
+     }
+   }
+   ```
+
+4. Select the AWS profile in the shell (`$env:AWS_PROFILE = "commit-lab"`, see above). The helper reads the standard AWS credential chain, not the `--profile` flag. `tools/publish_server_image.py` sets `AWS_PROFILE` from `--profile` for its own docker calls; a manual `docker push` needs the variable set.
+
+5. Check it. In PowerShell 5.1 pipe through `cmd` (no space before the `|`), because PowerShell 5.1 adds a byte-order mark that the helper cannot parse:
+
+   ```powershell
+   cmd /c "echo <registry>| docker-credential-ecr-login get"   # prints JSON with Username "AWS"
+   docker pull <server_repository_url>:<tag>                    # works without docker login
+   ```
+
+   Setting `$OutputEncoding = [System.Text.UTF8Encoding]::new($false)` first also works. Docker itself is not affected. The helper always prints the generic `credentials not found in native keychain`; the real error is in `%USERPROFILE%\.ecr\log\ecr-login.log`.
+
+**macOS and Linux**: the same `credHelpers` entry in `~/.docker/config.json` works. Install the helper with your package manager (for example `brew install docker-credential-helper-ecr` or `apt install amazon-ecr-credential-helper`); the `docker login` size problem is Windows-only, so the script's login also works there without it.
+
 ## 1. Bootstrap (once per account)
 
 Creates the bucket that holds Terraform state for every other configuration. It keeps its own state locally, which is why a person applies it once.
@@ -219,7 +264,7 @@ Unity writes debug folders ending in `_DoNotShip` (for example Burst symbols) in
 
 The dedicated match server runs as a container on AWS Fargate behind an ALB. The browser reaches it over WSS through the same CloudFront distribution as the client (a `/match` behavior that forwards to the ALB), so there is no custom domain and no extra certificate. Terraform owns the infrastructure and the task definition; the image is published separately and Terraform is told which tag to run.
 
-**Prerequisites**: Docker Desktop running, the **Linux Dedicated Server Build Support** module for the editor ([BUILD.md](BUILD.md#container-image-linux-server)), and an AWS CLI profile with ECR access (`commit-lab` below).
+**Prerequisites**: Docker Desktop running, the **Linux Dedicated Server Build Support** module for the editor ([BUILD.md](BUILD.md#container-image-linux-server)), and an AWS CLI profile with ECR access (`commit-lab` below). **On Windows, set up the ECR credential helper once** ([ECR credentials on Windows](#ecr-credentials-on-windows)); the publish script then skips `docker login` and says so.
 
 **Release order** (everything from the same git SHA, with a clean working tree):
 
@@ -441,7 +486,8 @@ terraform -chdir=infra/envs/dev destroy
 | `AccessDenied` creating IAM resources | The lab only allows roles/policies `student-*`; no OIDC providers or users | Expected; see [CI/CD status](#cicd-status) |
 | `S3 bucket "hexfall-tfstate-<account>" does not exist` on `init` | The account was wiped and the state bucket went with it | Start again from [Bootstrap](#1-bootstrap-once-per-account); move the stale `infra/bootstrap/terraform.tfstate` aside first, it still lists the deleted bucket |
 | `EntityAlreadyExists` (409) creating a resource, for example `student-hexfall-dev-name-check` | The resource survived while the state was lost, so Terraform tries to create it again | Adopt it instead of deleting it: `terraform -chdir=infra/envs/dev import <address> <name>` (the address is in the error, e.g. `module.auth.aws_iam_role.name_check`), then `apply` again |
-| `docker login` fails with `The stub received bad data` | Docker stores the ECR password in Windows Credential Manager, which rejects secrets over 2560 bytes; ECR passwords from SSO credentials are longer | Use a throwaway Docker config that lists an `auths` entry (an empty config still falls back to `wincred`): `$env:DOCKER_CONFIG = "$env:TEMP\docker-ecr"`, write `{"auths":{"<registry>":{}}}` to `config.json` there, publish, then delete the folder and `Remove-Item Env:DOCKER_CONFIG` |
+| `docker login` fails with `The stub received bad data` | Docker stores the ECR password in Windows Credential Manager, which rejects secrets over 2560 bytes; ECR passwords from SSO credentials are longer | Set up the ECR credential helper once: [ECR credentials on Windows](#ecr-credentials-on-windows) (`"credHelpers": { "<registry>": "ecr-login" }` in `%USERPROFILE%\.docker\config.json`) |
+| `credentials not found in native keychain` from `docker-credential-ecr-login get` or on `docker push` | The helper hides the real error. When you test by hand in PowerShell 5.1 it is a byte-order mark in the piped registry name; otherwise usually no AWS profile or an expired SSO session | Read `%USERPROFILE%\.ecr\log\ecr-login.log`; use `cmd /c "echo <registry>\| docker-credential-ecr-login get"`; set `$env:AWS_PROFILE` and run `aws sso login` |
 | The page shows the previous build | CloudFront or the browser cache | Wait 1–2 minutes for the invalidation; hard refresh (Ctrl+F5) |
 | `403 AccessDenied` (XML) for a file | The file is not in the bucket (no `s3:ListBucket`, so missing files answer 403, not 404) | Check the path in the build and re-run publish |
 | The game fails to load, `.wasm` errors in the console | Wrong `Content-Encoding`/`Content-Type` on an object, or a half-written build was published | Re-run publish after a finished build; check headers with `curl.exe -sI` |

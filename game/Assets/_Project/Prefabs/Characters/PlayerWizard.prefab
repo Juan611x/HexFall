@@ -158,6 +158,8 @@ MonoBehaviour:
   layers:
   - clip: {fileID: 8300000, guid: 3b2e8b6c064354d4d89c890191dcd9f1, type: 3}
     volume: 0.55
+    playOnce: 0
+    variants: []
   minDistance: 2
   maxDistance: 30
 --- !u!1 &1321699960357218928
@@ -31168,6 +31170,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8072989992231580003}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3475984269446417221}
   m_SourcePrefab: {fileID: 100100000, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
 --- !u!1 &164397724255835422 stripped
 GameObject:
@@ -31621,6 +31626,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 449890f5e6071af4987ef80596e7acd3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.SpellRingHud
+--- !u!114 &3475984269446417221
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 164397724255835422}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d98fa9a80def7bc4c92745d238fe425f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.WizardSuit
+  _color: 0
 --- !u!4 &614423777977665907 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8786601893355691716, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
