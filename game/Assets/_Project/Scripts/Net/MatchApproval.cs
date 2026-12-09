@@ -7,13 +7,14 @@ namespace HexFall.Net
     // The server's connection approval: a client that asks for a seat in a full match is refused with
     // MatchCapacity.FullReason (the client reads it from NetworkManager.DisconnectReason). Netcode runs the callback
     // on a server or host only, but ConnectionApproval is part of the config hash a client sends, so the shipped
-    // manager prefab enables it for both sides. NetworkManagerProvider installs this on every manager it makes
-    // (dedicated server, the dev panel's host or server, and clients, which never invoke it).
+    // manager prefab enables it for both sides. MatchApprovalInstaller, on that prefab, installs this in Awake, so every
+    // manager made from the prefab (dedicated server, the dev panel's host or server, and clients, which never invoke
+    // it) has the callback.
     public sealed class MatchApproval
     {
         private readonly NetworkManager _manager;
         private readonly Func<int> _occupiedSeats;
-        private readonly HashSet<ulong> _approved = new HashSet<ulong>();
+        private readonly SeatLedger _ledger = new SeatLedger();
 
         private MatchApproval(NetworkManager manager, Func<int> occupiedSeats)
         {
@@ -41,18 +42,25 @@ namespace HexFall.Net
             response.Reason = approved ? null : MatchCapacity.FullReason;
         }
 
-        private void OnRequest(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
+        // The decision with the real occupancy: `ledger` holds the approvals not yet connected, pruned against
+        // `pending`. An approved non-host client keeps its seat in the ledger so a request in the same tick sees it.
+        public static void Respond(NetworkManager.ConnectionApprovalResponse response, ulong clientId, SeatLedger ledger,
+            IEnumerable<ulong> connected, IEnumerable<ulong> pending, bool createPlayer)
         {
-            Respond(response, request.ClientNetworkId, OccupiedSeats(), _manager.NetworkConfig.PlayerPrefab != null);
-            if (response.Approved && request.ClientNetworkId != NetworkManager.ServerClientId) _approved.Add(request.ClientNetworkId);
+            Respond(response, clientId, ledger.Occupied(connected, pending), createPlayer);
+            if (response.Approved && clientId != NetworkManager.ServerClientId) ledger.Reserve(clientId);
         }
 
-        private int OccupiedSeats()
+        private void OnRequest(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
         {
-            if (_occupiedSeats != null) return _occupiedSeats();
-            // An approved client leaves the pending list once Netcode has added it to the connected ones.
-            _approved.RemoveWhere(id => !_manager.PendingClients.ContainsKey(id));
-            return MatchCapacity.Occupied(_manager.ConnectedClientsIds, _approved);
+            var createPlayer = _manager.NetworkConfig.PlayerPrefab != null;
+            if (_occupiedSeats != null)
+            {
+                Respond(response, request.ClientNetworkId, _occupiedSeats(), createPlayer);
+                return;
+            }
+
+            Respond(response, request.ClientNetworkId, _ledger, _manager.ConnectedClientsIds, _manager.PendingClients.Keys, createPlayer);
         }
     }
 }
