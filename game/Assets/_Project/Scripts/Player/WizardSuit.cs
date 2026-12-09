@@ -43,6 +43,10 @@ namespace HexFall.Player
 
         private void Apply()
         {
+            // A prefab asset has no scene: editing it (an inspector change in play mode, or code touching the asset)
+            // must never hand runtime material copies or property blocks to the asset itself.
+            if (!gameObject.scene.IsValid()) return;
+
             var tint = WizardPalette.SuitColor(_color);
             if (Application.isPlaying) ApplyToInstances(tint);
             else ApplyWithPropertyBlock(tint);
