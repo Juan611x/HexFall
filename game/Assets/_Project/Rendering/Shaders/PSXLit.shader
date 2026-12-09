@@ -68,7 +68,7 @@ Shader "HexFall/PSX Lit"
             TEXTURE2D(_EmissionMap);
             TEXTURE2D(_SuitMask);
 
-            // Linear luminance of the original suit color (32, 43, 76): _SuitColor is the average tint.
+            // Linear luminance of the original suit color (32, 43, 76): _SuitColor is the average tint. Same as SuitTint.ReferenceLuminance.
             #define SUIT_REFERENCE_LUMINANCE 0.0254
 
             struct Attributes
@@ -139,7 +139,11 @@ Shader "HexFall/PSX Lit"
 
                 half suitMask = SAMPLE_TEXTURE2D(_SuitMask, sampler_BaseMap, uv).r;
                 half luminance = dot(albedo.rgb, half3(0.2126, 0.7152, 0.0722));
-                albedo.rgb = lerp(albedo.rgb, _SuitColor.rgb * (luminance / SUIT_REFERENCE_LUMINANCE), suitMask);
+                // Mirrors SuitTint.Recolor (Scripts/Player/Domain/SuitTint.cs): scale the color by the texel's brightness and,
+                // when that overshoots 1, normalise by the largest channel so highlights keep their hue instead of clipping to white.
+                half3 recolor = _SuitColor.rgb * (luminance / SUIT_REFERENCE_LUMINANCE);
+                recolor /= max(1.0h, max(recolor.r, max(recolor.g, recolor.b)));
+                albedo.rgb = lerp(albedo.rgb, recolor, suitMask);
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 half shadow = MainLightRealtimeShadow(shadowCoord);

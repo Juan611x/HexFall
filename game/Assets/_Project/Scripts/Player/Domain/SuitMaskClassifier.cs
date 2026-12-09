@@ -12,7 +12,12 @@ namespace HexFall.Player
 
         // The suit's stitches and shadows are faded, almost grey blues; the hair is a light grey with a faint
         // blue cast. Dark texels therefore need less saturation to count as suit than light ones.
-        private const float DarkValueLimit = 0.5f;
+        // The suit's stitches and shadows are faded, almost grey blues; the hair is a light grey with a faint
+        // blue cast. Dark texels therefore need less saturation to count as suit than light ones. The thresholds
+        // slide smoothly from the dark pair to the light pair across the brightness band, so a brightness step
+        // never makes the mask jump.
+        private const float DarkValueLimit = 0.4f;
+        private const float LightValueLimit = 0.6f;
         private const float DarkEdgeStart = 0.06f;
         private const float DarkEdgeEnd = 0.16f;
         private const float LightEdgeStart = 0.12f;
@@ -31,13 +36,20 @@ namespace HexFall.Player
             if (hue < HueMin || hue > HueMax) return 0;
 
             var saturation = chroma / max;
-            var dark = max < DarkValueLimit;
-            var start = dark ? DarkEdgeStart : LightEdgeStart;
-            var end = dark ? DarkEdgeEnd : LightEdgeEnd;
-            var t = Math.Max(0f, Math.Min((saturation - start) / (end - start), 1f));
-            var smooth = t * t * (3f - 2f * t);
-            return (byte)Math.Round(smooth * 255f);
+            var light = Smooth((max - DarkValueLimit) / (LightValueLimit - DarkValueLimit));
+            var start = Lerp(DarkEdgeStart, LightEdgeStart, light);
+            var end = Lerp(DarkEdgeEnd, LightEdgeEnd, light);
+            return (byte)Math.Round(Smooth((saturation - start) / (end - start)) * 255f);
         }
+
+        // Smoothstep of t clamped to 0-1.
+        private static float Smooth(float t)
+        {
+            t = Math.Max(0f, Math.Min(t, 1f));
+            return t * t * (3f - 2f * t);
+        }
+
+        private static float Lerp(float a, float b, float t) => a + (b - a) * t;
 
         // Hue in degrees, 0-360. Chroma is greater than zero here.
         private static float Hue(float r, float g, float b, float max, float chroma)

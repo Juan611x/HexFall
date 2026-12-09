@@ -41,6 +41,13 @@ namespace HexFall.UI.Tests
             return block.GetColor(SuitColorId);
         }
 
+        private static void AssertColor(Color expected, Color actual)
+        {
+            Assert.AreEqual(expected.r, actual.r, 0.001f, "red channel");
+            Assert.AreEqual(expected.g, actual.g, 0.001f, "green channel");
+            Assert.AreEqual(expected.b, actual.b, 0.001f, "blue channel");
+        }
+
         [Test]
         public void TheMaskIsAssignedOnTheWizardMaterial()
         {
@@ -64,7 +71,8 @@ namespace HexFall.UI.Tests
             {
                 source.LoadImage(System.IO.File.ReadAllBytes("Assets/ThirdParty/Quaternius/Wizard/Textures/Wizard_Texture.png"));
                 mask.LoadImage(System.IO.File.ReadAllBytes(MaskPath));
-                Assert.AreEqual(source.width, mask.width);
+                Assert.AreEqual(source.width, mask.width, "mask width differs from the texture");
+                Assert.AreEqual(source.height, mask.height, "mask height differs from the texture");
                 var s = source.GetPixels32();
                 var m = mask.GetPixels32();
                 for (var i = 0; i < s.Length; i++)
@@ -104,7 +112,7 @@ namespace HexFall.UI.Tests
             var renderers = SuitRenderers(_instance);
             Assert.IsNotEmpty(renderers);
             foreach (var r in renderers)
-                Assert.AreEqual(WizardPalette.SuitColor(WizardColor.Red).r, PropertyColor(r).r, 0.001f);
+                AssertColor(WizardPalette.SuitColor(WizardColor.Red), PropertyColor(r));
         }
 
         [Test]
@@ -113,8 +121,8 @@ namespace HexFall.UI.Tests
             var suit = Spawn();
             suit.Color = WizardColor.Red;
             suit.Color = WizardColor.Yellow;
-            var expected = WizardPalette.SuitColor(WizardColor.Yellow);
-            Assert.AreEqual(expected.g, PropertyColor(SuitRenderers(_instance)[0]).g, 0.001f);
+            foreach (var r in SuitRenderers(_instance))
+                AssertColor(WizardPalette.SuitColor(WizardColor.Yellow), PropertyColor(r));
         }
 
         [Test]

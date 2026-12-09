@@ -53,5 +53,22 @@ namespace HexFall.UI.Tests
             var stronger = SuitMaskClassifier.Mask(100, 120, 160);
             Assert.GreaterOrEqual(stronger, weaker);
         }
+
+        [TestCase(0.15f, TestName = "AtSaturation015")]
+        [TestCase(0.20f, TestName = "AtSaturation020")]
+        public void TheMaskChangesGraduallyAcrossTheBrightnessSwitch(float saturation)
+        {
+            // Same blue hue and saturation, brightness stepping one level at a time through the old V=0.5 cliff.
+            var previous = -1;
+            for (var b = 90; b <= 170; b++)
+            {
+                var r = (int)System.Math.Round(b * (1f - saturation));
+                var g = (r + b) / 2;
+                var mask = SuitMaskClassifier.Mask((byte)r, (byte)g, (byte)b);
+                if (previous >= 0)
+                    Assert.LessOrEqual(System.Math.Abs(mask - previous), 40, $"mask jumped between brightness {b - 1} and {b}");
+                previous = mask;
+            }
+        }
     }
 }
