@@ -27,10 +27,11 @@ This log records the meaningful decisions behind HexFall: what was decided, why,
 | [DD-019](#dd-019-persistent-session-with-a-stored-refresh-token) | Persistent session with a stored refresh token | Accepted |
 | [DD-020](#dd-020-password-reset-through-cognitos-forgot-password-flow) | Password reset through Cognito's forgot-password flow | Accepted |
 | [DD-021](#dd-021-guest-names-checked-through-a-public-lambda-function-url) | Guest names checked through a public Lambda Function URL | Accepted |
-| [DD-022](#dd-022-third-person-wizard-arena-with-full-3d-movement) | Third-person wizard arena with full 3D movement | Accepted |
+| [DD-022](#dd-022-third-person-wizard-arena-with-full-3d-movement) | Third-person wizard arena with full 3D movement | Accepted (player count superseded by DD-027) |
 | [DD-023](#dd-023-netcode-for-gameobjects-over-websockets-with-a-headless-unity-server) | Netcode for GameObjects over WebSockets with a headless Unity server | Accepted |
 | [DD-024](#dd-024-owner-authoritative-movement-server-authoritative-combat) | Owner-authoritative movement, server-authoritative combat | Accepted |
 | [DD-025](#dd-025-server-simulated-spells-with-cosmetic-client-replicas) | Server-simulated spells with cosmetic client replicas | Accepted |
+| [DD-027](#dd-027-six-wizards-per-match-each-in-its-own-suit-color) | Six wizards per match, each in its own suit color | Accepted |
 
 ---
 
@@ -224,7 +225,7 @@ This log records the meaningful decisions behind HexFall: what was decided, why,
 
 ## DD-022: Third-person wizard arena with full 3D movement
 
-- **Status:** Accepted
+- **Status:** Accepted; the player count (2–8) is superseded by DD-027
 - **Context:** DD-001 chose top-down twin-stick controls so that each player's network state would be just position (`x, z`) and facing. The prototype took another direction: a third-person wizard whose movement follows the camera yaw, with sprint, jump, crouch, slide, ledge climbing and a short teleport, plus charged casts, a parry shield and spells swapped from pickups with interact (DD-002). Multiplayer is the next step, so the record must describe the game that is actually being networked.
 - **Decision:** The match format from DD-001 stays: free-for-all, 2–8 players, 3-minute rounds, most eliminations wins. The controls become third-person: `WASD` moves relative to the camera, the mouse looks and aims, and `Sprint`, `Jump`, `Crouch` (slide when sprinting), `Attack`, `Parry` and `Interact` are actions in `HexFallControls`. Each player's network state is full 3D: position, yaw, locomotion state (Grounded, Jump, Fall, Crouch, Slide, Climb), capsule height, and the animator parameters that remote players must see. This entry supersedes DD-001.
 - **Rationale:** Vertical play (jumping, climbing onto ledges, sliding under cover) is what the prototype's movement is built around, and it gives the arena more ways to contest pickups than a flat plane. Keeping the match format unchanged keeps the scope the same.
@@ -260,3 +261,12 @@ This log records the meaningful decisions behind HexFall: what was decided, why,
   - **A `NetworkObject` per projectile:** every bolt would be spawned, synchronised and despawned over the network. A rough estimate is about 30 times the traffic of one message per cast, remote bolts would lag behind by the interpolation delay, a TCP head-of-line stall would freeze every bolt in the air at once, and it would conflict with `BoltPool`, which reuses objects instead of spawning them.
   - **Client-reported hits:** the shooter's client decides what it hit and tells the server. It is the cheapest to build, but a modified client could claim any hit, and it contradicts DD-024, where the server decides what happens in a match.
 - **Trade-offs:** Replicas on different clients can differ slightly in position because each fast-forwards by its own latency, and a replica can be cut late if the hit message arrives after the replica passed the hit point. Hits are resolved against target positions that are about one network trip old, as already accepted in DD-024. The server pays for the physics of every bolt, which bounds the number of players per server task. Parry timing is judged at the time the hit reaches the server, with a small tolerance (`CombatantSettings.parryToleranceSeconds`, 0.05 s) so that latency does not turn honest parries into misses.
+
+## DD-027: Six wizards per match, each in its own suit color
+
+- **Status:** Accepted
+- **Context:** DD-022 kept a match size of 2–8 players. Players need to tell wizards apart at a glance in a third-person free-for-all, and the Quaternius wizard has a single blue suit. The matchmaker that starts one server per match (DD-026, recorded on the `docs/matchmaking-design` branch) is not built yet: today one always-on server hosts one match at a time and every client receives the same address from `config.json`.
+- **Decision:** A match holds at most 6 players, and each wizard wears one of six suit colors (Blue, Orange, Purple, Gray, Red, Yellow) that no other wizard in the match shares. The server picks a free color when it spawns a wizard and replicates it; a color is freed when its wizard leaves. The suit is recolored in `PSXLit` through a generated suit mask, so skin, trim and hair keep their colors. Until the matchmaker exists, the server refuses a 7th connection with a "match full" reason and the client returns to the Lobby. The minimum to start a match stays 2 players. This entry supersedes the player count of DD-022.
+- **Rationale:** One color per wizard is the cheapest readable identity in a fast match, and six distinct, well-separated suit colors fit the PSX palette; a larger cap would force repeated or poorly distinguishable colors. Refusing the 7th player keeps colors unique with no extra rule, and it is the behavior a single fixed server needs anyway.
+- **Trade-offs:** Fewer players per match than DD-022 allowed. A 7th player looking for a match is turned away instead of starting a new one.
+- **Pending (matchmaker, DD-026):** when the matchmaker is built, it must group at most 6 players per match (DD-026 says 2 to 8) and send a 7th player to a new match instead of the full server, so the "match full" refusal becomes a safety net rather than the normal path.
