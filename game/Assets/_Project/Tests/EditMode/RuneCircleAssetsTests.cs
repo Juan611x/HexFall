@@ -57,6 +57,23 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(expected, TextureOf(LoadMaterial("M_RuneCircle_Teleport"), "_MainTextura"));
         }
 
+        [Test]
+        public void RespawnCircleUsesTheWhiteGeneratedTextureOnTheRuneShader()
+        {
+            var material = LoadMaterial("M_RuneCircle_Respawn");
+            Assert.AreEqual(LoadTexture($"{Root}/Textures/T_RuneCircle_Respawn.png"), TextureOf(material, "_MainTextura"));
+            Assert.AreEqual(LoadMaterial("M_RuneCircle_Teleport").shader, material.shader);
+        }
+
+        [TestCase("M_RuneSparks_Respawn")]
+        [TestCase("M_RuneEmbers_Respawn")]
+        public void RespawnParticlesAreWhiteNotTinted(string materialName)
+        {
+            var emission = LoadMaterial(materialName).GetColor("_EmissionColor");
+            Assert.Greater(Mathf.Min(emission.r, emission.g, emission.b), 2f, "Bright emission on every channel reads white.");
+            Assert.Less(Mathf.Max(emission.r, emission.g, emission.b) - Mathf.Min(emission.r, emission.g, emission.b), 0.6f, "Channels stay close, so no purple tint.");
+        }
+
         [TestCase("M_RuneCircle_Launch")]
         [TestCase("M_RuneCircle_Teleport")]
         public void CirclesShareTheNoiseTexture(string materialName)
