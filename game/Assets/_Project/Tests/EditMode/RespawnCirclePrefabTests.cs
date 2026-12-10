@@ -75,6 +75,23 @@ namespace HexFall.UI.Tests
             Assert.Greater(v.z.constantMin + v.z.constantMax, 0f, "Local forward velocity lifts the particles.");
         }
 
+        // A wizard is 1.8 m tall; the rising particles must reach at least its head on the open circle.
+        [TestCase("Sparks")]
+        [TestCase("Embers")]
+        public void ParticlesRiseAtLeastToTheWizardsHead(string child)
+        {
+            const float headHeight = 1.8f;
+            var prefab = Prefab();
+            var main = prefab.transform.Find(child).GetComponent<ParticleSystem>().main;
+            var v = prefab.transform.Find(child).GetComponent<ParticleSystem>().velocityOverLifetime;
+            float Mid(ParticleSystem.MinMaxCurve c) => c.mode == ParticleSystemCurveMode.TwoConstants
+                ? (c.constantMin + c.constantMax) * 0.5f
+                : c.constant;
+            float typicalRise = (Mid(main.startSpeed) + Mid(v.z)) * Mid(main.startLifetime)
+                * prefab.GetComponent<RespawnCircleVfx>().Radius;
+            Assert.GreaterOrEqual(typicalRise, headHeight, $"{child} particles stop at {typicalRise:0.00} m.");
+        }
+
         [Test]
         public void TheCircleSitsJustAboveTheFloorSoItDoesNotZFightWithIt()
         {
