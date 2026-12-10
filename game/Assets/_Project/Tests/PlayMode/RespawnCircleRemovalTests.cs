@@ -14,6 +14,10 @@ namespace HexFall.Net.Tests
         // Upper bound for any wait; the circle needs about 2 s in total, so a pass never waits this long.
         private const float Timeout = 10f;
 
+        // The particles live 0.3 s, so the drain after the shrink is 0.3 s; the margin only absorbs frame jitter.
+        private const float ParticleLifetime = 0.3f;
+        private const float Margin = 1f;
+
         private GameObject _go;
 
         [TearDown]
@@ -31,7 +35,7 @@ namespace HexFall.Net.Tests
             particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = particles.main;
             main.playOnAwake = false;
-            main.startLifetime = 0.3f;
+            main.startLifetime = ParticleLifetime;
             return _go.AddComponent<RespawnCircleVfx>();
         }
 
@@ -52,10 +56,16 @@ namespace HexFall.Net.Tests
             var vfx = NewWithParticles();
             vfx.Open();
             yield return WaitUntil(() => vfx.Phase == RespawnCirclePhase.Open, "the circle to open");
+            var closedAt = Time.realtimeSinceStartup;
+            var shrink = vfx.ShrinkSeconds;
             vfx.Close();
             yield return WaitUntil(() => vfx.Phase == RespawnCirclePhase.Done, "the shrink to end");
             _go.SetActive(false);
+            var deactivatedAt = Time.realtimeSinceStartup;
             yield return WaitUntil(() => _go == null, "the engine timer to remove the circle without any Tick");
+            var now = Time.realtimeSinceStartup;
+            Assert.LessOrEqual(now - deactivatedAt, ParticleLifetime + Margin, "removed promptly after the drain");
+            Assert.LessOrEqual(now - closedAt, shrink + ParticleLifetime + Margin, "removed promptly after the close");
         }
 
         [UnityTest]
@@ -64,10 +74,16 @@ namespace HexFall.Net.Tests
             var vfx = NewWithParticles();
             vfx.Open();
             yield return WaitUntil(() => vfx.Phase == RespawnCirclePhase.Open, "the circle to open");
+            var closedAt = Time.realtimeSinceStartup;
+            var shrink = vfx.ShrinkSeconds;
             vfx.Close();
             yield return WaitUntil(() => vfx.Phase == RespawnCirclePhase.Done, "the shrink to end");
             vfx.enabled = false;
+            var disabledAt = Time.realtimeSinceStartup;
             yield return WaitUntil(() => _go == null, "the engine timer to remove the circle");
+            var now = Time.realtimeSinceStartup;
+            Assert.LessOrEqual(now - disabledAt, ParticleLifetime + Margin, "removed promptly after the drain");
+            Assert.LessOrEqual(now - closedAt, shrink + ParticleLifetime + Margin, "removed promptly after the close");
         }
     }
 }
