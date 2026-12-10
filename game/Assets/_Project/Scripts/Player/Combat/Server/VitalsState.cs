@@ -11,8 +11,13 @@ namespace HexFall.Player.Server
         public readonly int MaxShieldCharges;
         public readonly bool Guarding;
 
-        public VitalsState(int health, int maxHealth, int shieldCharges, int maxShieldCharges, bool guarding)
+        // True while the player rises from the respawn circle: alive, untouchable and without control. It travels
+        // in the same value as health so a copy never sees "alive" without the matching "rising".
+        public readonly bool Rising;
+
+        public VitalsState(int health, int maxHealth, int shieldCharges, int maxShieldCharges, bool guarding, bool rising = false)
         {
+            Rising = rising;
             Health = health;
             MaxHealth = maxHealth;
             ShieldCharges = shieldCharges;
@@ -24,6 +29,6 @@ namespace HexFall.Player.Server
 
         public static VitalsState From(ServerCombatant combatant, float now) =>
             new VitalsState(combatant.Health.Current, combatant.Health.Max, combatant.ShieldCharges(now),
-                combatant.MaxShieldCharges, combatant.IsGuarding(now));
+                combatant.MaxShieldCharges, combatant.IsGuarding(now), combatant.IsRising(now));
     }
 }

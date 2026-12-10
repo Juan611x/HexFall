@@ -235,9 +235,15 @@ namespace HexFall.Net.Tests
             Assert.AreEqual(_registry.BaseId, victim.Combatant.HeldSpell, "the base spell");
             yield return WaitFor(() => loadout.Held == _registry.BaseId);
             Assert.AreEqual(_registry.BaseId, loadout.Held, "replicated");
-            Assert.IsTrue(reader.enabled, "control is back");
+            Assert.IsTrue(vitals.Rising, "the respawned player rises from the circle first");
+            Assert.IsFalse(reader.enabled, "no control while rising");
             yield return null;
+            Assert.IsTrue(vitals.Rising, "still rising a frame later");
             Assert.Less(PlanarDistanceToNearestSlot(victim), 0.2f, "back on a spawn slot");
+            yield return WaitFor(() => !vitals.Rising, 4f);
+            Assert.IsFalse(vitals.Rising, "the server ended the rise");
+            Assert.IsTrue(vitals.State.Alive);
+            Assert.IsTrue(reader.enabled, "control is back once the rise is over");
         }
 
         [UnityTest]
