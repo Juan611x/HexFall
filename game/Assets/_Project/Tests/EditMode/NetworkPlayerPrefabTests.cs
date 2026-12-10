@@ -96,6 +96,28 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void Applying_a_look_only_control_keeps_look_and_the_cursor_but_not_the_motor()
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(Networked());
+            try
+            {
+                var adapter = go.GetComponent<NetworkPlayerControl>();
+                adapter.Apply(PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: false));
+
+                Assert.IsTrue(go.GetComponent<PlayerInput>().enabled);
+                Assert.IsTrue(go.GetComponent<PlayerInputReader>().enabled);
+                Assert.IsTrue(go.GetComponent<PlayerInputReader>().ControlsCursor);
+                Assert.IsTrue(go.GetComponent<PlayerLook>().enabled);
+                Assert.IsFalse(go.GetComponent<PlayerMotor>().enabled);
+                Assert.IsFalse(go.GetComponent<CharacterController>().enabled);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
         public void The_networked_player_validates_its_owners_movement_on_the_server_and_the_base_player_does_not()
         {
             var validation = Networked().GetComponent<NetworkMovementValidation>();

@@ -9,7 +9,13 @@ namespace HexFall.Net
         }
 
         public PlayerControl(bool readsInput, bool simulatesMotor, bool drivesCamera, bool runsOwnerSystems, bool mirrorsNetworkState)
+            : this(readsInput, simulatesMotor, drivesCamera, runsOwnerSystems, mirrorsNetworkState, readsInput)
         {
+        }
+
+        public PlayerControl(bool readsInput, bool simulatesMotor, bool drivesCamera, bool runsOwnerSystems, bool mirrorsNetworkState, bool looks)
+        {
+            Looks = readsInput || looks;
             ReadsInput = readsInput;
             SimulatesMotor = simulatesMotor;
             DrivesCamera = drivesCamera;
@@ -20,6 +26,11 @@ namespace HexFall.Net
         public bool ReadsInput { get; }
         public bool SimulatesMotor { get; }
         public bool DrivesCamera { get; }
+
+        // The look input still turns the camera (and holds the cursor locked) though ReadsInput is false: a
+        // dead or rising owner orbits its camera around the body but moves and acts on nothing. Always true
+        // when ReadsInput is.
+        public bool Looks { get; }
 
         // Combat, spells, pickups, vitals, the HUD bindings and the owner's own feedback (sounds, the local
         // crosshair aim) belong to the player in front of this screen, which is the one that reads input.
@@ -42,7 +53,7 @@ namespace HexFall.Net
             // A rising owner (just respawned, coming out of the circle) is held like a dead one: no input and no
             // motor, so it stays exactly where it was placed; it still drives the camera and runs its HUD.
             if (isSpawned && isOwner && (!alive || rising))
-                return new PlayerControl(readsInput: false, simulatesMotor: false, drivesCamera: true, runsOwnerSystems: true, mirrorsNetworkState: false);
+                return new PlayerControl(readsInput: false, simulatesMotor: false, drivesCamera: true, runsOwnerSystems: true, mirrorsNetworkState: false, looks: true);
             return new PlayerControl(local, local, local);
         }
 
@@ -52,7 +63,12 @@ namespace HexFall.Net
 
         // An instance that held control (and with it the cursor) and no longer reads input must give the
         // cursor back; a copy that never had control never touched it.
-        public static bool ReleasesCursor(bool hadControl, PlayerControl next) => hadControl && !next.ReadsInput;
+        public static bool ReleasesCursor(bool hadControl, PlayerControl next) => hadControl && !next.Looks;
+
+        // Which input actions may act. A look-only control lets the Look action through and nothing else, so the
+        // look input can reach the reader without a dead owner moving, casting, parrying or interacting.
+        public static bool AllowsAction(PlayerControl control, string actionName) =>
+            control.ReadsInput || (control.Looks && actionName == "Look");
 
         // A discontinuous move is replicated as a teleport only by the owner of a spawned player that can
         // write the synced transform; other copies would interpolate across the jump.

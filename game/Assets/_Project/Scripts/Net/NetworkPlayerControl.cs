@@ -54,17 +54,20 @@ namespace HexFall.Net
             // The cursor flag goes first: disabling the reader no longer touches the cursor once it is false,
             // so a player that loses control gives the cursor back explicitly.
             var reader = GetComponent<PlayerInputReader>();
-            if (reader != null) reader.ControlsCursor = control.ReadsInput;
+            if (reader != null) reader.ControlsCursor = control.Looks;
             if (PlayerControlRules.ReleasesCursor(_hadControl, control))
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
-            _hadControl = control.ReadsInput;
+            _hadControl = control.Looks;
 
-            SetEnabled<PlayerInput>(control.ReadsInput);
-            SetEnabled<PlayerInputReader>(control.ReadsInput);
-            SetEnabled<PlayerLook>(control.ReadsInput);
+            // A look-only control (dead or rising owner) keeps the look chain alive: PlayerLook turns only the
+            // camera target, never the body, and every other action is switched off below.
+            SetEnabled<PlayerInput>(control.Looks);
+            SetEnabled<PlayerInputReader>(control.Looks);
+            SetEnabled<PlayerLook>(control.Looks);
+            GateActions(control);
             SetEnabled<PlayerMotor>(control.SimulatesMotor);
             var controller = GetComponent<CharacterController>();
             if (controller != null) controller.enabled = control.SimulatesMotor;
@@ -74,6 +77,21 @@ namespace HexFall.Net
             if (ik != null) ik.AimsWithLocalCamera = control.RunsOwnerSystems;
             var sync = GetComponent<NetworkLocomotionSync>();
             if (sync != null) sync.SetMirroring(control.MirrorsNetworkState);
+        }
+
+        // Enabling PlayerInput enables every action of its map, so the ones a look-only control must not
+        // deliver (Move, Attack, Parry, Interact...) are switched off again, and back on when control returns.
+        private void GateActions(PlayerControl control)
+        {
+            if (!Application.isPlaying || !control.Looks) return;
+            var input = GetComponent<PlayerInput>();
+            var map = input != null && input.enabled ? input.currentActionMap : null;
+            if (map == null) return;
+            foreach (var action in map.actions)
+            {
+                if (PlayerControlRules.AllowsAction(control, action.name)) action.Enable();
+                else action.Disable();
+            }
         }
 
         // Systems that act for the player in front of the screen. A remote copy keeps the animator bridge and
