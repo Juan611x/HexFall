@@ -9,6 +9,8 @@ namespace HexFall.Tutorial
         private readonly TutorialStep[] _steps;
         private int _index = -1;
         private bool _finished;
+        private bool _dispatching;
+        private readonly Queue<Input> _pending = new Queue<Input>();
 
         public TutorialSequence(IReadOnlyList<TutorialStep> steps)
         {
@@ -30,26 +32,83 @@ namespace HexFall.Tutorial
 
         public void Start()
         {
-            if (IsRunning) return;
+            if (IsRunning || _dispatching) return;
             foreach (var step in _steps) step.Condition.Reset();
             _finished = false;
             _index = 0;
-            StepStarted?.Invoke(_steps[0]);
-            AdvanceWhileMet();
+            _pending.Clear();
+            _dispatching = true;
+            try
+            {
+                StepStarted?.Invoke(_steps[0]);
+                AdvanceWhileMet();
+                DrainPending();
+            }
+            finally
+            {
+                _dispatching = false;
+                _pending.Clear();
+            }
         }
 
-        public void Raise(TutorialSignal signal)
+        public void Raise(TutorialSignal signal) => Submit(new Input(signal, 0f, true));
+
+        public void Tick(float deltaSeconds) => Submit(new Input(default, deltaSeconds, false));
+
+        // Calls made from inside an event handler are queued, so a step never completes twice or gets skipped.
+        private void Submit(Input input)
         {
+            if (_dispatching)
+            {
+                _pending.Enqueue(input);
+                return;
+            }
+
             if (!IsRunning) return;
-            _steps[_index].Condition.OnSignal(signal);
-            AdvanceWhileMet();
+            _dispatching = true;
+            try
+            {
+                Apply(input);
+                AdvanceWhileMet();
+                DrainPending();
+            }
+            finally
+            {
+                _dispatching = false;
+                _pending.Clear();
+            }
         }
 
-        public void Tick(float deltaSeconds)
+        private void DrainPending()
         {
-            if (!IsRunning) return;
-            _steps[_index].Condition.Tick(deltaSeconds);
-            AdvanceWhileMet();
+            while (_pending.Count > 0)
+            {
+                var input = _pending.Dequeue();
+                if (!IsRunning) continue;
+                Apply(input);
+                AdvanceWhileMet();
+            }
+        }
+
+        private void Apply(Input input)
+        {
+            var condition = _steps[_index].Condition;
+            if (input.IsSignal) condition.OnSignal(input.Signal);
+            else condition.Tick(input.DeltaSeconds);
+        }
+
+        private readonly struct Input
+        {
+            public Input(TutorialSignal signal, float deltaSeconds, bool isSignal)
+            {
+                Signal = signal;
+                DeltaSeconds = deltaSeconds;
+                IsSignal = isSignal;
+            }
+
+            public TutorialSignal Signal { get; }
+            public float DeltaSeconds { get; }
+            public bool IsSignal { get; }
         }
 
         // A loop, not recursion: a next step that is already met on start completes in the same call.

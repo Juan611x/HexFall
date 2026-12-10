@@ -22,6 +22,8 @@ namespace HexFall.Tutorial
 
         public void OnSignal(TutorialSignal signal)
         {
+            // NaN, infinite and negative amounts would corrupt the total, so they are dropped.
+            if (!(signal.Amount >= 0f) || float.IsInfinity(signal.Amount)) return;
             if (string.Equals(signal.Id, _id, StringComparison.Ordinal)) _accumulated += signal.Amount;
         }
 

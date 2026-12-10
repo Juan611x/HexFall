@@ -10,7 +10,8 @@ namespace HexFall.Tutorial
 
         public DelayCondition(float seconds)
         {
-            if (seconds < 0f) throw new ArgumentException("Seconds must not be negative.", nameof(seconds));
+            if (float.IsNaN(seconds) || float.IsInfinity(seconds) || seconds < 0f)
+                throw new ArgumentException("Seconds must be finite and not negative.", nameof(seconds));
             _seconds = seconds;
         }
 
@@ -19,7 +20,11 @@ namespace HexFall.Tutorial
 
         public void OnSignal(TutorialSignal signal) { }
 
-        public void Tick(float deltaSeconds) => _elapsed += deltaSeconds;
+        public void Tick(float deltaSeconds)
+        {
+            if (!(deltaSeconds >= 0f) || float.IsInfinity(deltaSeconds)) return;
+            _elapsed += deltaSeconds;
+        }
 
         public void Reset() => _elapsed = 0f;
     }

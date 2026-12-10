@@ -250,6 +250,157 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void CompletedHandler_RaisingNextStepSignal_CompletesBothStepsOnceInOrder()
+        {
+            var sequence = new TutorialSequence(new[] { Signal("a", "x"), Signal("b", "y"), Signal("c", "z") });
+            var log = Record(sequence);
+            sequence.StepCompleted += step =>
+            {
+                if (step.Id == "a") sequence.Raise(new TutorialSignal("y"));
+            };
+            sequence.Start();
+
+            sequence.Raise(new TutorialSignal("x"));
+
+            Assert.AreEqual("c", sequence.Current.Id);
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a", "start:b", "done:b", "start:c" }, log);
+        }
+
+        [Test]
+        public void CompletedHandler_RaisingSameSignalAgain_DoesNotCompleteTheStepTwiceOrSkip()
+        {
+            var sequence = new TutorialSequence(new[] { Signal("a", "x"), Signal("b", "y"), Signal("c", "z") });
+            var log = Record(sequence);
+            sequence.StepCompleted += step =>
+            {
+                if (step.Id == "a") sequence.Raise(new TutorialSignal("x"));
+            };
+            sequence.Start();
+
+            sequence.Raise(new TutorialSignal("x"));
+
+            Assert.AreEqual("b", sequence.Current.Id);
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a", "start:b" }, log);
+        }
+
+        [Test]
+        public void CompletedHandler_RaisingSignalForTheStepAfterNext_DoesNotSkipTheNextStep()
+        {
+            var sequence = new TutorialSequence(new[] { Signal("a", "x"), Signal("b", "y"), Signal("c", "z") });
+            var log = Record(sequence);
+            sequence.StepCompleted += step =>
+            {
+                if (step.Id == "a") sequence.Raise(new TutorialSignal("z"));
+            };
+            sequence.Start();
+
+            sequence.Raise(new TutorialSignal("x"));
+
+            Assert.AreEqual("b", sequence.Current.Id);
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a", "start:b" }, log);
+        }
+
+        [Test]
+        public void CompletedHandler_RaisingDuringLastStep_FinishesExactlyOnce()
+        {
+            var sequence = new TutorialSequence(new[] { Signal("a", "x"), Signal("b", "y") });
+            var log = Record(sequence);
+            sequence.StepCompleted += step =>
+            {
+                if (step.Id == "b")
+                {
+                    sequence.Raise(new TutorialSignal("y"));
+                    sequence.Tick(1f);
+                }
+            };
+            sequence.Start();
+            sequence.Raise(new TutorialSignal("x"));
+
+            sequence.Raise(new TutorialSignal("y"));
+
+            Assert.IsTrue(sequence.IsFinished);
+            CollectionAssert.AreEqual(
+                new[] { "start:a", "done:a", "start:b", "done:b", "finished" }, log);
+        }
+
+        [Test]
+        public void StartedHandler_TickingADelayStep_IsDeferredUntilTheHandlerReturns()
+        {
+            var sequence = new TutorialSequence(new[] { Signal("a", "x"), Delay("d", 1f), Signal("c", "z") });
+            var log = Record(sequence);
+            sequence.StepStarted += step =>
+            {
+                if (step.Id != "d") return;
+                sequence.Tick(1f);
+                log.Add("handler-end");
+            };
+            sequence.Start();
+
+            sequence.Raise(new TutorialSignal("x"));
+
+            Assert.AreEqual("c", sequence.Current.Id);
+            CollectionAssert.AreEqual(
+                new[] { "start:a", "done:a", "start:d", "handler-end", "done:d", "start:c" }, log);
+        }
+
+        [Test]
+        public void NestedRaiseAndTick_AreProcessedInFifoOrder()
+        {
+            var sequence = new TutorialSequence(new[] { Signal("a", "x"), Delay("d", 1f), Signal("c", "z") });
+            var log = Record(sequence);
+            sequence.StepCompleted += step =>
+            {
+                if (step.Id != "a") return;
+                sequence.Raise(new TutorialSignal("z"));
+                sequence.Tick(1f);
+                sequence.Raise(new TutorialSignal("z"));
+            };
+            sequence.Start();
+
+            sequence.Raise(new TutorialSignal("x"));
+
+            Assert.IsTrue(sequence.IsFinished);
+            CollectionAssert.AreEqual(
+                new[] { "start:a", "done:a", "start:d", "done:d", "start:c", "done:c", "finished" }, log);
+        }
+
+        [Test]
+        public void StartedHandler_CallingStart_IsNoOp()
+        {
+            var sequence = new TutorialSequence(new[] { Signal("a", "x") });
+            var log = Record(sequence);
+            sequence.StepStarted += _ => sequence.Start();
+
+            sequence.Start();
+
+            Assert.AreEqual("a", sequence.Current.Id);
+            CollectionAssert.AreEqual(new[] { "start:a" }, log);
+        }
+
+        [Test]
+        public void HandlerException_DoesNotLeaveTheSequenceStuck()
+        {
+            var sequence = new TutorialSequence(new[] { Signal("a", "x"), Signal("b", "y"), Signal("c", "z") });
+            var shouldThrow = true;
+            sequence.StepCompleted += step =>
+            {
+                if (shouldThrow && step.Id == "a")
+                {
+                    sequence.Raise(new TutorialSignal("y"));
+                    throw new InvalidOperationException("boom");
+                }
+            };
+            sequence.Start();
+            Assert.Throws<InvalidOperationException>(() => sequence.Raise(new TutorialSignal("x")));
+            shouldThrow = false;
+
+            sequence.Raise(new TutorialSignal("x"));
+            sequence.Raise(new TutorialSignal("y"));
+
+            Assert.AreEqual("c", sequence.Current.Id);
+        }
+
+        [Test]
         public void Sequence_CopiesTheStepList()
         {
             var steps = new List<TutorialStep> { Signal("a", "x"), Signal("b", "y") };

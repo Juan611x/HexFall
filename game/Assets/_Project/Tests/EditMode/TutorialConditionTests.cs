@@ -141,5 +141,54 @@ namespace HexFall.UI.Tests
         {
             Assert.Throws<ArgumentException>(() => new DelayCondition(-1f));
         }
+
+        [Test]
+        public void DelayCondition_RejectsNonFiniteSeconds()
+        {
+            Assert.Throws<ArgumentException>(() => new DelayCondition(float.NaN));
+            Assert.Throws<ArgumentException>(() => new DelayCondition(float.PositiveInfinity));
+            Assert.Throws<ArgumentException>(() => new DelayCondition(float.NegativeInfinity));
+        }
+
+        [Test]
+        public void DelayCondition_IgnoresInvalidTicks()
+        {
+            var condition = new DelayCondition(2f);
+            condition.Tick(1f);
+
+            condition.Tick(float.NaN);
+            condition.Tick(float.PositiveInfinity);
+            condition.Tick(float.NegativeInfinity);
+            condition.Tick(-5f);
+
+            Assert.IsFalse(condition.IsMet);
+            Assert.AreEqual(0.5f, condition.Progress, 1e-5f);
+        }
+
+        [Test]
+        public void SignalCondition_IgnoresInvalidAmounts()
+        {
+            var condition = new SignalCondition("move", 2f);
+            condition.OnSignal(new TutorialSignal("move", 1f));
+
+            condition.OnSignal(new TutorialSignal("move", float.NaN));
+            condition.OnSignal(new TutorialSignal("move", float.PositiveInfinity));
+            condition.OnSignal(new TutorialSignal("move", float.NegativeInfinity));
+            condition.OnSignal(new TutorialSignal("move", -3f));
+
+            Assert.IsFalse(condition.IsMet);
+            Assert.AreEqual(0.5f, condition.Progress, 1e-5f);
+        }
+
+        [Test]
+        public void SignalCondition_ZeroAmountIsHarmless()
+        {
+            var condition = new SignalCondition("move", 2f);
+
+            condition.OnSignal(new TutorialSignal("move", 0f));
+
+            Assert.IsFalse(condition.IsMet);
+            Assert.AreEqual(0f, condition.Progress);
+        }
     }
 }
