@@ -80,6 +80,7 @@ namespace HexFall.Player
             if (_view) return;
             var result = _combat.ResolveHit(hit.Damage);
             _health.TakeDamage(result.Taken);
+            LocalDamageFeed.Report(new LocalDamage(result.Taken, result.Grade, LocalDamage.OriginOf(hit), _health.Max));
             Debug.Log($"[Player] hit {hit.Damage}: {result.Grade}, took {result.Taken}, health {_health.Current}/{_health.Max}");
             if (_health.IsDead)
             {

@@ -169,6 +169,38 @@ namespace HexFall.Net.Tests
         }
 
         [UnityTest]
+        public IEnumerator The_owner_of_a_struck_wizard_gets_one_local_damage_signal_with_the_attackers_position()
+        {
+            yield return StartHost(7810);
+            var target = SpawnWizard(HostMuzzle + HostForward * 20f);
+            GiveHurtbox(target, HostMuzzle + HostForward * 6f, HostForward);
+            var vitals = target.GetComponent<NetworkVitals>();
+            var shown = 0;
+            vitals.HitShown += (grade, damage) => shown++;
+            var received = new List<LocalDamage>();
+            Action<LocalDamage> listener = received.Add;
+            LocalDamageFeed.Received += listener;
+            try
+            {
+                Assert.IsTrue(vitals.IsOwner, "the server owns this wizard, so on the host it is the owner copy");
+
+                Assert.AreEqual(CastRejection.None, _host.ReceiveCast(HostRequest(1)));
+                yield return WaitFor(() => shown > 0);
+                yield return null;
+
+                Assert.AreEqual(1, received.Count, "a host is server and client at once: still one signal per hit");
+                Assert.AreEqual(_registry.Base.Damage, received[0].Taken);
+                Assert.AreEqual(ParryGrade.None, received[0].Grade);
+                Assert.AreEqual(100, received[0].MaxHealth);
+                Assert.Less(Vector3.Distance(_host.transform.position, received[0].Origin), 0.5f, "the attacker's position (the host body may sag a little on the empty ground)");
+            }
+            finally
+            {
+                LocalDamageFeed.Received -= listener;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator A_parried_hit_is_graded_and_absorbed_and_the_guard_replicates()
         {
             yield return StartHost(7802);

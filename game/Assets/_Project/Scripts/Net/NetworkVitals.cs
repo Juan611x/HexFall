@@ -152,6 +152,8 @@ namespace HexFall.Net
         {
             if (grade != ParryGrade.None && _shield != null) _shield.Deflect();
             if (_feedback != null) _feedback.Show(hit, damage);
+            // Only the human who owns this wizard feels the hit; the host's copy of someone else's wizard does not.
+            if (IsOwner) LocalDamageFeed.Report(new LocalDamage(damage, grade, LocalDamage.OriginOf(hit), State.MaxHealth));
             HitShown?.Invoke(grade, damage);
         }
     }
