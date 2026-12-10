@@ -226,5 +226,21 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(Vector3.zero, _go.transform.localScale);
             Assert.AreEqual(RespawnCirclePhase.Idle, vfx.Phase);
         }
+
+        [Test]
+        public void AutoCloseStopsEmittingDuringTheShrinkWithoutCallingClose()
+        {
+            var vfx = New(autoClose: 1f);
+            var particles = AddParticles(2f, 1f);
+            vfx.Open();
+            Assert.IsTrue(particles.isEmitting);
+            vfx.Tick(0.5f);
+            vfx.Tick(0.9f);
+            Assert.IsTrue(particles.isEmitting, "Still holding open.");
+            vfx.Tick(0.2f);
+            Assert.AreEqual(RespawnCirclePhase.Shrinking, vfx.Phase);
+            Assert.IsFalse(particles.isEmitting, "Auto-close stops new particles like Close does.");
+            Assert.IsTrue(_go != null);
+        }
     }
 }
