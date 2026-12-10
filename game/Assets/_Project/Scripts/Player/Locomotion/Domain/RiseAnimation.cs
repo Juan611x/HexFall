@@ -25,6 +25,17 @@ namespace HexFall.Player.Locomotion
         // of a remote copy.
         public const float DefaultStandUpFadeSeconds = 0.9f;
 
+        // Clamps the tunables so hold plus fade never outlast the rising window: negatives become 0, the hold is
+        // kept (it is timed to the circle growing) up to the window, and the fade gives way to what is left.
+        public static void Fit(float holdSeconds, float fadeSeconds, float windowSeconds, out float hold, out float fade)
+        {
+            var window = windowSeconds < 0f ? 0f : windowSeconds;
+            hold = Clamp(holdSeconds, window);
+            fade = Clamp(fadeSeconds, window - hold);
+        }
+
+        private static float Clamp(float value, float max) => value < 0f ? 0f : (value > max ? max : value);
+
         private readonly float _holdSeconds;
         private float _heldFor;
 

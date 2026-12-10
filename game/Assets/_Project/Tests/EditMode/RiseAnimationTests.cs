@@ -149,5 +149,50 @@ namespace HexFall.UI.Tests
         {
             Assert.AreEqual(AnimatorStateSelector.Slide, AnimatorStateSelector.WhileRising(false, AnimatorStateSelector.Slide));
         }
+
+        [Test]
+        public void Fit_keeps_tunables_that_already_fit_the_window()
+        {
+            RiseAnimation.Fit(0.5f, 0.9f, 1.5f, out var hold, out var fade);
+
+            Assert.AreEqual(0.5f, hold, 1e-6f);
+            Assert.AreEqual(0.9f, fade, 1e-6f);
+        }
+
+        [Test]
+        public void Fit_turns_negative_tunables_into_zero()
+        {
+            RiseAnimation.Fit(-1f, -2f, 1.5f, out var hold, out var fade);
+
+            Assert.AreEqual(0f, hold);
+            Assert.AreEqual(0f, fade);
+        }
+
+        [Test]
+        public void Fit_shortens_the_fade_when_hold_plus_fade_outlast_the_window()
+        {
+            RiseAnimation.Fit(0.5f, 5f, 1.5f, out var hold, out var fade);
+
+            Assert.AreEqual(0.5f, hold, 1e-6f);
+            Assert.AreEqual(1f, fade, 1e-6f);
+        }
+
+        [Test]
+        public void Fit_cuts_a_hold_longer_than_the_window_and_leaves_no_fade()
+        {
+            RiseAnimation.Fit(9f, 0.9f, 1.5f, out var hold, out var fade);
+
+            Assert.AreEqual(1.5f, hold, 1e-6f);
+            Assert.AreEqual(0f, fade);
+        }
+
+        [Test]
+        public void Fit_with_no_window_zeroes_both()
+        {
+            RiseAnimation.Fit(0.5f, 0.9f, -1f, out var hold, out var fade);
+
+            Assert.AreEqual(0f, hold);
+            Assert.AreEqual(0f, fade);
+        }
     }
 }

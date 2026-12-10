@@ -1,9 +1,16 @@
 using System;
 using System.Collections.Generic;
+using HexFall.Player.Server;
 using UnityEngine;
 
 namespace HexFall.Player.Locomotion
 {
+    // The one Animator call the bridge makes to change state; a seam so tests can record the cross-fades.
+    internal interface ICrossFader
+    {
+        void CrossFadeInFixedTime(int stateHash, float seconds);
+    }
+
     // Drives the Animator from the locomotion machine: cross-fades to the state chosen by
     // AnimatorStateSelector when the locomotion state changes and keeps the blend tree parameters
     // up to date every frame.
@@ -51,8 +58,20 @@ namespace HexFall.Player.Locomotion
             new StateMapping(AnimatorStateSelector.Rise, "Rise"),
         };
 
+        private sealed class AnimatorFader : ICrossFader
+        {
+            private readonly Animator _animator;
+
+            public AnimatorFader(Animator animator) => _animator = animator;
+
+            public void CrossFadeInFixedTime(int stateHash, float seconds) => _animator.CrossFadeInFixedTime(stateHash, seconds, 0);
+        }
+
         private Animator _animator;
         private PlayerMotor _motor;
+        private ICrossFader _fader;
+        private float _fadeSeconds;
+        private string _standingKey;
         private LocomotionMachine _subscribed;
         // Remembers the hop fade shown during the over phase of a climb over.
         private readonly ClimbOverFade _overFade = new ClimbOverFade();
@@ -80,21 +99,54 @@ namespace HexFall.Player.Locomotion
         // locomotion changes of the machine are not shown until the rise is over.
         public void SetRising(bool rising)
         {
-            _rise ??= new RiseAnimation(riseHoldSeconds);
-            ApplyCue(_rise.SetRising(rising));
+            if (_rise == null)
+            {
+                RiseAnimation.Fit(riseHoldSeconds, standUpFadeSeconds, RespawnRiseWindow.DefaultSeconds, out var hold, out var fade);
+                _rise = new RiseAnimation(hold);
+                _fadeSeconds = fade;
+            }
+            var wasActive = _rise.Active;
+            var cue = _rise.SetRising(rising);
+            ApplyCue(cue);
+            // A rise that ends while the stand-up is still fading: locomotion changes made meanwhile were held back.
+            if (wasActive && !rising && cue == RiseCue.None) ReconcileLocomotion();
+        }
+
+        private void OnValidate()
+        {
+            riseHoldSeconds = Mathf.Max(0f, riseHoldSeconds);
+            standUpFadeSeconds = Mathf.Max(0f, standUpFadeSeconds);
         }
 
         private void ApplyCue(RiseCue cue)
         {
             if (cue == RiseCue.None) return;
-            if (_animator == null) _animator = GetComponent<Animator>();
             if (cue == RiseCue.Crouch)
             {
                 CrossFadeTo(AnimatorStateSelector.WhileRising(true, AnimatorStateSelector.Locomotion), crossFadeSeconds);
                 return;
             }
-            var standing = AnimatorStateSelector.WhileRising(false, AnimatorStateSelector.Locomotion);
-            CrossFadeTo(standing, standUpFadeSeconds);
+            // Stand up into whatever the locomotion machine shows now (a remote copy may already be in the air).
+            _standingKey = CurrentStateKey();
+            CrossFadeTo(AnimatorStateSelector.WhileRising(false, _standingKey), _fadeSeconds);
+        }
+
+        // Fades to the current locomotion state when it differs from the one the stand-up faded to.
+        private void ReconcileLocomotion()
+        {
+            var key = CurrentStateKey();
+            if (key == _standingKey) return;
+            _standingKey = key;
+            CrossFadeTo(key, crossFadeSeconds);
+        }
+
+        // Selector key of the state the locomotion machine is in right now; Locomotion without a machine.
+        private string CurrentStateKey()
+        {
+            var machine = _subscribed ?? _motor?.Machine;
+            if (machine == null) return AnimatorStateSelector.Locomotion;
+            var context = machine.Context;
+            return AnimatorStateSelector.Current(machine.Current, context.ClimbOverPhase, context.ClimbOverDrop, context.PlanarSpeed);
         }
 
         private void CrossFadeTo(string key, float fade)
@@ -105,12 +157,46 @@ namespace HexFall.Player.Locomotion
                 Debug.LogWarning($"[PlayerAnimatorBridge] No animator state mapped for '{key}'.", this);
                 return;
             }
-            if (_animator != null) _animator.CrossFadeInFixedTime(Animator.StringToHash(stateName), fade, 0);
+            Fade(stateName, fade);
+        }
+
+        private void Fade(string stateName, float seconds)
+        {
+            if (_fader == null)
+            {
+                if (_animator == null) _animator = GetComponent<Animator>();
+                if (_animator == null) return;
+                _fader = new AnimatorFader(_animator);
+            }
+            _fader.CrossFadeInFixedTime(Animator.StringToHash(stateName), Mathf.Max(0f, seconds));
+        }
+
+        // Test seam: replaces the Animator and the observed locomotion machine.
+        internal void Bind(ICrossFader fader, LocomotionMachine machine)
+        {
+            Unsubscribe();
+            _fader = fader;
+            _subscribed = machine;
+            if (machine != null) machine.StateChanged += OnStateChanged;
+        }
+
+        // Advances the rise hold; Update feeds it the frame time.
+        internal void AdvanceRise(float deltaTime)
+        {
+            if (_rise != null) ApplyCue(_rise.Tick(deltaTime));
+        }
+
+        // The climb clip ends before the over phase: hop over instead of holding the last climb frame.
+        internal void ApplyClimbOverFade(LocomotionMachine machine)
+        {
+            if (Rising || !_overFade.ShouldFadeNow(machine.Current, machine.Context.ClimbOverPhase)) return;
+            var overState = StateNameFor(AnimatorStateSelector.ForClimb(true));
+            if (overState != null) Fade(overState, crossFadeSeconds);
         }
 
         private void Update()
         {
-            if (_rise != null) ApplyCue(_rise.Tick(Time.deltaTime));
+            AdvanceRise(Time.deltaTime);
             if (_motor == null || _motor.Machine == null) return;
 
             var machine = _motor.Machine;
@@ -120,12 +206,7 @@ namespace HexFall.Player.Locomotion
             _animator.SetBool(FreeFallId, machine.Current == LocomotionStateId.Fall);
             _animator.SetBool(JumpId, machine.Current == LocomotionStateId.Jump);
 
-            // The climb clip ends before the over phase: hop over instead of holding the last climb frame.
-            if (!Rising && _overFade.ShouldFadeNow(machine.Current, machine.Context.ClimbOverPhase))
-            {
-                var overState = StateNameFor(AnimatorStateSelector.ForClimb(true));
-                if (overState != null) _animator.CrossFadeInFixedTime(Animator.StringToHash(overState), crossFadeSeconds, 0);
-            }
+            ApplyClimbOverFade(machine);
         }
 
         // Animator state names the controller must contain for the mapping to work.
@@ -154,7 +235,7 @@ namespace HexFall.Player.Locomotion
             if (Rising) return;
             if (_overFade.SkipsStateFade(from, to)) return;
 
-            var context = _motor.Machine.Context;
+            var context = _subscribed.Context;
             var fromClimbOver = to == LocomotionStateId.Fall ? context.ClimbOverDrop : context.LandedFromClimbOver;
             var key = AnimatorStateSelector.For(to, from, context.LastLandingSpeed, context.PlanarSpeed, hardLandingSpeed, fromClimbOver);
             var stateName = StateNameFor(key);
@@ -165,7 +246,7 @@ namespace HexFall.Player.Locomotion
             }
 
             var fade = to == LocomotionStateId.Grounded ? landingFadeSeconds : crossFadeSeconds;
-            _animator.CrossFadeInFixedTime(Animator.StringToHash(stateName), fade, 0);
+            Fade(stateName, fade);
         }
 
         // Animator state the given selector key cross-fades to, or null when it is not mapped.

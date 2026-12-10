@@ -109,5 +109,18 @@ namespace HexFall.UI.Tests
             Assert.AreEqual("InAir", AnimatorStateSelector.InAir);
             Assert.AreEqual("JumpLand", AnimatorStateSelector.JumpLand);
         }
+
+        [Test]
+        public void CurrentStateKeyMapsEveryStateToWhatItShows()
+        {
+            Assert.AreEqual(AnimatorStateSelector.Locomotion, AnimatorStateSelector.Current(LocomotionStateId.Grounded, false, false, 4f));
+            Assert.AreEqual(AnimatorStateSelector.JumpStart, AnimatorStateSelector.Current(LocomotionStateId.Jump, false, false, 0f));
+            Assert.AreEqual(AnimatorStateSelector.InAir, AnimatorStateSelector.Current(LocomotionStateId.Fall, false, false, 0f));
+            Assert.AreEqual(AnimatorStateSelector.Hop, AnimatorStateSelector.Current(LocomotionStateId.Fall, false, true, 0f));
+            Assert.AreEqual(AnimatorStateSelector.Crouch, AnimatorStateSelector.Current(LocomotionStateId.Crouch, false, false, 0f));
+            Assert.AreEqual(AnimatorStateSelector.Slide, AnimatorStateSelector.Current(LocomotionStateId.Slide, false, false, 0f));
+            Assert.AreEqual(AnimatorStateSelector.Climb, AnimatorStateSelector.Current(LocomotionStateId.Climb, false, false, 0f));
+            Assert.AreEqual(AnimatorStateSelector.Hop, AnimatorStateSelector.Current(LocomotionStateId.Climb, true, false, 0f));
+        }
     }
 }

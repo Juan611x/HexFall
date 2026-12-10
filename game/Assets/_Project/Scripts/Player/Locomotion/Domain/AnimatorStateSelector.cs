@@ -30,6 +30,14 @@ namespace HexFall.Player.Locomotion
         // over phase (the clip has ended there and would otherwise hold its last frame).
         public static string ForClimb(bool overPhase) => overPhase ? Hop : Climb;
 
+        // The key of the state the machine is in right now, as if it had just changed to it: used to catch the
+        // animator up after something else (the rise) held the locomotion changes back.
+        public static string Current(LocomotionStateId state, bool climbOverPhase, bool climbOverDrop, float planarSpeed)
+        {
+            if (state == LocomotionStateId.Climb) return ForClimb(climbOverPhase);
+            return For(state, state, 0f, planarSpeed, float.MaxValue, climbOverDrop);
+        }
+
         // True when the Climb to Fall change needs no cross-fade because the animator already shows
         // the in-air pose from the over phase; restarting it would replay the fade.
         public static bool FadeAlreadyShown(LocomotionStateId from, LocomotionStateId to, bool inAirShown) =>
