@@ -61,7 +61,7 @@ namespace HexFall.UI.Tests
         [Test]
         public void EverySelectorKeyIsMapped()
         {
-            foreach (var key in new[] { AnimatorStateSelector.Locomotion, AnimatorStateSelector.JumpStart, AnimatorStateSelector.InAir, AnimatorStateSelector.JumpLand, AnimatorStateSelector.Crouch, AnimatorStateSelector.Slide, AnimatorStateSelector.Climb, AnimatorStateSelector.Hop, AnimatorStateSelector.HopLand, AnimatorStateSelector.Rise })
+            foreach (var key in new[] { AnimatorStateSelector.Locomotion, AnimatorStateSelector.JumpStart, AnimatorStateSelector.InAir, AnimatorStateSelector.JumpLand, AnimatorStateSelector.Crouch, AnimatorStateSelector.Slide, AnimatorStateSelector.Climb, AnimatorStateSelector.Hop, AnimatorStateSelector.HopLand, AnimatorStateSelector.Rise, AnimatorStateSelector.Death })
                 Assert.IsNotNull(_bridge.StateNameFor(key), key);
         }
 
@@ -189,6 +189,19 @@ namespace HexFall.UI.Tests
             var crouchIdle = ((BlendTree)StateFor(AnimatorStateSelector.Crouch).motion).children.OrderBy(c => c.threshold).First().motion;
             Assert.AreSame(crouchIdle, clip, "the same clip the crouch blend tree idles on");
             Assert.IsEmpty(state.transitions, "Only the bridge may leave the rise state.");
+        }
+
+        // The death pose plays once and holds its last frame; only the bridge leaves it (the respawn rise).
+        [Test]
+        public void DeathPlaysTheUal1DeathClipOnceAndOnlyTheBridgeLeavesIt()
+        {
+            var state = StateFor(AnimatorStateSelector.Death);
+            var clip = state.motion as AnimationClip;
+            Assert.IsNotNull(clip);
+            Assert.AreEqual("Death01", clip.name);
+            StringAssert.EndsWith("UAL1_Standard.fbx", AssetDatabase.GetAssetPath(clip));
+            Assert.IsFalse(clip.isLooping);
+            Assert.IsEmpty(state.transitions, "Only the bridge may leave the death state.");
         }
 
         [Test]
