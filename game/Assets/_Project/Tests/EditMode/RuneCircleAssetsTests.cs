@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace HexFall.UI.Tests
 {
@@ -41,6 +42,30 @@ namespace HexFall.UI.Tests
             Assert.IsNotNull(graph, "SG_RuneCircle.shadergraph not found.");
             Assert.IsNotNull(material.shader);
             Assert.AreEqual(AssetDatabase.GetAssetPath(graph), AssetDatabase.GetAssetPath(material.shader));
+        }
+
+        // A transparent quad still renders its full square into the shadow map, which shows up as a dark square on the floor.
+        [TestCase("RuneCircle")]
+        [TestCase("RuneCircle_Teleport")]
+        [TestCase("RuneCircle_Launch")]
+        [TestCase("RespawnCircle")]
+        public void CirclePrefabsNeverCastOrReceiveShadows(string prefabName)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/RuneCircles/{prefabName}.prefab");
+            Assert.IsNotNull(prefab, $"{prefabName}.prefab not found.");
+            foreach (var renderer in prefab.GetComponentsInChildren<Renderer>(true))
+            {
+                Assert.AreEqual(ShadowCastingMode.Off, renderer.shadowCastingMode, $"{prefabName}/{renderer.name} casts shadows.");
+                Assert.IsFalse(renderer.receiveShadows, $"{prefabName}/{renderer.name} receives shadows.");
+            }
+        }
+
+        [TestCase("M_RuneCircle_Launch")]
+        [TestCase("M_RuneCircle_Teleport")]
+        [TestCase("M_RuneCircle_Respawn")]
+        public void CircleMaterialsHaveNoShadowCasterPass(string materialName)
+        {
+            Assert.AreEqual(-1, LoadMaterial(materialName).FindPass("ShadowCaster"), $"{materialName} still has a ShadowCaster pass.");
         }
 
         [Test]
