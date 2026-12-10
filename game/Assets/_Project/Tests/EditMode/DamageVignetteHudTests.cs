@@ -359,6 +359,25 @@ namespace HexFall.UI.Tests
             Assert.Greater(hitSide, otherSide, "a hit from the right inks the right edge more");
         }
 
+        [TestCase(0f, 80, 54, 80, 88)]
+        [TestCase(90f, 96, 45, 158, 45)]
+        [TestCase(180f, 80, 36, 80, 1)]
+        [TestCase(270f, 64, 45, 1, 45)]
+        public void A_strong_directional_hit_never_inks_the_centre_but_still_inks_the_hit_edge(
+            float angle, int nearX, int nearY, int edgeX, int edgeY)
+        {
+            var texture = Render(1f, 1f, angle, 1f);
+
+            var centre = texture.GetPixel(80, 45).a;
+            var near = texture.GetPixel(nearX, nearY).a;
+            var edge = texture.GetPixel(edgeX, edgeY).a;
+            Object.DestroyImmediate(texture);
+
+            Assert.AreEqual(0f, centre, 0f, "centre");
+            Assert.AreEqual(0f, near, 0f, "a bit off-centre toward the hit");
+            Assert.Greater(edge, 0.3f, "the hit-side edge keeps its ink");
+        }
+
         // --- Missing material ---
 
         [Test]

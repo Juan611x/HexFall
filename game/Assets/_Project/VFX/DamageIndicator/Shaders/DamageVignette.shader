@@ -160,7 +160,8 @@ Shader "HexFall/UI/DamageVignette"
                 float boost = _DirWeight * facing * facing * 0.35 * _Intensity;
 
                 // The ink reaches from the edge in to a threshold radius that moves inward with the intensity.
-                float threshold = 1.3 - 0.8 * _Intensity - boost;
+                // The directional boost never pulls the threshold below a floor, so a strong hit cannot reach the middle.
+                float threshold = max(1.3 - 0.8 * _Intensity - boost, 0.35);
                 float field = e + (n - 0.5) * 0.7;
                 float x = field - threshold;
                 float soft = max(_EdgeSoftness, 1e-3);
@@ -175,6 +176,8 @@ Shader "HexFall/UI/DamageVignette"
                 alpha *= saturate(_Intensity * 12.0);
                 // The overall see-through level: the ink is noticeable, not the protagonist.
                 alpha *= _Opacity;
+                // Whatever the noise does, the middle of the screen stays clear: the ink fades out inside ~45% of the radius.
+                alpha *= smoothstep(0.25, 0.45, e);
 
                 fixed4 color;
                 color.rgb = lerp(_Color.rgb, _GlowColor.rgb, saturate(rim * (1.0 - ink * 0.6)));
