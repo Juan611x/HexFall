@@ -191,5 +191,37 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(1, _fader.Fades.Count);
             Assert.AreEqual(Hash("Slide"), _fader.Fades[0].Hash);
         }
+
+        [Test]
+        public void Tunables_longer_than_the_window_are_fitted_so_the_fade_used_is_the_fitted_one()
+        {
+            _bridge.ConfigureRise(5f, 5f);
+            _bridge.SetRising(true);
+            _fader.Fades.Clear();
+
+            _bridge.AdvanceRise(RespawnRiseWindow.DefaultSeconds + 0.01f);
+
+            RiseAnimation.Fit(5f, 5f, RespawnRiseWindow.DefaultSeconds, out _, out var fitFade);
+            Assert.AreEqual(1, _fader.Fades.Count);
+            Assert.AreEqual(fitFade, _fader.Fades[0].Seconds, 1e-6f);
+            Assert.Less(_fader.Fades[0].Seconds, 5f, "never the raw tunable");
+        }
+
+        [Test]
+        public void Tunables_changed_between_rises_apply_to_the_next_rise()
+        {
+            _bridge.SetRising(true);
+            _bridge.SetRising(false);
+            _bridge.ConfigureRise(0.2f, 0.3f);
+            _bridge.SetRising(true);
+            _fader.Fades.Clear();
+
+            _bridge.AdvanceRise(0.19f);
+            Assert.IsEmpty(_fader.Fades, "the new hold is 0.2 s");
+            _bridge.AdvanceRise(0.02f);
+
+            Assert.AreEqual(1, _fader.Fades.Count);
+            Assert.AreEqual(0.3f, _fader.Fades[0].Seconds, 1e-6f, "the new fade, not the one cached at the first rise");
+        }
     }
 }

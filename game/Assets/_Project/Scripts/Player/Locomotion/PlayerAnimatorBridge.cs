@@ -99,12 +99,14 @@ namespace HexFall.Player.Locomotion
         // locomotion changes of the machine are not shown until the rise is over.
         public void SetRising(bool rising)
         {
-            if (_rise == null)
+            // Each rise starts from the tunables as they are now, fitted to the window (never mid-rise).
+            if (rising && (_rise == null || !_rise.Active))
             {
                 RiseAnimation.Fit(riseHoldSeconds, standUpFadeSeconds, RespawnRiseWindow.DefaultSeconds, out var hold, out var fade);
                 _rise = new RiseAnimation(hold);
                 _fadeSeconds = fade;
             }
+            if (_rise == null) return;
             var wasActive = _rise.Active;
             var cue = _rise.SetRising(rising);
             ApplyCue(cue);
@@ -169,6 +171,13 @@ namespace HexFall.Player.Locomotion
                 _fader = new AnimatorFader(_animator);
             }
             _fader.CrossFadeInFixedTime(Animator.StringToHash(stateName), Mathf.Max(0f, seconds));
+        }
+
+        // Test seam: the rise tunables a prefab override would set.
+        internal void ConfigureRise(float holdSeconds, float fadeSeconds)
+        {
+            riseHoldSeconds = holdSeconds;
+            standUpFadeSeconds = fadeSeconds;
         }
 
         // Test seam: replaces the Animator and the observed locomotion machine.
