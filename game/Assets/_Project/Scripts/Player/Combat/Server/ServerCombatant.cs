@@ -18,6 +18,8 @@ namespace HexFall.Player.Server
         public float guardSeconds = 0.4f;
         public float partialBlock = 0.5f;
         public float parryToleranceSeconds = 0.05f;
+        // After a respawn the player rises from the respawn circle for this long and cannot be hurt.
+        public float riseSeconds = RespawnRiseWindow.DefaultSeconds;
     }
 
     // What one hit did to a combatant.
@@ -45,6 +47,7 @@ namespace HexFall.Player.Server
         private readonly SpellRegistry _registry;
         private readonly CombatantSettings _settings;
         private readonly ShieldState _shield;
+        private readonly RespawnRiseWindow _rise = new RespawnRiseWindow();
 
         public ServerCombatant(ulong id, SpellRegistry registry, CombatantSettings settings)
         {
@@ -75,6 +78,9 @@ namespace HexFall.Player.Server
 
         public int MaxShieldCharges => _shield.MaxCharges;
 
+        // True while the player rises from the respawn circle after a respawn: it takes no damage.
+        public bool IsRising(float now) => IsAlive && _rise.IsRising(now);
+
         public bool IsGuarding(float now) => IsAlive && _shield.IsGuarding(now);
 
         public bool RaiseShield(float now) => IsAlive && _shield.TryRaise(now);
@@ -99,7 +105,7 @@ namespace HexFall.Player.Server
         // `now` is the server time the hit reached the server.
         public HitOutcome ResolveHit(int damage, float now)
         {
-            if (!IsAlive || damage <= 0) return new HitOutcome(ParryGrade.None, 0, 0, false);
+            if (!IsAlive || damage <= 0 || _rise.IsRising(now)) return new HitOutcome(ParryGrade.None, 0, 0, false);
 
             var judged = now;
             var tolerance = _settings.parryToleranceSeconds;
@@ -115,6 +121,7 @@ namespace HexFall.Player.Server
         public void Respawn(float now)
         {
             Health.Reset();
+            _rise.Start(now, _settings.riseSeconds);
             _shield.Refill(now);
             HeldSpell = _registry.BaseId;
             Caster = new SpellCaster(_registry.Base.ToCastConfig());

@@ -166,5 +166,61 @@ namespace HexFall.UI.Tests
             Assert.IsFalse(c.Hold(SpellId.None, 1f));
             Assert.AreEqual(_registry.BaseId, c.HeldSpell);
         }
+
+        [Test]
+        public void A_respawned_combatant_rises_for_the_configured_time_and_ignores_hits_meanwhile()
+        {
+            var c = Combatant(new CombatantSettings { riseSeconds = 2f });
+            c.ResolveHit(500, 1f);
+            c.Respawn(10f);
+
+            Assert.IsTrue(c.IsRising(10f));
+            Assert.IsTrue(c.IsRising(11.9f));
+            var hit = c.ResolveHit(30, 11f);
+            Assert.AreEqual(0, hit.Taken);
+            Assert.IsFalse(hit.Eliminated);
+            Assert.AreEqual(100, c.Health.Current);
+        }
+
+        [Test]
+        public void Hits_land_again_once_the_rise_is_over()
+        {
+            var c = Combatant(new CombatantSettings { riseSeconds = 2f, shieldCharges = 0 });
+            c.ResolveHit(500, 1f);
+            c.Respawn(10f);
+
+            Assert.IsFalse(c.IsRising(12f));
+            Assert.AreEqual(30, c.ResolveHit(30, 12f).Taken);
+        }
+
+        [Test]
+        public void A_combatant_that_never_respawned_is_not_rising()
+        {
+            var c = Combatant();
+
+            Assert.IsFalse(c.IsRising(0f));
+            Assert.AreEqual(30, c.ResolveHit(30, 0f).Taken);
+        }
+
+        [Test]
+        public void A_zero_rise_time_makes_the_respawn_vulnerable_at_once()
+        {
+            var c = Combatant(new CombatantSettings { riseSeconds = 0f, shieldCharges = 0 });
+            c.ResolveHit(500, 1f);
+            c.Respawn(10f);
+
+            Assert.IsFalse(c.IsRising(10f));
+            Assert.AreEqual(30, c.ResolveHit(30, 10f).Taken);
+        }
+
+        [Test]
+        public void A_combatant_that_dies_while_the_window_is_open_is_no_longer_rising()
+        {
+            var c = Combatant(new CombatantSettings { riseSeconds = 100f });
+            c.Respawn(0f);
+            c.Health.TakeDamage(500);
+
+            Assert.IsFalse(c.IsRising(1f));
+        }
     }
 }

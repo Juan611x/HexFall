@@ -112,6 +112,35 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void A_rising_owner_reads_no_input_and_stays_put_but_keeps_camera_and_hud()
+        {
+            var rising = PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: true, rising: true);
+
+            Assert.IsFalse(rising.ReadsInput);
+            Assert.IsFalse(rising.SimulatesMotor, "it must not drift or be pushed while it rises");
+            Assert.IsTrue(rising.DrivesCamera);
+            Assert.IsTrue(rising.RunsOwnerSystems);
+            Assert.IsFalse(rising.MirrorsNetworkState);
+            Assert.IsTrue(PlayerControlRules.ReleasesCursor(hadControl: true, next: rising));
+
+            var done = PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: true, rising: false);
+            Assert.IsTrue(done.ReadsInput, "control returns when the window ends");
+            Assert.IsTrue(done.SimulatesMotor);
+        }
+
+        [Test]
+        public void Rising_changes_nothing_for_remote_copies_or_an_offline_player()
+        {
+            var remote = PlayerControlRules.Resolve(isSpawned: true, isOwner: false, alive: true, rising: true);
+            Assert.IsFalse(remote.ReadsInput);
+            Assert.IsFalse(remote.RunsOwnerSystems);
+            Assert.IsTrue(remote.MirrorsNetworkState);
+
+            var offline = PlayerControlRules.Resolve(isSpawned: false, isOwner: true, alive: true, rising: true);
+            Assert.IsTrue(offline.ReadsInput, "offline there is no server to start a rise");
+        }
+
+        [Test]
         public void Only_the_owner_of_a_spawned_player_that_can_commit_syncs_a_teleport()
         {
             Assert.IsTrue(PlayerControlRules.SyncsTeleport(isSpawned: true, isOwner: true, canCommit: true));

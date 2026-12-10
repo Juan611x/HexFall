@@ -211,7 +211,7 @@ namespace HexFall.Net
 
         private void ApplyCurrent()
         {
-            var control = PlayerControlRules.Resolve(IsSpawned, IsOwner, _alive);
+            var control = PlayerControlRules.Resolve(IsSpawned, IsOwner, _alive, rising: false);
             Apply(control);
             if (control.DrivesCamera) TakeCamera();
             else ReleaseCamera();
