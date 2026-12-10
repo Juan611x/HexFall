@@ -5,6 +5,7 @@
         "HexFall.Player",
         "HexFall.Net",
         "HexFall.UI",
+        "HexFall.World",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",
         "Unity.Cinemachine",

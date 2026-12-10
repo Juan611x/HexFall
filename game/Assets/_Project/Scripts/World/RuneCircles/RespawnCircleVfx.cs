@@ -64,7 +64,7 @@ namespace HexFall.World.RuneCircles
 
         private ParticleSystem[] Particles => _particles ??= GetComponentsInChildren<ParticleSystem>(true);
 
-        // Takes effect for the next Open; a circle already opening keeps the hold it started with.
+        // Applies to the next Open, and to a circle already growing or open: the hold is counted from fully open.
         public void SetAutoCloseAfter(float seconds)
         {
             autoCloseAfter = seconds;
@@ -106,7 +106,7 @@ namespace HexFall.World.RuneCircles
         {
             if (_destroying)
             {
-                Drain(deltaTime);
+                if (!Application.isPlaying) Drain(deltaTime);
                 return;
             }
             TheTimeline.Tick(deltaTime);
@@ -128,6 +128,9 @@ namespace HexFall.World.RuneCircles
             StopEmitting();
             _drainLeft = DrainDelay;
             if (_drainLeft <= 0f) Remove();
+            // In play mode the engine owns the removal, so a disabled component or object can never leak the circle;
+            // edit mode has no engine timer, so Tick counts the delay down instead.
+            else if (Application.isPlaying) Destroy(gameObject, _drainLeft);
         }
 
         private void Drain(float deltaTime)
