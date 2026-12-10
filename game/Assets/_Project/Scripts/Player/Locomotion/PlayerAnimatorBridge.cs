@@ -32,6 +32,11 @@ namespace HexFall.Player.Locomotion
         [SerializeField] private float crossFadeSeconds = 0.15f;
         [SerializeField] private float landingFadeSeconds = 0.1f;
         [SerializeField] private float hardLandingSpeed = 9f;
+        [Header("Respawn rise")]
+        [Tooltip("Seconds the wizard stays crouched after a respawn while the circle grows.")]
+        [SerializeField] private float riseHoldSeconds = RiseAnimation.DefaultHoldSeconds;
+        [Tooltip("Cross-fade from the crouch to standing. Hold plus fade must fit the rising window.")]
+        [SerializeField] private float standUpFadeSeconds = RiseAnimation.DefaultStandUpFadeSeconds;
         [SerializeField] private StateMapping[] stateMappings =
         {
             new StateMapping(AnimatorStateSelector.Locomotion, "Idle Walk Run Blend"),
@@ -43,6 +48,7 @@ namespace HexFall.Player.Locomotion
             new StateMapping(AnimatorStateSelector.Climb, "Climb"),
             new StateMapping(AnimatorStateSelector.Hop, "Hop"),
             new StateMapping(AnimatorStateSelector.HopLand, "HopLand"),
+            new StateMapping(AnimatorStateSelector.Rise, "Rise"),
         };
 
         private Animator _animator;
@@ -50,6 +56,10 @@ namespace HexFall.Player.Locomotion
         private LocomotionMachine _subscribed;
         // Remembers the hop fade shown during the over phase of a climb over.
         private readonly ClimbOverFade _overFade = new ClimbOverFade();
+        private RiseAnimation _rise;
+
+        // True while the player rises from its respawn circle (see SetRising).
+        public bool Rising => _rise != null && _rise.Active;
 
         private void Awake()
         {
@@ -65,8 +75,42 @@ namespace HexFall.Player.Locomotion
 
         private void OnDisable() => Unsubscribe();
 
+        // The server's rising flag for this copy (owner or remote), fed by NetworkVitals; offline players never rise.
+        // While it holds, the wizard shows the crouched Rise state, then fades to standing over standUpFadeSeconds;
+        // locomotion changes of the machine are not shown until the rise is over.
+        public void SetRising(bool rising)
+        {
+            _rise ??= new RiseAnimation(riseHoldSeconds);
+            ApplyCue(_rise.SetRising(rising));
+        }
+
+        private void ApplyCue(RiseCue cue)
+        {
+            if (cue == RiseCue.None) return;
+            if (_animator == null) _animator = GetComponent<Animator>();
+            if (cue == RiseCue.Crouch)
+            {
+                CrossFadeTo(AnimatorStateSelector.WhileRising(true, AnimatorStateSelector.Locomotion), crossFadeSeconds);
+                return;
+            }
+            var standing = AnimatorStateSelector.WhileRising(false, AnimatorStateSelector.Locomotion);
+            CrossFadeTo(standing, standUpFadeSeconds);
+        }
+
+        private void CrossFadeTo(string key, float fade)
+        {
+            var stateName = StateNameFor(key);
+            if (stateName == null)
+            {
+                Debug.LogWarning($"[PlayerAnimatorBridge] No animator state mapped for '{key}'.", this);
+                return;
+            }
+            if (_animator != null) _animator.CrossFadeInFixedTime(Animator.StringToHash(stateName), fade, 0);
+        }
+
         private void Update()
         {
+            if (_rise != null) ApplyCue(_rise.Tick(Time.deltaTime));
             if (_motor == null || _motor.Machine == null) return;
 
             var machine = _motor.Machine;
@@ -77,7 +121,7 @@ namespace HexFall.Player.Locomotion
             _animator.SetBool(JumpId, machine.Current == LocomotionStateId.Jump);
 
             // The climb clip ends before the over phase: hop over instead of holding the last climb frame.
-            if (_overFade.ShouldFadeNow(machine.Current, machine.Context.ClimbOverPhase))
+            if (!Rising && _overFade.ShouldFadeNow(machine.Current, machine.Context.ClimbOverPhase))
             {
                 var overState = StateNameFor(AnimatorStateSelector.ForClimb(true));
                 if (overState != null) _animator.CrossFadeInFixedTime(Animator.StringToHash(overState), crossFadeSeconds, 0);
@@ -107,6 +151,7 @@ namespace HexFall.Player.Locomotion
 
         private void OnStateChanged(LocomotionStateId from, LocomotionStateId to)
         {
+            if (Rising) return;
             if (_overFade.SkipsStateFade(from, to)) return;
 
             var context = _motor.Machine.Context;

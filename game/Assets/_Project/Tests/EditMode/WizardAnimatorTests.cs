@@ -61,7 +61,7 @@ namespace HexFall.UI.Tests
         [Test]
         public void EverySelectorKeyIsMapped()
         {
-            foreach (var key in new[] { AnimatorStateSelector.Locomotion, AnimatorStateSelector.JumpStart, AnimatorStateSelector.InAir, AnimatorStateSelector.JumpLand, AnimatorStateSelector.Crouch, AnimatorStateSelector.Slide, AnimatorStateSelector.Climb, AnimatorStateSelector.Hop, AnimatorStateSelector.HopLand })
+            foreach (var key in new[] { AnimatorStateSelector.Locomotion, AnimatorStateSelector.JumpStart, AnimatorStateSelector.InAir, AnimatorStateSelector.JumpLand, AnimatorStateSelector.Crouch, AnimatorStateSelector.Slide, AnimatorStateSelector.Climb, AnimatorStateSelector.Hop, AnimatorStateSelector.HopLand, AnimatorStateSelector.Rise })
                 Assert.IsNotNull(_bridge.StateNameFor(key), key);
         }
 
@@ -174,6 +174,29 @@ namespace HexFall.UI.Tests
             Assert.IsTrue(land.transitions.Any(t => t.hasExitTime && t.conditions.Length == 0), "ends by itself");
             // Walking or running cuts the land short; the slide to a stop after a hop (about 1 m/s) must not.
             Assert.IsTrue(land.transitions.Any(t => !t.hasExitTime && t.conditions.Any(c => c.parameter == "Speed" && c.mode == AnimatorConditionMode.Greater && c.threshold >= 1f)), "moving cuts it short");
+        }
+
+        // The wizard comes out of the respawn circle crouched: the Rise state holds the crouch idle clip and only the
+        // bridge leaves it, cross-fading to locomotion over the stand-up fade.
+        [Test]
+        public void RiseHoldsTheCrouchIdleClipAndOnlyTheBridgeLeavesIt()
+        {
+            var state = StateFor(AnimatorStateSelector.Rise);
+            var clip = state.motion as AnimationClip;
+            Assert.IsNotNull(clip);
+            Assert.AreEqual("Crouch_Idle_Loop", clip.name);
+            Assert.IsTrue(clip.isLooping);
+            var crouchIdle = ((BlendTree)StateFor(AnimatorStateSelector.Crouch).motion).children.OrderBy(c => c.threshold).First().motion;
+            Assert.AreSame(crouchIdle, clip, "the same clip the crouch blend tree idles on");
+            Assert.IsEmpty(state.transitions, "Only the bridge may leave the rise state.");
+        }
+
+        [Test]
+        public void TheUpperBodyLayerStaysEmptyByDefaultSoItCannotOverrideTheCrouch()
+        {
+            var upper = _controller.layers.First(l => l.name == "UpperBody");
+            Assert.AreEqual("Empty", upper.stateMachine.defaultState.name);
+            Assert.IsNull(upper.stateMachine.defaultState.motion);
         }
 
         [Test]

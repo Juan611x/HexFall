@@ -15,6 +15,12 @@ namespace HexFall.Player.Locomotion
         public const string Hop = "Hop";
         public const string HopLand = "HopLand";
 
+        // The crouched hold of a respawn rise; beats every locomotion key while it lasts.
+        public const string Rise = "Rise";
+
+        // The key to show: the rise while the player is held crouched, otherwise the locomotion key.
+        public static string WhileRising(bool crouchedRise, string locomotionKey) => crouchedRise ? Rise : locomotionKey;
+
         private const float StandingPlanarSpeed = 0.5f;
         // Below this speed a hop landing still plays its land clip: the over climb throws the body forward,
         // so it is still sliding to a stop on landing even with the stick released. Kept under walk speed.

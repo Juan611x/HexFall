@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HexFall.Player;
+using HexFall.Player.Locomotion;
 using HexFall.Player.Server;
 using HexFall.Player.Spells;
 using Unity.Netcode;
@@ -26,6 +27,7 @@ namespace HexFall.Net
         private NetworkCombat _combat;
         private PlayerVitals _view;
         private NetworkPlayerControl _control;
+        private PlayerAnimatorBridge _animatorBridge;
         private MagicShield _shield;
         private HitFeedback _feedback;
         private bool _alive = true;
@@ -54,6 +56,7 @@ namespace HexFall.Net
             _combat = GetComponent<NetworkCombat>();
             _view = GetComponent<PlayerVitals>();
             _control = GetComponent<NetworkPlayerControl>();
+            _animatorBridge = GetComponent<PlayerAnimatorBridge>();
             _shield = GetComponentInChildren<MagicShield>(true);
             _feedback = GetComponent<HitFeedback>();
         }
@@ -80,6 +83,7 @@ namespace HexFall.Net
             var wasRising = _rising;
             _rising = false;
             if (_control != null) _control.SetLife(true, false);
+            if (_animatorBridge != null) _animatorBridge.SetRising(false);
             ShowBody(true);
             if (wasRising) RisingChanged?.Invoke(false);
         }
@@ -112,6 +116,8 @@ namespace HexFall.Net
             {
                 if (_control != null) _control.SetLife(_alive, _rising);
                 if (aliveChanged) ShowBody(_alive);
+                // Every copy shows the rise, remote ones included (their bridge keeps running on mirrored state).
+                if (risingChanged && _animatorBridge != null) _animatorBridge.SetRising(_rising);
                 if (risingChanged) RisingChanged?.Invoke(_rising);
             }
             if (state.Guarding && !_guarding && IsClient && !IsOwner && _shield != null && _combat != null)
