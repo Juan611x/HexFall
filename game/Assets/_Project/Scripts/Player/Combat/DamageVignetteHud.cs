@@ -44,7 +44,10 @@ namespace HexFall.Player
         private void OnEnable()
         {
             _vignette = new DamageVignette(lifetimeSeconds);
-            if (vignetteMaterial != null) _material = new Material(vignetteMaterial) { hideFlags = HideFlags.DontSave };
+            if (vignetteMaterial != null && vignetteMaterial.shader != null)
+                _material = new Material(vignetteMaterial) { hideFlags = HideFlags.DontSave };
+            else
+                Debug.LogWarning("DamageVignetteHud: the vignette material (or its shader) is missing, so the damage vignette stays hidden.", this);
             var image = Graphic;
             image.raycastTarget = false;
             if (_material != null) image.material = _material;
@@ -99,9 +102,10 @@ namespace HexFall.Player
             _vignette.Step(deltaTime);
 
             var image = Graphic;
-            var active = _vignette.Active;
+            // Without our material the image would draw as an opaque white quad, so it never shows.
+            var active = _vignette.Active && _material != null;
             if (image.enabled != active) image.enabled = active;
-            if (!active || _material == null) return;
+            if (!active) return;
 
             var rect = ((RectTransform)transform).rect;
             _material.SetFloat("_Intensity", _vignette.Intensity);

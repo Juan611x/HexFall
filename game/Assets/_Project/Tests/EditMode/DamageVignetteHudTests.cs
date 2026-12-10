@@ -359,6 +359,25 @@ namespace HexFall.UI.Tests
             Assert.Greater(hitSide, otherSide, "a hit from the right inks the right edge more");
         }
 
+        // --- Missing material ---
+
+        [Test]
+        public void Without_a_material_the_vignette_stays_hidden_and_a_hit_does_not_throw()
+        {
+            Set("vignetteMaterial", null);
+            UnityEngine.TestTools.LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("DamageVignetteHud"));
+            Enable();
+
+            Assert.DoesNotThrow(() =>
+            {
+                Hit(100, Viewer + Vector3.forward * 10f);
+                _hud.Tick(0f, Viewer, Vector3.forward);
+                _hud.Tick(0.1f, Viewer, Vector3.forward);
+            });
+
+            Assert.IsFalse(_hud.Graphic.enabled, "no material: never draw the default white quad");
+        }
+
         // --- Prefab ---
 
         [Test]
