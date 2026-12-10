@@ -5,6 +5,7 @@
         "Unity.InputSystem",
         "Unity.Cinemachine",
         "Unity.Animation.Rigging",
+        "UnityEngine.UI",
         "HexFall.UI",
         "HexFall.Surfaces",
         "HexFall.World"
