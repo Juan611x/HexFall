@@ -16,6 +16,7 @@ using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 #endif
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -244,7 +245,11 @@ namespace HexFall.Net.Tests
             Assert.IsTrue(hits[0].Outcome.Eliminated);
             Assert.AreEqual(0, vitals.State.Health);
             Assert.IsFalse(vitals.State.Alive, "alive is replicated as false");
-            Assert.IsFalse(target.GetComponent<PlayerInputReader>().enabled, "a dead owner stops reading input");
+            // A dead owner is look-only: the reader stays on so the camera can orbit the body, but every other action is off.
+            var input = target.GetComponent<PlayerInput>();
+            Assert.IsTrue(input.enabled, "the look chain stays alive for the dead owner");
+            foreach (var action in input.currentActionMap.actions)
+                Assert.AreEqual(action.name == "Look", action.enabled, $"a dead owner keeps only the Look action ({action.name})");
 
             LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("refused by the server"));
             var refused = new List<CastRejection>();
