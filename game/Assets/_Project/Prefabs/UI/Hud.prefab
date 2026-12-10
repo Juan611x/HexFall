@@ -91,7 +91,7 @@ MonoBehaviour:
   directionalWeight: 0.6
   noiseScale: 3.5
   edgeSoftness: 0.08
-  opacity: 0.5
+  opacity: 0.45
   inkColor: {r: 0.231, g: 0.039, b: 0.071, a: 1}
   glowColor: {r: 0.882, g: 0.114, b: 0.282, a: 1}
   vignetteMaterial: {fileID: 2100000, guid: 5a1c7e93b0d44f26a8e3c91d7b2f6054, type: 2}

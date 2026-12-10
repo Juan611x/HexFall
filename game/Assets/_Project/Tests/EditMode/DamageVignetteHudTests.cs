@@ -237,7 +237,7 @@ namespace HexFall.UI.Tests
             Assert.IsNotNull(material);
             Assert.AreEqual(ShaderName, material.shader.name);
             Assert.AreEqual(0f, material.GetFloat("_Intensity"), 0f, "idle by default");
-            Assert.AreEqual(0.5f, material.GetFloat("_Opacity"), 0.001f);
+            Assert.AreEqual(0.45f, material.GetFloat("_Opacity"), 0.001f);
         }
 
         private static Texture2D Render(float intensity, float dirWeight = 0f, float dirAngle = 0f, float opacity = -1f)
@@ -303,9 +303,9 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void The_opacity_defaults_to_half_and_reaches_the_material()
+        public void The_opacity_default_reaches_the_material()
         {
-            Assert.AreEqual(0.5f, (float)Get("opacity"), 0.001f);
+            Assert.AreEqual(0.45f, (float)Get("opacity"), 0.001f);
             Set("opacity", 0.3f);
             Enable();
 
@@ -323,7 +323,7 @@ namespace HexFall.UI.Tests
             Object.DestroyImmediate(texture);
 
             Assert.AreEqual(0f, centre, 0.001f, "the middle of the screen is never inked");
-            Assert.Greater(corner, 0.15f, "half the old 0.3 threshold: the default opacity is 0.5");
+            Assert.Greater(corner, 0.15f, "half the old 0.3 threshold: the default opacity is 0.45");
             Assert.Greater(side, 0.15f);
         }
 
@@ -385,7 +385,7 @@ namespace HexFall.UI.Tests
             Assert.IsNotNull(material, "vignette material");
             Assert.AreEqual(ShaderName, material.shader.name);
             Assert.AreEqual(0.6f, serialized.FindProperty("lifetimeSeconds").floatValue, 0.001f);
-            Assert.AreEqual(0.5f, serialized.FindProperty("opacity").floatValue, 0.001f);
+            Assert.AreEqual(0.45f, serialized.FindProperty("opacity").floatValue, 0.001f);
         }
     }
 }

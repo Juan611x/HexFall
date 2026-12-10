@@ -18,7 +18,7 @@ Shader "HexFall/UI/DamageVignette"
         _EdgeSoftness ("Edge softness", Range(0.005, 0.5)) = 0.08
         _Aspect ("Screen width / height", Float) = 1.7778
         _Seed ("Noise seed", Float) = 0
-        _Opacity ("Opacity (final alpha multiplier)", Range(0, 1)) = 0.5
+        _Opacity ("Opacity (final alpha multiplier)", Range(0, 1)) = 0.45
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
