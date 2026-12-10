@@ -16,6 +16,7 @@ using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 #endif
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -169,6 +170,75 @@ namespace HexFall.Net.Tests
         }
 
         [UnityTest]
+        public IEnumerator The_owner_of_a_struck_wizard_gets_one_local_damage_signal_with_the_attackers_position()
+        {
+            yield return StartHost(7810, withFloor: true);
+            // The struck wizard is the host's own player object, as in the real game; the attacker is a second wizard.
+            var attacker = SpawnWizard(_host.transform.position + HostForward * 10f);
+            var direction = (_host.transform.position + Vector3.up - (attacker.transform.position + Vector3.up * 1.3f)).normalized;
+            var vitals = _host.GetComponent<NetworkVitals>();
+            var shown = 0;
+            vitals.HitShown += (grade, damage) => shown++;
+            var received = new List<LocalDamage>();
+            Action<LocalDamage> listener = received.Add;
+            LocalDamageFeed.Received += listener;
+            try
+            {
+                Assert.IsTrue(vitals.IsLocalPlayer, "the host's wizard is its local player object");
+
+                Assert.AreEqual(CastRejection.None, attacker.ReceiveCast(new CastRequestMsg
+                {
+                    CastId = 1,
+                    Spell = _registry.BaseId.Value,
+                    Origin = attacker.transform.position + Vector3.up * 1.3f,
+                    Direction = PackedDirection.From(direction),
+                }));
+                yield return WaitFor(() => shown > 0);
+                yield return null;
+
+                Assert.AreEqual(1, received.Count, "a host is server and client at once: still one signal per hit");
+                Assert.AreEqual(_registry.Base.Damage, received[0].Taken);
+                Assert.AreEqual(ParryGrade.None, received[0].Grade);
+                Assert.AreEqual(100, received[0].MaxHealth);
+                Assert.Less(Vector3.Distance(attacker.transform.position, received[0].Origin), 0.5f, "the attacker's position");
+            }
+            finally
+            {
+                LocalDamageFeed.Received -= listener;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator A_server_owned_wizard_that_is_not_the_local_player_gives_no_local_damage_signal()
+        {
+            yield return StartHost(7811);
+            var target = SpawnWizard(HostMuzzle + HostForward * 20f);
+            GiveHurtbox(target, HostMuzzle + HostForward * 6f, HostForward);
+            var vitals = target.GetComponent<NetworkVitals>();
+            var shown = 0;
+            vitals.HitShown += (grade, damage) => shown++;
+            var received = new List<LocalDamage>();
+            Action<LocalDamage> listener = received.Add;
+            LocalDamageFeed.Received += listener;
+            try
+            {
+                Assert.IsTrue(vitals.IsOwner, "on the host the server-owned wizard reads as owned");
+                Assert.IsFalse(vitals.IsLocalPlayer, "but it is not the host's player object");
+
+                Assert.AreEqual(CastRejection.None, _host.ReceiveCast(HostRequest(1)));
+                yield return WaitFor(() => shown > 0);
+                yield return null;
+
+                Assert.AreEqual(1, shown, "the hit itself still lands and is shown");
+                Assert.AreEqual(0, received.Count, "only the local player's own hits are felt");
+            }
+            finally
+            {
+                LocalDamageFeed.Received -= listener;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator A_parried_hit_is_graded_and_absorbed_and_the_guard_replicates()
         {
             yield return StartHost(7802);
@@ -212,7 +282,11 @@ namespace HexFall.Net.Tests
             Assert.IsTrue(hits[0].Outcome.Eliminated);
             Assert.AreEqual(0, vitals.State.Health);
             Assert.IsFalse(vitals.State.Alive, "alive is replicated as false");
-            Assert.IsFalse(target.GetComponent<PlayerInputReader>().enabled, "a dead owner stops reading input");
+            // A dead owner is look-only: the reader stays on so the camera can orbit the body, but every other action is off.
+            var input = target.GetComponent<PlayerInput>();
+            Assert.IsTrue(input.enabled, "the look chain stays alive for the dead owner");
+            foreach (var action in input.currentActionMap.actions)
+                Assert.AreEqual(action.name == "Look", action.enabled, $"a dead owner keeps only the Look action ({action.name})");
 
             LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("refused by the server"));
             var refused = new List<CastRejection>();
