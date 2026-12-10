@@ -28,6 +28,7 @@ namespace HexFall.Net
         private PlayerVitals _view;
         private NetworkPlayerControl _control;
         private PlayerAnimatorBridge _animatorBridge;
+        private ActionAnimatorBridge _actionBridge;
         private MagicShield _shield;
         private HitFeedback _feedback;
         private bool _alive = true;
@@ -55,6 +56,7 @@ namespace HexFall.Net
             _view = GetComponent<PlayerVitals>();
             _control = GetComponent<NetworkPlayerControl>();
             _animatorBridge = GetComponent<PlayerAnimatorBridge>();
+            _actionBridge = GetComponent<ActionAnimatorBridge>();
             _shield = GetComponentInChildren<MagicShield>(true);
             _feedback = GetComponent<HitFeedback>();
         }
@@ -83,6 +85,7 @@ namespace HexFall.Net
             if (_control != null) _control.SetLife(true, false);
             if (_animatorBridge != null) _animatorBridge.SetRising(false);
             if (_animatorBridge != null) _animatorBridge.SetDead(false);
+            if (_actionBridge != null) _actionBridge.SetDead(false);
             SetHittable(true);
             if (wasRising) RisingChanged?.Invoke(false);
         }
@@ -114,7 +117,11 @@ namespace HexFall.Net
             if (aliveChanged || risingChanged)
             {
                 if (_control != null) _control.SetLife(_alive, _rising);
-                if (aliveChanged) SetHittable(_alive);
+                if (aliveChanged)
+                {
+                    SetHittable(_alive);
+                    if (_actionBridge != null) _actionBridge.SetDead(!_alive);
+                }
                 if (_animatorBridge != null)
                 {
                     // Every copy shows the death and the rise, remote ones included (their bridge keeps running on
