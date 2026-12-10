@@ -16,17 +16,21 @@ namespace HexFall.Player
         [SerializeField] private float distance = 3f;
         [Tooltip("Seconds the circle stays open before it closes by itself.")]
         [SerializeField] private float holdSeconds = 2f;
+        [Tooltip("Layers the circle snaps to; everything except Ignore Raycast and the player by default.")]
+        [SerializeField] private LayerMask groundLayers = ~((1 << 2) | (1 << 8));
         [SerializeField] private InputAction spawn = new InputAction("SpawnRespawnCircle", InputActionType.Button, DefaultBinding);
 
         public RespawnCircleVfx Prefab => prefab;
         public Transform Anchor => anchor;
+        public LayerMask GroundLayers => groundLayers;
 
-        internal void Configure(RespawnCircleVfx newPrefab, Transform newAnchor, float newDistance, float newHoldSeconds)
+        internal void Configure(RespawnCircleVfx newPrefab, Transform newAnchor, float newDistance, float newHoldSeconds, LayerMask? newGroundLayers = null)
         {
             prefab = newPrefab;
             anchor = newAnchor;
             distance = newDistance;
             holdSeconds = newHoldSeconds;
+            if (newGroundLayers.HasValue) groundLayers = newGroundLayers.Value;
         }
 
         private void OnEnable()
@@ -51,7 +55,7 @@ namespace HexFall.Player
             var facing = Vector3.ProjectOnPlane(origin.forward, Vector3.up);
             if (facing.sqrMagnitude < 1e-4f) facing = Vector3.forward;
             var point = origin.position + facing.normalized * distance;
-            if (Physics.Raycast(point + Vector3.up * 2f, Vector3.down, out var hit, 10f, ~0, QueryTriggerInteraction.Ignore))
+            if (Physics.Raycast(point + Vector3.up * 2f, Vector3.down, out var hit, 10f, groundLayers, QueryTriggerInteraction.Ignore))
                 point.y = hit.point.y;
             else
                 point.y = origin.position.y;
