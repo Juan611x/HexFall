@@ -12,7 +12,7 @@ Generates the glowing rune ring textures used by the rune circle shader (`SG_Run
 ```sh
 python -m venv .venv && .venv/Scripts/pip install -r art/vfx/rune_circles/requirements.txt
 .venv/Scripts/python art/vfx/rune_circles/generate_rune_circle.py game/Assets/_Project/VFX/RuneCircles/Textures/T_RuneCircle_Teleport.png --seed 7 --core f3e8ff --glow 9333ea --size 512 --fit 0.86
-.venv/Scripts/python art/vfx/rune_circles/generate_rune_circle.py game/Assets/_Project/VFX/RuneCircles/Textures/T_RuneCircle_Respawn.png --seed 11 --core ffffff --glow e2e8f0 --size 512
+.venv/Scripts/python art/vfx/rune_circles/generate_rune_circle.py game/Assets/_Project/VFX/RuneCircles/Textures/T_RuneCircle_Respawn.png --seed 11 --core ffffff --glow e2e8f0 --size 512 --fit 0.86
 ```
 
 Unity keeps its import settings (`.meta`), so regenerating over the same path keeps the material references.

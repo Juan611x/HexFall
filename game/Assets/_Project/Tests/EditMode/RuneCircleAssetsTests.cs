@@ -95,6 +95,7 @@ namespace HexFall.UI.Tests
         // The third-party orange texture is black on its outermost row/column only; the generated one is black within 4px.
         [TestCase("M_RuneCircle_Launch", 1)]
         [TestCase("M_RuneCircle_Teleport", 4)]
+        [TestCase("M_RuneCircle_Respawn", 4)]
         public void CircleTexturesAreBlackAtTheirEdges(string materialName, int border)
         {
             var texture = TextureOf(LoadMaterial(materialName), "_MainTextura");
