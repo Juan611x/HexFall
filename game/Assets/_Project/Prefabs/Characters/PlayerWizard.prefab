@@ -31173,6 +31173,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3475984269446417221}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1058096685684961339}
   m_SourcePrefab: {fileID: 100100000, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
 --- !u!1 &164397724255835422 stripped
 GameObject:
@@ -31407,6 +31410,8 @@ MonoBehaviour:
   crossFadeSeconds: 0.15
   landingFadeSeconds: 0.1
   hardLandingSpeed: 9
+  riseHoldSeconds: 0.5
+  standUpFadeSeconds: 0.9
   stateMappings:
   - key: Locomotion
     stateName: Idle Walk Run Blend
@@ -31641,6 +31646,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.WizardSuit
   _color: 0
+--- !u!114 &1058096685684961339
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 164397724255835422}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b581b1867bf8ab8428d8055f71da5cfa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Net::HexFall.Net.RespawnCircleSpawner
+  ShowTopMostFoldoutHeaderGroup: 1
+  circlePrefab: {fileID: 8383858290879214433, guid: 45f523f8d28c3cf4f821bbb095ecb18a, type: 3}
+  groundLayers:
+    serializedVersion: 2
+    m_Bits: 4294967035
 --- !u!4 &614423777977665907 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8786601893355691716, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
