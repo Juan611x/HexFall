@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using HexFall.World.RuneCircles;
 using NUnit.Framework;
@@ -10,12 +11,15 @@ namespace HexFall.Net.Tests
     // can never leave it behind.
     public class RespawnCircleRemovalTests
     {
+        // Upper bound for any wait; the circle needs about 2 s in total, so a pass never waits this long.
+        private const float Timeout = 10f;
+
         private GameObject _go;
 
         [TearDown]
         public void TearDown()
         {
-            if (_go != null) Object.Destroy(_go);
+            if (_go != null) UnityEngine.Object.Destroy(_go);
         }
 
         private RespawnCircleVfx NewWithParticles()
@@ -31,19 +35,27 @@ namespace HexFall.Net.Tests
             return _go.AddComponent<RespawnCircleVfx>();
         }
 
+        // Waits until the condition holds, failing after a generous timeout instead of guessing a fixed delay.
+        private static IEnumerator WaitUntil(Func<bool> condition, string what)
+        {
+            var deadline = Time.realtimeSinceStartup + Timeout;
+            while (!condition())
+            {
+                if (Time.realtimeSinceStartup > deadline) Assert.Fail($"Timed out waiting for {what}.");
+                yield return null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator IsRemovedEvenWhenTheWholeObjectIsDeactivatedAfterClosing()
         {
             var vfx = NewWithParticles();
             vfx.Open();
-            yield return new WaitForSeconds(0.7f);
-            Assert.AreEqual(RespawnCirclePhase.Open, vfx.Phase);
+            yield return WaitUntil(() => vfx.Phase == RespawnCirclePhase.Open, "the circle to open");
             vfx.Close();
-            yield return new WaitForSeconds(0.6f);
-            Assert.AreEqual(RespawnCirclePhase.Done, vfx.Phase);
+            yield return WaitUntil(() => vfx.Phase == RespawnCirclePhase.Done, "the shrink to end");
             _go.SetActive(false);
-            yield return new WaitForSeconds(0.6f);
-            Assert.IsTrue(_go == null, "The engine timer removes the circle without any Tick.");
+            yield return WaitUntil(() => _go == null, "the engine timer to remove the circle without any Tick");
         }
 
         [UnityTest]
@@ -51,13 +63,11 @@ namespace HexFall.Net.Tests
         {
             var vfx = NewWithParticles();
             vfx.Open();
-            yield return new WaitForSeconds(0.7f);
+            yield return WaitUntil(() => vfx.Phase == RespawnCirclePhase.Open, "the circle to open");
             vfx.Close();
-            yield return new WaitForSeconds(0.6f);
-            Assert.AreEqual(RespawnCirclePhase.Done, vfx.Phase);
+            yield return WaitUntil(() => vfx.Phase == RespawnCirclePhase.Done, "the shrink to end");
             vfx.enabled = false;
-            yield return new WaitForSeconds(0.6f);
-            Assert.IsTrue(_go == null);
+            yield return WaitUntil(() => _go == null, "the engine timer to remove the circle");
         }
     }
 }
