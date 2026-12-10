@@ -154,7 +154,7 @@ namespace HexFall.Net
             if (_feedback != null) _feedback.Show(hit, damage);
             // Only the human playing this wizard feels the hit. IsOwner is also true on the host for any server-owned
             // object (a bot), so it must be the local player object.
-            if (IsLocalPlayer)LocalDamageFeed.Report(new LocalDamage(damage, grade, LocalDamage.OriginOf(hit), State.MaxHealth));
+            if (IsLocalPlayer) LocalDamageFeed.Report(new LocalDamage(damage, grade, LocalDamage.OriginOf(hit), State.MaxHealth));
             HitShown?.Invoke(grade, damage);
         }
     }
