@@ -193,6 +193,113 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void Dying_cross_fades_into_the_Death_state()
+        {
+            _bridge.SetDead(true);
+
+            Assert.AreEqual(1, _fader.Fades.Count);
+            Assert.AreEqual(Hash("Death"), _fader.Fades[0].Hash);
+            Assert.AreEqual(CrossFade, _fader.Fades[0].Seconds, 1e-6f);
+        }
+
+        [Test]
+        public void Locomotion_changes_are_not_shown_while_dead()
+        {
+            _bridge.SetDead(true);
+            _fader.Fades.Clear();
+
+            _machine.Mirror(Snapshot(LocomotionStateId.Fall));
+
+            Assert.IsEmpty(_fader.Fades);
+        }
+
+        [Test]
+        public void The_climb_over_hop_is_not_faded_to_while_dead()
+        {
+            _machine.Mirror(Snapshot(LocomotionStateId.Climb, climbOverPhase: true));
+            _bridge.SetDead(true);
+            _fader.Fades.Clear();
+
+            _bridge.ApplyClimbOverFade(_machine);
+
+            Assert.IsEmpty(_fader.Fades);
+        }
+
+        [Test]
+        public void Dying_twice_fades_to_Death_once()
+        {
+            _bridge.SetDead(true);
+            _bridge.SetDead(true);
+
+            Assert.AreEqual(1, _fader.Fades.Count);
+        }
+
+        [Test]
+        public void A_rise_that_starts_while_dead_fades_to_Rise()
+        {
+            _bridge.SetDead(true);
+            _fader.Fades.Clear();
+
+            _bridge.SetRising(true);
+
+            Assert.AreEqual(1, _fader.Fades.Count);
+            Assert.AreEqual(Hash("Rise"), _fader.Fades[0].Hash);
+        }
+
+        [Test]
+        public void Leaving_death_during_the_rise_adds_no_fade()
+        {
+            _bridge.SetDead(true);
+            _bridge.SetRising(true);
+            _fader.Fades.Clear();
+
+            _bridge.SetDead(false);
+
+            Assert.IsEmpty(_fader.Fades);
+            Assert.IsTrue(_bridge.Rising);
+        }
+
+        [Test]
+        public void Leaving_death_without_a_rise_shows_the_current_locomotion_state()
+        {
+            _bridge.SetDead(true);
+            _machine.Mirror(Snapshot(LocomotionStateId.Crouch));
+            _fader.Fades.Clear();
+
+            _bridge.SetDead(false);
+
+            Assert.AreEqual(1, _fader.Fades.Count);
+            Assert.AreEqual(Hash("Crouch"), _fader.Fades[0].Hash);
+            Assert.AreEqual(CrossFade, _fader.Fades[0].Seconds, 1e-6f);
+        }
+
+        [Test]
+        public void A_rise_cut_short_by_death_does_not_stand_the_body_back_up()
+        {
+            _bridge.SetRising(true);
+            _bridge.SetDead(true);
+            _fader.Fades.Clear();
+
+            _bridge.SetRising(false);
+            _bridge.AdvanceRise(RiseAnimation.DefaultHoldSeconds + 0.01f);
+
+            Assert.IsEmpty(_fader.Fades);
+        }
+
+        [Test]
+        public void Locomotion_changes_are_shown_again_once_alive()
+        {
+            _bridge.SetDead(true);
+            _bridge.SetDead(false);
+            _fader.Fades.Clear();
+
+            _machine.Mirror(Snapshot(LocomotionStateId.Slide));
+
+            Assert.AreEqual(1, _fader.Fades.Count);
+            Assert.AreEqual(Hash("Slide"), _fader.Fades[0].Hash);
+        }
+
+        [Test]
         public void Tunables_longer_than_the_window_are_fitted_so_the_fade_used_is_the_fitted_one()
         {
             _bridge.ConfigureRise(5f, 5f);

@@ -52,6 +52,7 @@ namespace HexFall.Player
         private int _windUpHash;
         private float _windUpHold;
         private bool _holdingWindUp;
+        private bool _dead;
 
         private void Awake()
         {
@@ -148,9 +149,23 @@ namespace HexFall.Player
             return false;
         }
 
+        // Dead: the layer fades to Empty once and stays there, so an action in flight cannot override the death pose.
+        // Action changes that arrive while dead do not play; after the revive the next change plays as usual.
+        public void SetDead(bool dead)
+        {
+            if (_dead == dead) return;
+            _dead = dead;
+            if (!dead || _upperBodyLayer < 0) return;
+            _holdingWindUp = false;
+            _windUpHash = 0;
+            SetChargeSpeed(1f);
+            var empty = StateNameFor(ActionStateId.Ready);
+            if (empty != null) _animator.CrossFadeInFixedTime(Animator.StringToHash(empty), crossFadeSeconds, _upperBodyLayer);
+        }
+
         private void OnStateChanged(ActionStateId from, ActionStateId to)
         {
-            if (_upperBodyLayer < 0) return;
+            if (_upperBodyLayer < 0 || _dead) return;
             _holdingWindUp = false;
             _windUpHash = 0;
             SetChargeSpeed(1f);

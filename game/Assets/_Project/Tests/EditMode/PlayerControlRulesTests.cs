@@ -84,7 +84,7 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void A_dead_owner_stops_reading_input_and_moving_but_keeps_its_camera_hud_and_cursor_release()
+        public void A_dead_owner_stops_reading_input_and_moving_but_keeps_its_camera_and_hud()
         {
             var dead = PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: false);
 
@@ -93,7 +93,6 @@ namespace HexFall.UI.Tests
             Assert.IsTrue(dead.DrivesCamera, "the owner still watches the match");
             Assert.IsTrue(dead.RunsOwnerSystems, "the HUD keeps showing its vitals");
             Assert.IsFalse(dead.MirrorsNetworkState, "its own publish is not mirrored back");
-            Assert.IsTrue(PlayerControlRules.ReleasesCursor(hadControl: true, next: dead));
 
             var alive = PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: true);
             Assert.IsTrue(alive.ReadsInput, "a respawn gives control back");
@@ -121,11 +120,59 @@ namespace HexFall.UI.Tests
             Assert.IsTrue(rising.DrivesCamera);
             Assert.IsTrue(rising.RunsOwnerSystems);
             Assert.IsFalse(rising.MirrorsNetworkState);
-            Assert.IsTrue(PlayerControlRules.ReleasesCursor(hadControl: true, next: rising));
 
             var done = PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: true, rising: false);
             Assert.IsTrue(done.ReadsInput, "control returns when the window ends");
             Assert.IsTrue(done.SimulatesMotor);
+        }
+
+        [Test]
+        public void A_dead_or_rising_owner_still_looks_around_and_keeps_the_cursor_locked()
+        {
+            var dead = PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: false);
+            var rising = PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: true, rising: true);
+
+            foreach (var control in new[] { dead, rising })
+            {
+                Assert.IsTrue(control.Looks, "the camera orbits the body");
+                Assert.IsFalse(control.ReadsInput, "but nothing else is read");
+                Assert.IsFalse(PlayerControlRules.ReleasesCursor(hadControl: true, next: control));
+            }
+        }
+
+        [Test]
+        public void Full_control_looks_and_a_passive_copy_does_not()
+        {
+            Assert.IsTrue(PlayerControlRules.Resolve(isSpawned: true, isOwner: true).Looks);
+            Assert.IsTrue(PlayerControlRules.Resolve(isSpawned: false, isOwner: false).Looks);
+            Assert.IsFalse(PlayerControlRules.Resolve(isSpawned: true, isOwner: false).Looks);
+            Assert.IsFalse(PlayerControlRules.Resolve(isSpawned: true, isOwner: false, alive: false).Looks);
+        }
+
+        [Test]
+        public void Dying_or_rising_keeps_the_cursor_and_losing_the_owner_releases_it()
+        {
+            var dead = PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: false);
+            var rising = PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: true, rising: true);
+            var passive = PlayerControlRules.Resolve(isSpawned: true, isOwner: false, alive: false);
+
+            Assert.IsFalse(PlayerControlRules.ReleasesCursor(hadControl: true, next: rising), "dead to rising");
+            Assert.IsFalse(PlayerControlRules.ReleasesCursor(hadControl: true, next: dead));
+            Assert.IsTrue(PlayerControlRules.ReleasesCursor(hadControl: true, next: passive), "ownership lost while dead");
+        }
+
+        [Test]
+        public void Only_the_look_action_passes_while_the_owner_only_looks()
+        {
+            var dead = PlayerControlRules.Resolve(isSpawned: true, isOwner: true, alive: false);
+            var alive = PlayerControlRules.Resolve(isSpawned: true, isOwner: true);
+
+            Assert.IsTrue(PlayerControlRules.AllowsAction(dead, "Look"));
+            foreach (var name in new[] { "Move", "Jump", "Sprint", "Attack", "Parry", "Crouch", "Interact", "Scoreboard" })
+            {
+                Assert.IsFalse(PlayerControlRules.AllowsAction(dead, name), name);
+                Assert.IsTrue(PlayerControlRules.AllowsAction(alive, name), name);
+            }
         }
 
         [Test]

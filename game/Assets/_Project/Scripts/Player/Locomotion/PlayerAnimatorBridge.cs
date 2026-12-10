@@ -56,6 +56,7 @@ namespace HexFall.Player.Locomotion
             new StateMapping(AnimatorStateSelector.Hop, "Hop"),
             new StateMapping(AnimatorStateSelector.HopLand, "HopLand"),
             new StateMapping(AnimatorStateSelector.Rise, "Rise"),
+            new StateMapping(AnimatorStateSelector.Death, "Death"),
         };
 
         private sealed class AnimatorFader : ICrossFader
@@ -76,6 +77,7 @@ namespace HexFall.Player.Locomotion
         // Remembers the hop fade shown during the over phase of a climb over.
         private readonly ClimbOverFade _overFade = new ClimbOverFade();
         private RiseAnimation _rise;
+        private bool _dead;
 
         // True while the player rises from its respawn circle (see SetRising).
         public bool Rising => _rise != null && _rise.Active;
@@ -114,6 +116,23 @@ namespace HexFall.Player.Locomotion
             if (wasActive && !rising && cue == RiseCue.None) ReconcileLocomotion();
         }
 
+        // The server's dead flag for this copy, fed by NetworkVitals. Dying cross-fades to the one-shot Death state, which
+        // holds its last frame; while dead, locomotion changes and the climb-over fade are not shown. Coming back alive
+        // hands over to the rise when one is active (revive always starts one), otherwise to the current locomotion state.
+        public void SetDead(bool dead)
+        {
+            if (_dead == dead) return;
+            _dead = dead;
+            if (dead)
+            {
+                CrossFadeTo(AnimatorStateSelector.Death, crossFadeSeconds);
+                return;
+            }
+            if (Rising) return;
+            _standingKey = CurrentStateKey();
+            CrossFadeTo(_standingKey, crossFadeSeconds);
+        }
+
         private void OnValidate()
         {
             riseHoldSeconds = Mathf.Max(0f, riseHoldSeconds);
@@ -123,6 +142,8 @@ namespace HexFall.Player.Locomotion
         private void ApplyCue(RiseCue cue)
         {
             if (cue == RiseCue.None) return;
+            // A rise cut short by death must not stand the body back up over the death pose.
+            if (_dead && cue != RiseCue.Crouch) return;
             if (cue == RiseCue.Crouch)
             {
                 CrossFadeTo(AnimatorStateSelector.WhileRising(true, AnimatorStateSelector.Locomotion), crossFadeSeconds);
@@ -136,6 +157,7 @@ namespace HexFall.Player.Locomotion
         // Fades to the current locomotion state when it differs from the one the stand-up faded to.
         private void ReconcileLocomotion()
         {
+            if (_dead) return;
             var key = CurrentStateKey();
             if (key == _standingKey) return;
             _standingKey = key;
@@ -198,7 +220,7 @@ namespace HexFall.Player.Locomotion
         // The climb clip ends before the over phase: hop over instead of holding the last climb frame.
         internal void ApplyClimbOverFade(LocomotionMachine machine)
         {
-            if (Rising || !_overFade.ShouldFadeNow(machine.Current, machine.Context.ClimbOverPhase)) return;
+            if (_dead || Rising || !_overFade.ShouldFadeNow(machine.Current, machine.Context.ClimbOverPhase)) return;
             var overState = StateNameFor(AnimatorStateSelector.ForClimb(true));
             if (overState != null) Fade(overState, crossFadeSeconds);
         }
@@ -241,7 +263,7 @@ namespace HexFall.Player.Locomotion
 
         private void OnStateChanged(LocomotionStateId from, LocomotionStateId to)
         {
-            if (Rising) return;
+            if (_dead || Rising) return;
             if (_overFade.SkipsStateFade(from, to)) return;
 
             var context = _subscribed.Context;

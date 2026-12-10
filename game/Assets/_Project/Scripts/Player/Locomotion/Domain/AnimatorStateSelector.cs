@@ -18,6 +18,9 @@ namespace HexFall.Player.Locomotion
         // The crouched hold of a respawn rise; beats every locomotion key while it lasts.
         public const string Rise = "Rise";
 
+        // The one-shot death pose; the body holds its last frame until the respawn.
+        public const string Death = "Death";
+
         // The key to show: the rise while the player is held crouched, otherwise the locomotion key.
         public static string WhileRising(bool crouchedRise, string locomotionKey) => crouchedRise ? Rise : locomotionKey;
 
