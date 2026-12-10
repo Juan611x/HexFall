@@ -55,7 +55,7 @@ namespace HexFall.UI.Tests
             Assert.IsNotNull(shader);
             Assert.IsTrue(shader.isSupported);
             Assert.IsFalse(ShaderUtil.ShaderHasError(shader));
-            foreach (var property in new[] { "_Radius", "_Thickness", "_HalfSpan", "_FadeStart", "_GlowWidth", "_GlowStrength", "_CoreColor", "_GlowColor", "_Size" })
+            foreach (var property in new[] { "_Radius", "_Thickness", "_HalfSpan", "_FadeStart", "_GlowWidth", "_GlowStrength", "_ThornHeight", "_ThornHalfWidth", "_CoreColor", "_GlowColor", "_Size" })
                 Assert.GreaterOrEqual(shader.FindPropertyIndex(property), 0, property);
         }
 

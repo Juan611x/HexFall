@@ -3,8 +3,8 @@
 The glowing circumference of the indicator is NOT an image: a UI shader draws it so its radius can change without
 stretching or pixelating the line. This script draws the two small sprites that sit on top of it:
 
-  * T_DamageTip.png   - the rounded triangle at the tip (hairline inner triangle and a dot), pointing up, with its
-                        base centre at the bottom third of the image (that point is the sprite pivot).
+  * T_DamageTip.png   - the hairline inner thorn and a dot, pointing up, with the arc line at the bottom third of
+                        the image (that point is the sprite pivot). The outer thorn stroke is drawn by the shader.
   * T_DamageRunes.png - a row of small rune glyphs, one per cell, each glyph upright.
 
 Same recipe as art/vfx/rune_circles/generate_rune_circle.py: supersampled strokes, a near-white core over a wide
@@ -22,7 +22,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 SS = 4  # supersampling factor
 
 TIP_SIZE = 96
-TIP_BASE_Y = 72  # base centre of the tip, in pixels from the top (pivot = 72 / 96 from the top = 0.25 from the bottom)
+TIP_BASE_Y = 72  # the arc line under the tip, in pixels from the top (pivot = 72 / 96 from the top = 0.25 from the bottom)
 CELL = 96  # one rune cell is square
 GLYPH_HEIGHT = 40  # height of a rune glyph inside its cell; the rest is room for the bloom
 
@@ -50,39 +50,32 @@ def rune(draw, cx, cy, height, rng, width):
         draw.line([place(pts[a]), place(pts[b])], fill=255, width=width)
 
 
-def rounded_triangle(cx, base_y, apex_y, half_width, radius):
-    """Outline points of an upward triangle (base at base_y, apex at apex_y) with rounded corners."""
-    corners = [(cx - half_width, base_y), (cx, apex_y), (cx + half_width, base_y)]
+def thorn(cx, base_y, height, half_width, lift=0.0):
+    """Points of a thorn rising from a straight baseline: y = lift + height * (1 - |x|)^2.2 over +-half_width.
+
+    The sides are concave and meet the baseline tangentially, like the thorn the arc shader grows out of the line.
+    """
     pts = []
-    for i in range(3):
-        p0, p1, p2 = corners[i - 1], corners[i], corners[(i + 1) % 3]
-        v0 = (p0[0] - p1[0], p0[1] - p1[1])
-        v2 = (p2[0] - p1[0], p2[1] - p1[1])
-        l0, l2 = math.hypot(*v0), math.hypot(*v2)
-        a = (p1[0] + v0[0] / l0 * radius, p1[1] + v0[1] / l0 * radius)
-        b = (p1[0] + v2[0] / l2 * radius, p1[1] + v2[1] / l2 * radius)
-        for k in range(9):  # quadratic bezier a -> p1 -> b
-            t = k / 8
-            pts.append(((1 - t) ** 2 * a[0] + 2 * (1 - t) * t * p1[0] + t * t * b[0],
-                        (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * p1[1] + t * t * b[1]))
+    for i in range(-60, 61):
+        x = i / 60.0
+        pts.append((cx + x * half_width, base_y - (lift + height * (1 - abs(x)) ** 2.2)))
     return pts
 
 
 def tip_mask():
+    """The hairline inner thorn and the dot that sit inside the thorn the shader draws (the outer stroke is not an image)."""
     big = TIP_SIZE * SS
     img = Image.new("L", (big, big), 0)
     d = ImageDraw.Draw(img)
     c = big / 2
     s = SS
     base = TIP_BASE_Y * s
-    thick, thin = int(3 * s), max(1, int(1.2 * s))
+    thin = max(1, int(1.2 * s))
 
-    # Same proportions as the arc mockup (512 px reference): outer triangle 38 px tall and 30 px wide at the base.
-    outer = rounded_triangle(c, base, base - 38 * s, 15 * s, 8 * s)
-    d.line(outer + [outer[0]], fill=255, width=thick, joint="curve")
-    inner = rounded_triangle(c, base - 6 * s, base - 28 * s, 8.3 * s, 4 * s)
-    d.line(inner + [inner[0]], fill=255, width=thin, joint="curve")
-    r = 2.5 * s
+    # Same proportions as the arc mockup (512 px reference): the inner thorn is 22 px tall, 30 px wide, 6 px above the line.
+    inner = thorn(c, base, 22 * s, 15 * s, 6 * s)
+    d.line(inner, fill=255, width=thin, joint="curve")
+    r = 2.2 * s
     dot = (c, base - 12 * s)
     d.ellipse([dot[0] - r, dot[1] - r, dot[0] + r, dot[1] + r], fill=255)
     return img.resize((TIP_SIZE, TIP_SIZE), Image.LANCZOS)

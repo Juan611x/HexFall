@@ -169,6 +169,38 @@ namespace HexFall.UI.Tests
             Assert.Greater(nearTip, atEnd);
         }
 
+        private object Get(string field) =>
+            typeof(DamageIndicatorHud).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_hud);
+
+        [Test]
+        public void By_default_the_arc_is_halfway_to_the_screen_edge_and_runes_keep_off_the_thorn()
+        {
+            Assert.AreEqual(180f, (float)Get("radius"), 0.001f);
+            Assert.AreEqual(0.36f, (float)Get("tipGap"), 0.001f);
+            Assert.AreEqual(48f, (float)Get("thornHeight"), 0.001f);
+            Assert.AreEqual(45f, (float)Get("thornHalfWidth"), 0.001f);
+        }
+
+        [Test]
+        public void The_thorn_is_in_canvas_units_so_the_radius_does_not_change_its_shape()
+        {
+            Set("thornHeight", 48f);
+            Set("thornHalfWidth", 45f);
+            Set("radius", 180f);
+            Enable();
+            var material = _hud.Slots[0].Arc.material;
+            Assert.AreEqual(48f, material.GetFloat("_ThornHeight"), 0.001f);
+            Assert.AreEqual(45f, material.GetFloat("_ThornHalfWidth"), 0.001f);
+            var small = _hud.Slots[0].Arc.rectTransform.sizeDelta.x;
+
+            Set("radius", 360f);
+            _hud.Layout();
+
+            Assert.AreEqual(48f, material.GetFloat("_ThornHeight"), 0.001f);
+            Assert.AreEqual(45f, material.GetFloat("_ThornHalfWidth"), 0.001f);
+            Assert.AreEqual(small + 360f, _hud.Slots[0].Arc.rectTransform.sizeDelta.x, 0.01f, "the quad still holds the thorn");
+        }
+
         [Test]
         public void The_edge_fade_is_full_near_the_tip_and_zero_at_the_ends()
         {
@@ -197,6 +229,9 @@ namespace HexFall.UI.Tests
             Assert.IsNotNull(serialized.FindProperty("tipSprite").objectReferenceValue, "tip sprite");
             Assert.AreEqual(8, serialized.FindProperty("runeSprites").arraySize, "rune glyphs");
             Assert.IsNull(hud.GetComponent<GraphicRaycaster>(), "it must not catch clicks");
+            Assert.AreEqual(180f, serialized.FindProperty("radius").floatValue, 0.001f);
+            Assert.AreEqual(0.36f, serialized.FindProperty("tipGap").floatValue, 0.001f);
+            Assert.AreEqual(48f, serialized.FindProperty("thornHeight").floatValue, 0.001f);
         }
     }
 }

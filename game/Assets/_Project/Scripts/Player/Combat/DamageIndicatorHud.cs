@@ -16,10 +16,14 @@ namespace HexFall.Player
         private const float TipSpriteSize = 96f;
 
         [Header("Shape")]
-        [Tooltip("Distance of the arc from the crosshair, in canvas units (1280x720 reference).")]
-        [SerializeField] private float radius = 280f;
+        [Tooltip("Distance of the arc from the crosshair, in canvas units (1280x720 reference; 180 is about halfway to the screen edge).")]
+        [SerializeField] private float radius = 180f;
         [Tooltip("Thickness of the arc line, in canvas units. Independent of the radius.")]
         [SerializeField] private float thickness = 4f;
+        [Tooltip("How far the thorn at the tip rises above the line, in canvas units. Fixed, so it does not grow with the radius.")]
+        [SerializeField] private float thornHeight = 48f;
+        [Tooltip("Half of the thorn's width along the arc, in canvas units.")]
+        [SerializeField] private float thornHalfWidth = 45f;
         [Tooltip("Half of the arc's width, in degrees around the tip.")]
         [SerializeField] private float halfSpan = 48f;
         [Tooltip("The arc is at full strength this many degrees around the tip, then fades toward its ends.")]
@@ -40,7 +44,7 @@ namespace HexFall.Player
         [Tooltip("Rune slots along the arc (the ones next to the tip are left empty).")]
         [SerializeField] private int runeCount = 18;
         [Tooltip("Share of the half span around the tip with no runes.")]
-        [Range(0f, 1f), SerializeField] private float tipGap = 0.14f;
+        [Range(0f, 1f), SerializeField] private float tipGap = 0.36f;
         [Tooltip("Glyph height in canvas units for the smallest rune (at the ends of the arc).")]
         [SerializeField] private float runeMinSize = 7f;
         [Tooltip("Glyph height in canvas units for the biggest rune (next to the tip).")]
@@ -147,6 +151,8 @@ namespace HexFall.Player
                 _material.SetFloat("_HalfSpan", halfSpan);
                 _material.SetFloat("_FadeStart", fullStrengthSpan);
                 _material.SetFloat("_GlowWidth", glowWidth);
+                _material.SetFloat("_ThornHeight", thornHeight);
+                _material.SetFloat("_ThornHalfWidth", thornHalfWidth);
                 _material.SetColor("_CoreColor", coreColor);
                 _material.SetColor("_GlowColor", glowColor);
             }
@@ -186,7 +192,7 @@ namespace HexFall.Player
             }
         }
 
-        private float ArcSide() => 2f * (radius + thickness + glowWidth * 1.5f + 4f);
+        private float ArcSide() => 2f * (radius + Mathf.Max(0f, thornHeight) + thickness + glowWidth * 1.5f + 4f);
 
         private Sprite RuneSprite(int index, int count)
         {

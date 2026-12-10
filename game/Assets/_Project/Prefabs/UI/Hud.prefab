@@ -97,8 +97,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dbdf5c33db733e74da73b7546f4ccc00, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.DamageIndicatorHud
-  radius: 280
+  radius: 180
   thickness: 4
+  thornHeight: 48
+  thornHalfWidth: 45
   halfSpan: 48
   fullStrengthSpan: 14
   glowWidth: 8
@@ -107,7 +109,7 @@ MonoBehaviour:
   mergeDistance: 3
   minStrength: 0.35
   runeCount: 18
-  tipGap: 0.14
+  tipGap: 0.36
   runeMinSize: 7
   runeMaxSize: 22
   runeGap: 4
