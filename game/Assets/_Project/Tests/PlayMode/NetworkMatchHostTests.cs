@@ -8,6 +8,7 @@ using HexFall.Player.Locomotion;
 using HexFall.Player.Server;
 using HexFall.Player.Spells;
 using HexFall.UI;
+using HexFall.World.RuneCircles;
 using NUnit.Framework;
 using Unity.Cinemachine;
 using Unity.Netcode;
@@ -235,9 +236,61 @@ namespace HexFall.Net.Tests
             Assert.AreEqual(_registry.BaseId, victim.Combatant.HeldSpell, "the base spell");
             yield return WaitFor(() => loadout.Held == _registry.BaseId);
             Assert.AreEqual(_registry.BaseId, loadout.Held, "replicated");
-            Assert.IsTrue(reader.enabled, "control is back");
+            Assert.IsTrue(vitals.Rising, "the respawned player rises from the circle first");
+            Assert.IsFalse(reader.enabled, "no control while rising");
             yield return null;
+            Assert.IsTrue(vitals.Rising, "still rising a frame later");
             Assert.Less(PlanarDistanceToNearestSlot(victim), 0.2f, "back on a spawn slot");
+            yield return WaitFor(() => !vitals.Rising, 4f);
+            Assert.IsFalse(vitals.Rising, "the server ended the rise");
+            Assert.IsTrue(vitals.State.Alive);
+            Assert.IsTrue(reader.enabled, "control is back once the rise is over");
+        }
+
+        // The circle takes the rise window (1.5 s), then shrinks 0.4 s and drains the last particles; the bound below
+        // is that plus a margin for frame jitter and the replication delay.
+        private const float CircleGoneBound = 0.4f + 2f;
+
+        private static RespawnCircleVfx[] Circles() => Object.FindObjectsByType<RespawnCircleVfx>();
+
+        [UnityTest]
+        public IEnumerator A_respawn_opens_a_world_placed_circle_at_the_slot_and_it_is_gone_after_the_rise_closes_and_drains()
+        {
+            yield return StartHost(7831);
+            var victim = NearlyDeadVictim(respawnDelay: 0.6f);
+            var vitals = victim.GetComponent<NetworkVitals>();
+            var control = victim.GetComponent<NetworkPlayerControl>();
+            Assert.IsEmpty(Circles(), "no circle before the respawn");
+
+            _host.ReceiveCast(HostRequest(1));
+            yield return WaitFor(() => !vitals.State.Alive);
+            Assert.IsEmpty(Circles(), "no circle while dead");
+
+            yield return WaitFor(() => vitals.Rising, 4f);
+            Assert.IsTrue(vitals.Rising, "the respawned player rises");
+            yield return WaitFor(() => Circles().Length > 0, 1f);
+            Assert.AreEqual(1, Circles().Length, "one circle for the rise");
+            var circle = Circles()[0];
+            Assert.IsNull(circle.transform.parent, "world-placed, not carried by anyone");
+            var slot = control.PositionOfSlot(control.Slot);
+            var spot = circle.transform.position;
+            Assert.Less(Vector2.Distance(new Vector2(spot.x, spot.z), new Vector2(slot.x, slot.z)), 0.05f, "at the spawn slot");
+            Assert.AreEqual(0.02f, spot.y, 0.05f, "on the floor");
+            Assert.AreNotEqual(RespawnCirclePhase.Shrinking, circle.Phase, "open while the player rises");
+
+            yield return WaitFor(() => !vitals.Rising, 4f);
+            Assert.IsFalse(vitals.Rising, "the server ended the rise");
+            var riseEndedAt = Time.realtimeSinceStartup;
+            yield return null;
+            yield return null;
+            Assert.IsTrue(circle == null || circle.Phase == RespawnCirclePhase.Shrinking || circle.Phase == RespawnCirclePhase.Done,
+                "the circle closes when the rise ends");
+            if (circle != null) Assert.AreEqual(spot, circle.transform.position, "it never moved");
+
+            yield return WaitFor(() => circle == null, CircleGoneBound);
+            Assert.IsTrue(circle == null, "removed after closing and draining");
+            Assert.LessOrEqual(Time.realtimeSinceStartup - riseEndedAt, CircleGoneBound);
+            Assert.IsEmpty(Circles());
         }
 
         [UnityTest]

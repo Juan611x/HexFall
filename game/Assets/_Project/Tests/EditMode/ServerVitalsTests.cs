@@ -148,6 +148,35 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void The_vitals_picture_is_rising_from_the_respawn_until_the_window_ends()
+        {
+            var settings = new CombatantSettings { riseSeconds = 1.5f };
+            _target = new ServerCombatant(2ul, _registry, settings);
+
+            Assert.IsFalse(VitalsState.From(_target, 10f).Rising, "never respawned: not rising");
+
+            _target.Health.TakeDamage(100);
+            _target.Respawn(20f);
+
+            var rising = VitalsState.From(_target, 20.5f);
+            Assert.IsTrue(rising.Rising, "inside the window");
+            Assert.IsTrue(rising.Alive, "alive and rising come in the same picture");
+            Assert.IsFalse(VitalsState.From(_target, 21.5f).Rising, "the window is over");
+        }
+
+        [Test]
+        public void The_vitals_picture_stops_rising_when_the_combatant_dies_during_the_window()
+        {
+            _target.Respawn(20f);
+            _target.Health.TakeDamage(100);
+
+            var state = VitalsState.From(_target, 20.2f);
+
+            Assert.IsFalse(state.Alive);
+            Assert.IsFalse(state.Rising);
+        }
+
+        [Test]
         public void A_dead_combatant_cannot_raise_the_shield()
         {
             _target.Health.TakeDamage(100);

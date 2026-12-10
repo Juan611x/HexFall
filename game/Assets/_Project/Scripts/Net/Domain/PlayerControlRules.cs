@@ -35,11 +35,13 @@ namespace HexFall.Net
     // Once spawned, only the owner controls it; every other copy is passive and follows the network.
     public static class PlayerControlRules
     {
-        public static PlayerControl Resolve(bool isSpawned, bool isOwner, bool alive = true)
+        public static PlayerControl Resolve(bool isSpawned, bool isOwner, bool alive = true, bool rising = false)
         {
             var local = !isSpawned || isOwner;
             // Only the server says a spawned player died; offline there is nobody to say it.
-            if (isSpawned && isOwner && !alive)
+            // A rising owner (just respawned, coming out of the circle) is held like a dead one: no input and no
+            // motor, so it stays exactly where it was placed; it still drives the camera and runs its HUD.
+            if (isSpawned && isOwner && (!alive || rising))
                 return new PlayerControl(readsInput: false, simulatesMotor: false, drivesCamera: true, runsOwnerSystems: true, mirrorsNetworkState: false);
             return new PlayerControl(local, local, local);
         }

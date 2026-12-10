@@ -13,6 +13,12 @@ Shader "HexFall/PSX Lit"
         _SuitColor("Suit Color", Color) = (0.125, 0.169, 0.298, 1)
         _SnapResolution("Vertex Snap Resolution", Vector) = (320, 180, 0, 0)
         _AffineStrength("Affine Texture Strength", Range(0, 1)) = 0.6
+        // Dissolve: everything above this world height is hidden (a clip in every pass, so it casts no shadow either)
+        // and a white band glows just under it. The default is far above any body, so nothing changes unless a
+        // script lowers it per renderer (the respawn rise).
+        _DissolveY("Dissolve Cut Height (world)", Float) = 10000
+        _DissolveEdge("Dissolve Edge Width", Float) = 0.08
+        [HDR] _DissolveColor("Dissolve Edge Color", Color) = (1, 1, 1, 1)
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
     }
 
@@ -31,6 +37,9 @@ Shader "HexFall/PSX Lit"
             half4 _SuitColor;
             float4 _SnapResolution;
             half _AffineStrength;
+            float _DissolveY;
+            float _DissolveEdge;
+            half4 _DissolveColor;
         CBUFFER_END
 
         // Snaps the post-divide xy position to a virtual low-resolution grid.
@@ -133,6 +142,9 @@ Shader "HexFall/PSX Lit"
 
             half4 frag(Varyings input) : SV_Target
             {
+                // Hidden above the dissolve cut line.
+                clip(_DissolveY - input.positionWS.y);
+
                 float2 uvAffine = input.uvAffine.xy / input.uvAffine.z;
                 float2 uv = lerp(input.uv, uvAffine, _AffineStrength);
                 half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor;
@@ -151,6 +163,9 @@ Shader "HexFall/PSX Lit"
                 half3 lighting = input.ambientAdd + input.mainDiffuse * shadow;
                 half3 emission = _EmissionColor.rgb * SAMPLE_TEXTURE2D(_EmissionMap, sampler_BaseMap, uv).rgb;
                 half3 color = albedo.rgb * lighting + emission;
+                // A bright band right under the cut line.
+                half dissolveGlow = step(_DissolveY - _DissolveEdge, input.positionWS.y);
+                color = lerp(color, _DissolveColor.rgb, dissolveGlow);
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1);
             }
@@ -186,12 +201,14 @@ Shader "HexFall/PSX Lit"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
+                float positionY : TEXCOORD0;
             };
 
             Varyings vert(Attributes input)
             {
                 Varyings output;
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionY = positionWS.y;
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
             #if _CASTING_PUNCTUAL_LIGHT_SHADOW
                 float3 lightDirectionWS = normalize(_LightPosition - positionWS);
@@ -204,7 +221,11 @@ Shader "HexFall/PSX Lit"
                 return output;
             }
 
-            half4 frag(Varyings input) : SV_Target { return 0; }
+            half4 frag(Varyings input) : SV_Target
+            {
+                clip(_DissolveY - input.positionY);
+                return 0;
+            }
             ENDHLSL
         }
 
@@ -229,16 +250,22 @@ Shader "HexFall/PSX Lit"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
+                float positionY : TEXCOORD0;
             };
 
             Varyings vert(Attributes input)
             {
                 Varyings output;
                 output.positionCS = PSXSnap(TransformObjectToHClip(input.positionOS.xyz));
+                output.positionY = TransformObjectToWorld(input.positionOS.xyz).y;
                 return output;
             }
 
-            half frag(Varyings input) : SV_Target { return input.positionCS.z; }
+            half frag(Varyings input) : SV_Target
+            {
+                clip(_DissolveY - input.positionY);
+                return input.positionCS.z;
+            }
             ENDHLSL
         }
     }

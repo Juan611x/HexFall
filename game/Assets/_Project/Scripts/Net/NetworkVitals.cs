@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HexFall.Player;
+using HexFall.Player.Locomotion;
 using HexFall.Player.Server;
 using HexFall.Player.Spells;
 using Unity.Netcode;
@@ -26,9 +27,11 @@ namespace HexFall.Net
         private NetworkCombat _combat;
         private PlayerVitals _view;
         private NetworkPlayerControl _control;
+        private PlayerAnimatorBridge _animatorBridge;
         private MagicShield _shield;
         private HitFeedback _feedback;
         private bool _alive = true;
+        private bool _rising;
         private bool _guarding;
         // The renderers of the body this copy turned off while its player is dead (and only those).
         private readonly List<Renderer> _hiddenBody = new List<Renderer>();
@@ -38,6 +41,13 @@ namespace HexFall.Net
 
         public bool Published => _vitals.Value.Published;
 
+        // True on every copy while the server has this player rising from its respawn circle (as last presented).
+        public bool Rising => _rising;
+
+        // The rising state changed on this copy: true when the rise begins (revive), false when the server ends it
+        // (window over, or the player died during it). Raised after control and the body were updated.
+        public event Action<bool> RisingChanged;
+
         // A hit on this player was confirmed by the server: the shield's grade and the damage it took.
         public event Action<ParryGrade, int> HitShown;
 
@@ -46,6 +56,7 @@ namespace HexFall.Net
             _combat = GetComponent<NetworkCombat>();
             _view = GetComponent<PlayerVitals>();
             _control = GetComponent<NetworkPlayerControl>();
+            _animatorBridge = GetComponent<PlayerAnimatorBridge>();
             _shield = GetComponentInChildren<MagicShield>(true);
             _feedback = GetComponent<HitFeedback>();
         }
@@ -69,8 +80,12 @@ namespace HexFall.Net
             if (_view != null) _view.UseReplicatedState(false);
             _alive = true;
             _guarding = false;
-            if (_control != null) _control.SetAlive(true);
+            var wasRising = _rising;
+            _rising = false;
+            if (_control != null) _control.SetLife(true, false);
+            if (_animatorBridge != null) _animatorBridge.SetRising(false);
             ShowBody(true);
+            if (wasRising) RisingChanged?.Invoke(false);
         }
 
         // Server: writes the combatant's current vitals when they differ from what is replicated.
@@ -91,11 +106,19 @@ namespace HexFall.Net
             if (!value.Published) return;
             var state = value.ToState();
             if (IsOwner && _view != null) _view.ApplyReplicated(state.Health, state.MaxHealth, state.ShieldCharges, state.MaxShieldCharges);
-            if (state.Alive != _alive)
+            // Alive and rising arrive in one value, so control is resolved from both at once: the owner never
+            // has a frame that is alive but not yet rising.
+            var aliveChanged = state.Alive != _alive;
+            var risingChanged = state.Rising != _rising;
+            _alive = state.Alive;
+            _rising = state.Rising;
+            if (aliveChanged || risingChanged)
             {
-                _alive = state.Alive;
-                if (_control != null) _control.SetAlive(_alive);
-                ShowBody(_alive);
+                if (_control != null) _control.SetLife(_alive, _rising);
+                if (aliveChanged) ShowBody(_alive);
+                // Every copy shows the rise, remote ones included (their bridge keeps running on mirrored state).
+                if (risingChanged && _animatorBridge != null) _animatorBridge.SetRising(_rising);
+                if (risingChanged) RisingChanged?.Invoke(_rising);
             }
             if (state.Guarding && !_guarding && IsClient && !IsOwner && _shield != null && _combat != null)
                 _shield.Flash(_combat.GuardSeconds);

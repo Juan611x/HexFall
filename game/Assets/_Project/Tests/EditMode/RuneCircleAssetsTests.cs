@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace HexFall.UI.Tests
 {
@@ -43,6 +44,30 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(AssetDatabase.GetAssetPath(graph), AssetDatabase.GetAssetPath(material.shader));
         }
 
+        // A transparent quad still renders its full square into the shadow map, which shows up as a dark square on the floor.
+        [TestCase("RuneCircle")]
+        [TestCase("RuneCircle_Teleport")]
+        [TestCase("RuneCircle_Launch")]
+        [TestCase("RespawnCircle")]
+        public void CirclePrefabsNeverCastOrReceiveShadows(string prefabName)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/RuneCircles/{prefabName}.prefab");
+            Assert.IsNotNull(prefab, $"{prefabName}.prefab not found.");
+            foreach (var renderer in prefab.GetComponentsInChildren<Renderer>(true))
+            {
+                Assert.AreEqual(ShadowCastingMode.Off, renderer.shadowCastingMode, $"{prefabName}/{renderer.name} casts shadows.");
+                Assert.IsFalse(renderer.receiveShadows, $"{prefabName}/{renderer.name} receives shadows.");
+            }
+        }
+
+        [TestCase("M_RuneCircle_Launch")]
+        [TestCase("M_RuneCircle_Teleport")]
+        [TestCase("M_RuneCircle_Respawn")]
+        public void CircleMaterialsHaveNoShadowCasterPass(string materialName)
+        {
+            Assert.AreEqual(-1, LoadMaterial(materialName).FindPass("ShadowCaster"), $"{materialName} still has a ShadowCaster pass.");
+        }
+
         [Test]
         public void LaunchCircleUsesTheOrangeTexture()
         {
@@ -55,6 +80,23 @@ namespace HexFall.UI.Tests
         {
             var expected = LoadTexture($"{Root}/Textures/T_RuneCircle_Teleport.png");
             Assert.AreEqual(expected, TextureOf(LoadMaterial("M_RuneCircle_Teleport"), "_MainTextura"));
+        }
+
+        [Test]
+        public void RespawnCircleUsesTheWhiteGeneratedTextureOnTheRuneShader()
+        {
+            var material = LoadMaterial("M_RuneCircle_Respawn");
+            Assert.AreEqual(LoadTexture($"{Root}/Textures/T_RuneCircle_Respawn.png"), TextureOf(material, "_MainTextura"));
+            Assert.AreEqual(LoadMaterial("M_RuneCircle_Teleport").shader, material.shader);
+        }
+
+        [TestCase("M_RuneSparks_Respawn")]
+        [TestCase("M_RuneEmbers_Respawn")]
+        public void RespawnParticlesAreWhiteNotTinted(string materialName)
+        {
+            var emission = LoadMaterial(materialName).GetColor("_EmissionColor");
+            Assert.Greater(Mathf.Min(emission.r, emission.g, emission.b), 2f, "Bright emission on every channel reads white.");
+            Assert.Less(Mathf.Max(emission.r, emission.g, emission.b) - Mathf.Min(emission.r, emission.g, emission.b), 0.6f, "Channels stay close, so no purple tint.");
         }
 
         [TestCase("M_RuneCircle_Launch")]
@@ -72,6 +114,30 @@ namespace HexFall.UI.Tests
             var teleport = LoadMaterial("M_RuneCircle_Teleport");
             foreach (var property in new[] { "_ColorIntensity", "_NoiseSpeed", "_RippleCount", "_RippleStrenght", "_RotationSpeed", "_TwilrSpeed" })
                 Assert.AreEqual(launch.GetFloat(property), teleport.GetFloat(property), 1e-5f, property);
+        }
+
+        // The shader distorts UVs and the texture clamps, so any bright border pixel smears outward.
+        // The third-party orange texture is black on its outermost row/column only; the generated one is black within 4px.
+        [TestCase("M_RuneCircle_Launch", 1)]
+        [TestCase("M_RuneCircle_Teleport", 4)]
+        [TestCase("M_RuneCircle_Respawn", 4)]
+        public void CircleTexturesAreBlackAtTheirEdges(string materialName, int border)
+        {
+            var texture = TextureOf(LoadMaterial(materialName), "_MainTextura");
+            var path = AssetDatabase.GetAssetPath(texture);
+            var source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            Assert.IsTrue(source.LoadImage(File.ReadAllBytes(Path.Combine(Directory.GetCurrentDirectory(), path))), path);
+            var pixels = source.GetPixels32();
+            int w = source.width, h = source.height, max = 0;
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    if (x >= border && x < w - border && y >= border && y < h - border) continue;
+                    var p = pixels[y * w + x];
+                    max = Mathf.Max(max, p.r, p.g, p.b);
+                }
+            Object.DestroyImmediate(source);
+            Assert.LessOrEqual(max, 2, $"{path} has a bright pixel (max channel {max}) within {border}px of its border.");
         }
 
         [TestCase("M_RuneSparks_Launch")]

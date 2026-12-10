@@ -33,6 +33,7 @@ namespace HexFall.Net
         private const int NotPlaced = -1;
         private bool _hadControl;
         private bool _alive = true;
+        private bool _rising;
         private int _placedCount = NotPlaced;
         private bool _placing;
 
@@ -200,18 +201,20 @@ namespace HexFall.Net
 
         public override void OnLostOwnership() => ApplyCurrent();
 
-        // The server's word on whether this player is alive (NetworkVitals). A dead owner stops reading input and
-        // moving but keeps its camera and HUD; a respawn gives control back.
-        public void SetAlive(bool alive)
+        // The server's word on whether this player is alive and rising from its respawn circle (both come from one
+        // replicated value, NetworkVitals, so they change together). A dead or rising owner stops reading input and
+        // moving but keeps its camera and HUD; control comes back once it is alive and no longer rising.
+        public void SetLife(bool alive, bool rising)
         {
-            if (_alive == alive) return;
+            if (_alive == alive && _rising == rising) return;
             _alive = alive;
+            _rising = rising;
             if (IsSpawned) ApplyCurrent();
         }
 
         private void ApplyCurrent()
         {
-            var control = PlayerControlRules.Resolve(IsSpawned, IsOwner, _alive);
+            var control = PlayerControlRules.Resolve(IsSpawned, IsOwner, _alive, _rising);
             Apply(control);
             if (control.DrivesCamera) TakeCamera();
             else ReleaseCamera();

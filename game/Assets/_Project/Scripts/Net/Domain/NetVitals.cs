@@ -6,11 +6,12 @@ namespace HexFall.Net
 {
     // The replicated vitals of one player, written by the server and read by everyone. 7 bytes, sent only when
     // something changes: health and its maximum (ushort), shield charges and their maximum (byte) and a flags
-    // byte (bit 0: the guard is up). Alive is health above zero. The default value (maximum 0) is what a client
+    // byte (bit 0: the guard is up, bit 1: rising from the respawn circle). Alive is health above zero. The default value (maximum 0) is what a client
     // sees before the server's first write, so it is not Published and must not be shown.
     public struct NetVitals : INetworkSerializable, IEquatable<NetVitals>
     {
         private const byte GuardingBit = 1;
+        private const byte RisingBit = 2;
 
         public ushort Health;
         public ushort MaxHealth;
@@ -26,10 +27,11 @@ namespace HexFall.Net
             MaxHealth = ClampUShort(state.MaxHealth),
             Charges = ClampByte(state.ShieldCharges),
             MaxCharges = ClampByte(state.MaxShieldCharges),
-            Flags = state.Guarding ? GuardingBit : (byte)0,
+            Flags = (byte)((state.Guarding ? GuardingBit : 0) | (state.Rising ? RisingBit : 0)),
         };
 
-        public VitalsState ToState() => new VitalsState(Health, MaxHealth, Charges, MaxCharges, (Flags & GuardingBit) != 0);
+        public VitalsState ToState() =>
+            new VitalsState(Health, MaxHealth, Charges, MaxCharges, (Flags & GuardingBit) != 0, (Flags & RisingBit) != 0);
 
         public bool Equals(NetVitals other) =>
             Health == other.Health && MaxHealth == other.MaxHealth && Charges == other.Charges

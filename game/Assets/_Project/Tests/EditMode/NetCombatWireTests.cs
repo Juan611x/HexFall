@@ -169,6 +169,36 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void The_rising_flag_travels_with_the_vitals_in_the_same_7_bytes_and_apart_from_the_guard()
+        {
+            var rising = new HexFall.Player.Server.VitalsState(100, 100, 3, 3, guarding: false, rising: true);
+            var both = new HexFall.Player.Server.VitalsState(100, 100, 3, 3, guarding: true, rising: true);
+            var guardOnly = new HexFall.Player.Server.VitalsState(100, 100, 3, 3, guarding: true);
+
+            Assert.AreEqual(7, SizeOf(NetVitals.From(rising)));
+            var readRising = RoundTrip(NetVitals.From(rising)).ToState();
+            Assert.IsTrue(readRising.Rising);
+            Assert.IsFalse(readRising.Guarding);
+            var readBoth = RoundTrip(NetVitals.From(both)).ToState();
+            Assert.IsTrue(readBoth.Rising);
+            Assert.IsTrue(readBoth.Guarding);
+            var readGuard = RoundTrip(NetVitals.From(guardOnly)).ToState();
+            Assert.IsFalse(readGuard.Rising);
+            Assert.IsTrue(readGuard.Guarding);
+        }
+
+        [Test]
+        public void Rising_and_alive_share_one_value_so_a_copy_never_sees_one_without_the_other()
+        {
+            var revived = NetVitals.From(new HexFall.Player.Server.VitalsState(100, 100, 3, 3, false, rising: true));
+            var done = NetVitals.From(new HexFall.Player.Server.VitalsState(100, 100, 3, 3, false, rising: false));
+
+            Assert.IsFalse(revived.Equals(done), "the end of the window is a change that gets sent");
+            var state = revived.ToState();
+            Assert.IsTrue(state.Alive && state.Rising);
+        }
+
+        [Test]
         public void Two_equal_vitals_compare_equal_so_an_unchanged_state_is_not_sent_again()
         {
             var a = NetVitals.From(new HexFall.Player.Server.VitalsState(50, 100, 3, 3, false));

@@ -15,6 +15,12 @@ namespace HexFall.Player.Locomotion
         public const string Hop = "Hop";
         public const string HopLand = "HopLand";
 
+        // The crouched hold of a respawn rise; beats every locomotion key while it lasts.
+        public const string Rise = "Rise";
+
+        // The key to show: the rise while the player is held crouched, otherwise the locomotion key.
+        public static string WhileRising(bool crouchedRise, string locomotionKey) => crouchedRise ? Rise : locomotionKey;
+
         private const float StandingPlanarSpeed = 0.5f;
         // Below this speed a hop landing still plays its land clip: the over climb throws the body forward,
         // so it is still sliding to a stop on landing even with the stick released. Kept under walk speed.
@@ -23,6 +29,14 @@ namespace HexFall.Player.Locomotion
         // Animator state shown while climbing: the climb clip, or the hop once a climb over reaches its
         // over phase (the clip has ended there and would otherwise hold its last frame).
         public static string ForClimb(bool overPhase) => overPhase ? Hop : Climb;
+
+        // The key of the state the machine is in right now, as if it had just changed to it: used to catch the
+        // animator up after something else (the rise) held the locomotion changes back.
+        public static string Current(LocomotionStateId state, bool climbOverPhase, bool climbOverDrop, float planarSpeed)
+        {
+            if (state == LocomotionStateId.Climb) return ForClimb(climbOverPhase);
+            return For(state, state, 0f, planarSpeed, float.MaxValue, climbOverDrop);
+        }
 
         // True when the Climb to Fall change needs no cross-fade because the animator already shows
         // the in-air pose from the over phase; restarting it would replay the fade.

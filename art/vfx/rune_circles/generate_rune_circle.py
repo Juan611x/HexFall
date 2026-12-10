@@ -1,8 +1,10 @@
 """Generate a glowing rune circle texture (RGB, black background) for the rune circle shader.
 
 Deterministic: the same seed and colors always give the same image.
-Usage: python generate_rune_circle.py OUT.png [--seed N] [--core RRGGBB] [--glow RRGGBB] [--size 512]
-Shipped texture: game/Assets/_Project/VFX/RuneCircles/Textures/T_RuneCircle_Teleport.png (--seed 7 --core f3e8ff --glow 9333ea --size 512).
+Usage: python generate_rune_circle.py OUT.png [--seed N] [--core RRGGBB] [--glow RRGGBB] [--size 512] [--fit 0.86]
+The layout is scaled to fit inside --fit of the half-size and the image fades to pure black toward the edge,
+because the shader distorts UVs over a clamped texture and any bright border pixel would smear outward.
+Shipped texture: game/Assets/_Project/VFX/RuneCircles/Textures/T_RuneCircle_Teleport.png (--seed 7 --core f3e8ff --glow 9333ea --size 512 --fit 0.86).
 """
 import argparse
 import math
@@ -11,6 +13,8 @@ import random
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 SS = 4  # supersampling factor
+FADE_START, FADE_END = 0.94, 0.98  # radial fade to black, as fractions of the half-size
+BLACK_BORDER = 4  # outermost pixels forced to pure black
 
 
 def hex_rgb(value):
@@ -71,10 +75,10 @@ def polygon(draw, c, r, n, rot, w):
     draw.line(pts + [pts[0]], fill=255, width=w, joint="curve")
 
 
-def line_mask(size, seed):
+def line_mask(size, seed, fit=0.86):
     big = size * SS
     c = big / 2
-    s = big / 512.0  # layout is authored for 512 px
+    s = big / 512.0 * fit  # layout is authored for 512 px, outer ring at radius 246 of 256
     img = Image.new("L", (big, big), 0)
     d = ImageDraw.Draw(img)
     rng = random.Random(seed)
@@ -128,6 +132,26 @@ def colorize(mask, core, glow):
     return ImageChops.screen(out, core_layer)
 
 
+def edge_fade(img):
+    """Fade radially to black between FADE_START and FADE_END of the half-size, then force a black border."""
+    size = img.width
+    half = size / 2.0
+    px = img.load()
+    for y in range(size):
+        for x in range(size):
+            r = math.hypot(x + 0.5 - half, y + 0.5 - half) / half
+            if x < BLACK_BORDER or y < BLACK_BORDER or x >= size - BLACK_BORDER or y >= size - BLACK_BORDER or r >= FADE_END:
+                k = 0.0
+            elif r > FADE_START:
+                t = (r - FADE_START) / (FADE_END - FADE_START)
+                k = 1.0 - t * t * (3 - 2 * t)
+            else:
+                continue
+            c = px[x, y]
+            px[x, y] = (int(c[0] * k), int(c[1] * k), int(c[2] * k))
+    return img
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
@@ -135,9 +159,10 @@ def main():
     ap.add_argument("--core", default="f3e8ff")
     ap.add_argument("--glow", default="9333ea")
     ap.add_argument("--size", type=int, default=512)
+    ap.add_argument("--fit", type=float, default=0.86, help="fraction of the half-size the layout is scaled to fit in")
     args = ap.parse_args()
-    mask = line_mask(args.size, args.seed)
-    colorize(mask, hex_rgb(args.core), hex_rgb(args.glow)).save(args.out, optimize=True)
+    mask = line_mask(args.size, args.seed, args.fit)
+    edge_fade(colorize(mask, hex_rgb(args.core), hex_rgb(args.glow))).save(args.out, optimize=True)
 
 
 if __name__ == "__main__":
