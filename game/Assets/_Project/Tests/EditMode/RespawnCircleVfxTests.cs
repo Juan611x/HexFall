@@ -242,5 +242,34 @@ namespace HexFall.UI.Tests
             Assert.IsFalse(particles.isEmitting, "Auto-close stops new particles like Close does.");
             Assert.IsTrue(_go != null);
         }
+
+        [Test]
+        public void SetAutoCloseAfterMidLifeAppliesToTheRunningHold()
+        {
+            var vfx = New(autoClose: 0f);
+            vfx.Open();
+            vfx.Tick(0.5f);
+            vfx.Tick(1f);
+            Assert.AreEqual(RespawnCirclePhase.Open, vfx.Phase);
+            vfx.SetAutoCloseAfter(2f);
+            Assert.AreEqual(2f, vfx.AutoCloseAfter, 1e-4f);
+            vfx.Tick(0.9f);
+            Assert.AreEqual(RespawnCirclePhase.Open, vfx.Phase, "1.9 s open, hold is 2 s.");
+            vfx.Tick(0.2f);
+            Assert.AreEqual(RespawnCirclePhase.Shrinking, vfx.Phase);
+        }
+
+        [Test]
+        public void SetAutoCloseAfterWhileGrowingIsCountedFromFullyOpen()
+        {
+            var vfx = New(autoClose: 0f);
+            vfx.Open();
+            vfx.Tick(0.25f);
+            vfx.SetAutoCloseAfter(1f);
+            vfx.Tick(0.25f + 0.9f);
+            Assert.AreEqual(RespawnCirclePhase.Open, vfx.Phase);
+            vfx.Tick(0.1f);
+            Assert.AreEqual(RespawnCirclePhase.Shrinking, vfx.Phase);
+        }
     }
 }

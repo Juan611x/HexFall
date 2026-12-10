@@ -23,7 +23,7 @@ namespace HexFall.World.RuneCircles
         private readonly float _shrinkSeconds;
         private float _elapsed;
         private float _shrinkFrom;
-        private readonly float _holdSeconds;
+        private float _holdSeconds;
         private float _openSeconds;
 
         // holdSeconds <= 0 keeps the circle open until Close is called.
@@ -41,6 +41,10 @@ namespace HexFall.World.RuneCircles
 
         // Raised once, on the tick that reaches full scale.
         public event Action Opened;
+
+        // Changes the hold of a circle that may already be running; the time already spent fully open still counts,
+        // and the new hold takes effect on the next Tick. holdSeconds <= 0 keeps it open until Close.
+        public void SetHold(float holdSeconds) => _holdSeconds = Mathf.Max(0f, holdSeconds);
 
         public void Open()
         {

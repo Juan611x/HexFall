@@ -244,5 +244,41 @@ namespace HexFall.UI.Tests
             timeline.Tick(Grow * 0.9f);
             Assert.AreEqual(RespawnCirclePhase.Growing, timeline.Phase);
         }
+
+        [Test]
+        public void SetHoldWhileGrowingIsCountedFromFullyOpen()
+        {
+            var timeline = new RespawnCircleTimeline(Grow, Shrink);
+            timeline.Open();
+            timeline.Tick(Grow * 0.5f);
+            timeline.SetHold(1f);
+            timeline.Tick(Grow * 0.5f + 0.9f);
+            Assert.AreEqual(RespawnCirclePhase.Open, timeline.Phase);
+            timeline.Tick(0.1f);
+            Assert.AreEqual(RespawnCirclePhase.Shrinking, timeline.Phase);
+        }
+
+        [Test]
+        public void SetHoldOnAnOpenCircleCountsTheTimeAlreadyOpen()
+        {
+            var timeline = new RespawnCircleTimeline(Grow, Shrink);
+            timeline.Open();
+            timeline.Tick(Grow);
+            timeline.Tick(2f);
+            timeline.SetHold(1.5f);
+            timeline.Tick(0f);
+            Assert.AreEqual(RespawnCirclePhase.Shrinking, timeline.Phase, "Already open for longer than the new hold.");
+        }
+
+        [Test]
+        public void SetHoldToZeroKeepsItOpenAgain()
+        {
+            var timeline = Held(1f);
+            timeline.Open();
+            timeline.Tick(Grow);
+            timeline.SetHold(0f);
+            timeline.Tick(60f);
+            Assert.AreEqual(RespawnCirclePhase.Open, timeline.Phase);
+        }
     }
 }

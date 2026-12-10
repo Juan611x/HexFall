@@ -69,6 +69,7 @@ namespace HexFall.World.RuneCircles
         {
             autoCloseAfter = seconds;
             if (_timeline == null || _timeline.Phase == RespawnCirclePhase.Idle) _timeline = null;
+            else _timeline.SetHold(seconds);
         }
 
         internal void Configure(float newRadius, float newGrowSeconds, float newShrinkSeconds, float newAutoCloseAfter)
