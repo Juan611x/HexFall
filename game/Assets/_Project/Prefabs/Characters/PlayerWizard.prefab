@@ -31426,6 +31426,8 @@ MonoBehaviour:
     stateName: Hop
   - key: HopLand
     stateName: HopLand
+  - key: Rise
+    stateName: Rise
 --- !u!114 &8727903132480738405
 MonoBehaviour:
   m_ObjectHideFlags: 0
