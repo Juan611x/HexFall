@@ -176,9 +176,31 @@ namespace HexFall.UI.Tests
         public void By_default_the_arc_is_halfway_to_the_screen_edge_and_runes_keep_off_the_thorn()
         {
             Assert.AreEqual(180f, (float)Get("radius"), 0.001f);
-            Assert.AreEqual(0.36f, (float)Get("tipGap"), 0.001f);
-            Assert.AreEqual(48f, (float)Get("thornHeight"), 0.001f);
-            Assert.AreEqual(45f, (float)Get("thornHalfWidth"), 0.001f);
+            Assert.AreEqual(0.20f, (float)Get("tipGap"), 0.001f);
+            Assert.AreEqual(30f, (float)Get("thornHeight"), 0.001f);
+            Assert.AreEqual(28f, (float)Get("thornHalfWidth"), 0.001f);
+            Assert.AreEqual(26, (int)Get("runeCount"));
+            Assert.AreEqual(0.875f, (float)Get("tipScale"), 0.001f);
+        }
+
+        [Test]
+        public void By_default_the_runes_stay_clear_of_the_thorn_and_of_each_other()
+        {
+            Enable();
+            var slot = _hud.Slots[0];
+            var thornAngle = (float)Get("thornHalfWidth") / (float)Get("radius") * Mathf.Rad2Deg;
+
+            for (var i = 0; i < slot.Runes.Count; i++)
+            {
+                var glyph = slot.Runes[i].rectTransform.sizeDelta.x * (40f / 96f);
+                var distance = slot.Runes[i].rectTransform.anchoredPosition.magnitude;
+                var halfGlyphAngle = glyph * 0.5f / distance * Mathf.Rad2Deg;
+                Assert.Greater(Mathf.Abs(slot.RuneOffsets[i]) - halfGlyphAngle, thornAngle, "rune " + i + " touches the thorn");
+                if (i == 0 || Mathf.Sign(slot.RuneOffsets[i]) != Mathf.Sign(slot.RuneOffsets[i - 1])) continue;
+                var gap = (slot.Runes[i].rectTransform.anchoredPosition - slot.Runes[i - 1].rectTransform.anchoredPosition).magnitude;
+                var previous = slot.Runes[i - 1].rectTransform.sizeDelta.x * (40f / 96f);
+                Assert.Greater(gap, 0.5f * Mathf.Max(glyph, previous), "runes " + (i - 1) + " and " + i + " overlap");
+            }
         }
 
         [Test]
@@ -230,8 +252,11 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(8, serialized.FindProperty("runeSprites").arraySize, "rune glyphs");
             Assert.IsNull(hud.GetComponent<GraphicRaycaster>(), "it must not catch clicks");
             Assert.AreEqual(180f, serialized.FindProperty("radius").floatValue, 0.001f);
-            Assert.AreEqual(0.36f, serialized.FindProperty("tipGap").floatValue, 0.001f);
-            Assert.AreEqual(48f, serialized.FindProperty("thornHeight").floatValue, 0.001f);
+            Assert.AreEqual(0.20f, serialized.FindProperty("tipGap").floatValue, 0.001f);
+            Assert.AreEqual(30f, serialized.FindProperty("thornHeight").floatValue, 0.001f);
+            Assert.AreEqual(28f, serialized.FindProperty("thornHalfWidth").floatValue, 0.001f);
+            Assert.AreEqual(26, serialized.FindProperty("runeCount").intValue);
+            Assert.AreEqual(0.875f, serialized.FindProperty("tipScale").floatValue, 0.001f);
         }
     }
 }

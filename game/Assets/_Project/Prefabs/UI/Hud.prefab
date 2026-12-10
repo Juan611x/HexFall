@@ -99,8 +99,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.DamageIndicatorHud
   radius: 180
   thickness: 4
-  thornHeight: 48
-  thornHalfWidth: 45
+  thornHeight: 30
+  thornHalfWidth: 28
   halfSpan: 48
   fullStrengthSpan: 14
   glowWidth: 8
@@ -108,12 +108,12 @@ MonoBehaviour:
   maxMarks: 3
   mergeDistance: 3
   minStrength: 0.35
-  runeCount: 18
-  tipGap: 0.36
+  runeCount: 26
+  tipGap: 0.2
   runeMinSize: 7
   runeMaxSize: 22
   runeGap: 4
-  tipScale: 1.4
+  tipScale: 0.875
   coreColor: {r: 1, g: 0.894, b: 0.902, a: 1}
   glowColor: {r: 0.882, g: 0.114, b: 0.282, a: 1}
   arcMaterial: {fileID: 2100000, guid: bd7ddfd450a59014e9fd59dde7618690, type: 2}

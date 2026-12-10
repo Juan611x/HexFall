@@ -19,8 +19,8 @@ Shader "HexFall/UI/DamageArc"
         _FadeStart ("Full strength within (degrees)", Range(0, 179)) = 14
         _GlowWidth ("Glow width (canvas units)", Float) = 7
         _GlowStrength ("Glow strength", Range(0, 2)) = 1
-        _ThornHeight ("Thorn height (canvas units)", Float) = 48
-        _ThornHalfWidth ("Thorn half width along the arc (canvas units)", Float) = 45
+        _ThornHeight ("Thorn height (canvas units)", Float) = 30
+        _ThornHalfWidth ("Thorn half width along the arc (canvas units)", Float) = 28
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -121,6 +121,9 @@ Shader "HexFall/UI/DamageArc"
                 float2 p = (IN.uv - 0.5) * _Size;
                 float r = length(p);
                 float dist = abs(r - _Radius);
+                // The edge softness comes from the circle's own distance: the thorn's distance jumps where it
+                // starts (a cut-off, not a surface), and fwidth there would smear a mark across the pixel.
+                float aa = max(fwidth(dist), 1e-4);
 
                 // The thorn at the tip: the stroke leaves the circle and rises to a point, r = R + H (1 - |t|)^2.2
                 // for t = angle / halfAngle in [-1, 1], so its sides are concave and tangent to the line, which
@@ -129,14 +132,14 @@ Shader "HexFall/UI/DamageArc"
                 float theta = atan2(p.x, p.y);
                 float halfAngle = max(_ThornHalfWidth, 1e-3) / max(_Radius, 1.0);
                 float u = abs(theta) / halfAngle;
-                if (u < 1.0 && _ThornHeight > 0.0)
+                // (Only near the line: the first-order distance is wrong close to the centre, where the gradient blows up.)
+                if (u < 1.0 && _ThornHeight > 0.0 && r > _Radius * 0.7)
                 {
                     float shape = pow(1.0 - u, 2.2);
                     float slope = _ThornHeight * 2.2 * pow(1.0 - u, 1.2) / halfAngle / max(r, 1.0);
                     float thornDist = abs(r - (_Radius + _ThornHeight * shape)) * rsqrt(1.0 + slope * slope);
                     dist = min(dist, thornDist);
                 }
-                float aa = max(fwidth(dist), 1e-4);
 
                 float halfWidth = max(_Thickness, 0.0) * 0.5;
                 float core = 1.0 - smoothstep(halfWidth - aa, halfWidth + aa, dist);

@@ -21,9 +21,9 @@ namespace HexFall.Player
         [Tooltip("Thickness of the arc line, in canvas units. Independent of the radius.")]
         [SerializeField] private float thickness = 4f;
         [Tooltip("How far the thorn at the tip rises above the line, in canvas units. Fixed, so it does not grow with the radius.")]
-        [SerializeField] private float thornHeight = 48f;
+        [SerializeField] private float thornHeight = 30f;
         [Tooltip("Half of the thorn's width along the arc, in canvas units.")]
-        [SerializeField] private float thornHalfWidth = 45f;
+        [SerializeField] private float thornHalfWidth = 28f;
         [Tooltip("Half of the arc's width, in degrees around the tip.")]
         [SerializeField] private float halfSpan = 48f;
         [Tooltip("The arc is at full strength this many degrees around the tip, then fades toward its ends.")]
@@ -42,9 +42,9 @@ namespace HexFall.Player
 
         [Header("Runes and tip")]
         [Tooltip("Rune slots along the arc (the ones next to the tip are left empty).")]
-        [SerializeField] private int runeCount = 18;
+        [SerializeField] private int runeCount = 26;
         [Tooltip("Share of the half span around the tip with no runes.")]
-        [Range(0f, 1f), SerializeField] private float tipGap = 0.36f;
+        [Range(0f, 1f), SerializeField] private float tipGap = 0.20f;
         [Tooltip("Glyph height in canvas units for the smallest rune (at the ends of the arc).")]
         [SerializeField] private float runeMinSize = 7f;
         [Tooltip("Glyph height in canvas units for the biggest rune (next to the tip).")]
@@ -52,7 +52,7 @@ namespace HexFall.Player
         [Tooltip("Space between the line and the runes, in canvas units.")]
         [SerializeField] private float runeGap = 4f;
         [Tooltip("Scale of the tip sprite.")]
-        [SerializeField] private float tipScale = 1.4f;
+        [SerializeField] private float tipScale = 0.875f;
 
         [Header("Look")]
         [SerializeField] private Color coreColor = new Color(1f, 0.894f, 0.902f, 1f);

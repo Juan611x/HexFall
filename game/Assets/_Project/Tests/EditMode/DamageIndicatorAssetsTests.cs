@@ -60,6 +60,41 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void The_arc_draws_only_near_the_line_and_the_thorn_never_leaves_a_mark_at_the_centre()
+        {
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(Folder + "Shaders/DamageArc.shader");
+            var material = new Material(shader);
+            material.SetFloat("_Size", 700f);
+            material.SetFloat("_Radius", 180f);
+            material.SetFloat("_Thickness", 4f);
+            material.SetFloat("_ThornHeight", 30f);
+            material.SetFloat("_ThornHalfWidth", 28f);
+            var target = RenderTexture.GetTemporary(700, 700, 0, RenderTextureFormat.ARGB32);
+            var previous = RenderTexture.active;
+            var texture = new Texture2D(700, 700, TextureFormat.RGBA32, false);
+            try
+            {
+                RenderTexture.active = target;
+                GL.Clear(true, true, Color.clear);
+                Graphics.Blit(null, target, material);
+                texture.ReadPixels(new Rect(0, 0, 700, 700), 0, 0);
+
+                // Canvas (0, y) is pixel (350, 350 + y), y up.
+                Assert.Greater(texture.GetPixel(350, 350 + 180).a, 0.9f, "the line is there");
+                Assert.Greater(texture.GetPixel(350, 350 + 209).a, 0.9f, "and the thorn rises from it to its point");
+                for (var y = 2; y < 165; y += 1)
+                    Assert.Less(texture.GetPixel(350, 350 + y).a, 0.01f, "nothing at canvas y=" + y);
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.DestroyImmediate(texture);
+                Object.DestroyImmediate(material);
+            }
+        }
+
+        [Test]
         public void The_arc_material_uses_the_arc_shader()
         {
             var material = AssetDatabase.LoadAssetAtPath<Material>(Folder + "Materials/M_DamageArc.mat");
