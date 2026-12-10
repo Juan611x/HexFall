@@ -18,6 +18,7 @@ Shader "HexFall/UI/DamageVignette"
         _EdgeSoftness ("Edge softness", Range(0.005, 0.5)) = 0.08
         _Aspect ("Screen width / height", Float) = 1.7778
         _Seed ("Noise seed", Float) = 0
+        _Opacity ("Opacity (final alpha multiplier)", Range(0, 1)) = 0.5
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -96,6 +97,7 @@ Shader "HexFall/UI/DamageVignette"
             float _EdgeSoftness;
             float _Aspect;
             float _Seed;
+            float _Opacity;
 
             v2f vert(appdata_t v)
             {
@@ -171,6 +173,8 @@ Shader "HexFall/UI/DamageVignette"
                 float alpha = max(ink * body, rim * 0.22);
                 // Nothing at all while idle, and a quick rise so a tiny intensity is not a faint haze.
                 alpha *= saturate(_Intensity * 12.0);
+                // The overall see-through level: the ink is noticeable, not the protagonist.
+                alpha *= _Opacity;
 
                 fixed4 color;
                 color.rgb = lerp(_Color.rgb, _GlowColor.rgb, saturate(rim * (1.0 - ink * 0.6)));

@@ -34,6 +34,7 @@ Material:
     - _DirAngle: 0
     - _DirWeight: 0.6
     - _EdgeSoftness: 0.08
+    - _Opacity: 0.5
     - _Intensity: 0
     - _NoiseScale: 3.5
     - _Seed: 0

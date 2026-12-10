@@ -225,7 +225,7 @@ namespace HexFall.UI.Tests
 
             Assert.IsNotNull(shader, ShaderName);
             Assert.IsTrue(shader.isSupported);
-            foreach (var name in new[] { "_Intensity", "_DirAngle", "_DirWeight", "_Color", "_GlowColor", "_NoiseScale", "_EdgeSoftness" })
+            foreach (var name in new[] { "_Intensity", "_DirAngle", "_DirWeight", "_Color", "_GlowColor", "_NoiseScale", "_EdgeSoftness", "_Opacity" })
                 Assert.GreaterOrEqual(shader.FindPropertyIndex(name), 0, name);
         }
 
@@ -237,11 +237,13 @@ namespace HexFall.UI.Tests
             Assert.IsNotNull(material);
             Assert.AreEqual(ShaderName, material.shader.name);
             Assert.AreEqual(0f, material.GetFloat("_Intensity"), 0f, "idle by default");
+            Assert.AreEqual(0.5f, material.GetFloat("_Opacity"), 0.001f);
         }
 
-        private static Texture2D Render(float intensity, float dirWeight = 0f, float dirAngle = 0f)
+        private static Texture2D Render(float intensity, float dirWeight = 0f, float dirAngle = 0f, float opacity = -1f)
         {
             var material = new Material(Shader.Find(ShaderName));
+            if (opacity >= 0f) material.SetFloat("_Opacity", opacity);
             material.SetFloat("_Intensity", intensity);
             material.SetFloat("_DirWeight", dirWeight);
             material.SetFloat("_DirAngle", dirAngle);
@@ -277,6 +279,40 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void At_full_intensity_the_default_opacity_keeps_the_ink_see_through_but_noticeable()
+        {
+            var texture = Render(1f, 0f, 0f, 0.5f);
+
+            var max = MaxAlpha(texture);
+            var corner = texture.GetPixel(2, 2).a;
+            var side = texture.GetPixel(1, 45).a;
+            Object.DestroyImmediate(texture);
+
+            Assert.LessOrEqual(max, 0.55f, "not the protagonist");
+            Assert.Greater(corner, 0.2f);
+            Assert.Greater(side, 0.2f);
+        }
+
+        [Test]
+        public void Zero_opacity_draws_nothing_even_at_full_intensity()
+        {
+            var texture = Render(1f, 0f, 0f, 0f);
+
+            Assert.AreEqual(0f, MaxAlpha(texture), 0f);
+            Object.DestroyImmediate(texture);
+        }
+
+        [Test]
+        public void The_opacity_defaults_to_half_and_reaches_the_material()
+        {
+            Assert.AreEqual(0.5f, (float)Get("opacity"), 0.001f);
+            Set("opacity", 0.3f);
+            Enable();
+
+            Assert.AreEqual(0.3f, Shown("_Opacity"), 0.0001f);
+        }
+
+        [Test]
         public void With_ink_the_edges_are_dark_and_the_centre_stays_clear()
         {
             var texture = Render(0.8f);
@@ -287,8 +323,8 @@ namespace HexFall.UI.Tests
             Object.DestroyImmediate(texture);
 
             Assert.AreEqual(0f, centre, 0.001f, "the middle of the screen is never inked");
-            Assert.Greater(corner, 0.3f);
-            Assert.Greater(side, 0.3f);
+            Assert.Greater(corner, 0.15f, "half the old 0.3 threshold: the default opacity is 0.5");
+            Assert.Greater(side, 0.15f);
         }
 
         [Test]
@@ -349,6 +385,7 @@ namespace HexFall.UI.Tests
             Assert.IsNotNull(material, "vignette material");
             Assert.AreEqual(ShaderName, material.shader.name);
             Assert.AreEqual(0.6f, serialized.FindProperty("lifetimeSeconds").floatValue, 0.001f);
+            Assert.AreEqual(0.5f, serialized.FindProperty("opacity").floatValue, 0.001f);
         }
     }
 }

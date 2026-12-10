@@ -25,6 +25,8 @@ namespace HexFall.Player
         [SerializeField] private float noiseScale = 3.5f;
         [Tooltip("Softness of the ink's border.")]
         [Range(0.005f, 0.5f), SerializeField] private float edgeSoftness = 0.08f;
+        [Tooltip("How see-through the whole vignette is (1 = solid ink at full intensity, 0 = invisible).")]
+        [Range(0f, 1f), SerializeField] private float opacity = 0.5f;
         [SerializeField] private Color inkColor = new Color(0.231f, 0.039f, 0.071f, 1f);
         [SerializeField] private Color glowColor = new Color(0.882f, 0.114f, 0.282f, 1f);
         [Tooltip("Material with the HexFall/UI/DamageVignette shader; each vignette works on its own copy.")]
@@ -113,6 +115,7 @@ namespace HexFall.Player
             _material.SetFloat("_DirWeight", directionalWeight);
             _material.SetFloat("_NoiseScale", noiseScale);
             _material.SetFloat("_EdgeSoftness", edgeSoftness);
+            _material.SetFloat("_Opacity", opacity);
             _material.SetColor("_Color", inkColor);
             _material.SetColor("_GlowColor", glowColor);
         }
