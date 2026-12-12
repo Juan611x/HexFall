@@ -76,7 +76,10 @@ namespace HexFall.Player.Locomotion
             return ctx.Velocity.y <= 0f ? LocomotionStateId.Fall : Id;
         }
 
-        public void Exit(LocomotionContext ctx) { }
+        public void Exit(LocomotionContext ctx)
+        {
+            ctx.JumpLaunched = false;
+        }
     }
 
     // Falling: gravity accumulates up to the terminal velocity; touching the ground lands and records

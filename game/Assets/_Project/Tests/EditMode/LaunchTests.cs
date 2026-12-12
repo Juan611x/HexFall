@@ -150,6 +150,30 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void TheLaunchFlagClearsWhenTheLaunchedJumpEndsInAFall()
+        {
+            var machine = new LocomotionMachine(new LocomotionSettings(), LocomotionStateId.Grounded);
+            machine.Launch(5f);
+            for (var i = 0; i < 1000 && machine.Current == LocomotionStateId.Jump; i++)
+                machine.Tick(Idle(), new GroundSense(false), Dt);
+            Assert.AreEqual(LocomotionStateId.Fall, machine.Current);
+
+            Assert.IsFalse(machine.Context.JumpLaunched);
+        }
+
+        [Test]
+        public void TheLaunchFlagClearsWhenATeleportLeavesTheLaunchedJump()
+        {
+            var machine = new LocomotionMachine(new LocomotionSettings(), LocomotionStateId.Grounded);
+            machine.Launch(5f);
+
+            machine.Teleport(Vector3.zero, 0f, false);
+
+            Assert.AreEqual(LocomotionStateId.Fall, machine.Current);
+            Assert.IsFalse(machine.Context.JumpLaunched);
+        }
+
+        [Test]
         public void ALaunchedBodyRisesThenFallsAndLands()
         {
             var settings = new LocomotionSettings();
