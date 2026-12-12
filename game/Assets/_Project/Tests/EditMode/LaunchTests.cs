@@ -112,6 +112,44 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void LaunchFlagsTheJumpAsLaunched()
+        {
+            var machine = new LocomotionMachine(new LocomotionSettings(), LocomotionStateId.Grounded);
+
+            machine.Launch(10f);
+
+            Assert.IsTrue(machine.Context.JumpLaunched);
+        }
+
+        [Test]
+        public void AnOrdinaryJumpIsNotFlaggedAsLaunched()
+        {
+            var machine = new LocomotionMachine(new LocomotionSettings(), LocomotionStateId.Grounded);
+
+            machine.Tick(new PlayerIntent(Vector2.zero, false, true, 0f), new GroundSense(true), Dt);
+
+            Assert.AreEqual(LocomotionStateId.Jump, machine.Current);
+            Assert.IsFalse(machine.Context.JumpLaunched);
+        }
+
+        [Test]
+        public void AnOrdinaryJumpAfterALaunchIsNotFlaggedAsLaunched()
+        {
+            var machine = new LocomotionMachine(new LocomotionSettings(), LocomotionStateId.Grounded);
+            machine.Launch(5f);
+            for (var i = 0; i < 1000 && machine.Current != LocomotionStateId.Grounded; i++)
+                machine.Tick(Idle(), new GroundSense(machine.Context.Velocity.y < 0f), Dt);
+            Assert.AreEqual(LocomotionStateId.Grounded, machine.Current);
+            // Let the jump cooldown run out.
+            for (var i = 0; i < 20; i++) machine.Tick(Idle(), new GroundSense(true), Dt);
+
+            machine.Tick(new PlayerIntent(Vector2.zero, false, true, 0f), new GroundSense(true), Dt);
+
+            Assert.AreEqual(LocomotionStateId.Jump, machine.Current);
+            Assert.IsFalse(machine.Context.JumpLaunched);
+        }
+
+        [Test]
         public void ALaunchedBodyRisesThenFallsAndLands()
         {
             var settings = new LocomotionSettings();

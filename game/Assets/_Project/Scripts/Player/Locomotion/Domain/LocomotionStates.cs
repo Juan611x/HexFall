@@ -58,6 +58,7 @@ namespace HexFall.Player.Locomotion
 
         public void Enter(LocomotionContext ctx)
         {
+            ctx.JumpLaunched = !float.IsNaN(ctx.LaunchSpeed);
             var speed = float.IsNaN(ctx.LaunchSpeed) ? Mathf.Sqrt(2f * _settings.jumpHeight * -_settings.gravity) : ctx.LaunchSpeed;
             ctx.LaunchSpeed = float.NaN;
             ctx.Velocity = new Vector3(ctx.Velocity.x, speed, ctx.Velocity.z);
