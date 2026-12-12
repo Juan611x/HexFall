@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e5f28edf59ed525479663adb51295ec0, type: 3}
   m_Name: Spell_Water
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.Spells.SpellDefinition
+  id: water
   displayName: Water
   color: {r: 0.18, g: 0.5, b: 1, a: 1}
   pattern: 3

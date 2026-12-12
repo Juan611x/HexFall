@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e5f28edf59ed525479663adb51295ec0, type: 3}
   m_Name: Spell_Fire
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.Spells.SpellDefinition
+  id: fire
   displayName: Fire
   color: {r: 1, g: 0.33, b: 0.07, a: 1}
   pattern: 1
