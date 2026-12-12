@@ -15,6 +15,12 @@
             <ui:Label name="interact-key" text="E" class="hud-prompt__key" picking-mode="Ignore" />
             <ui:Label name="interact-text" text="Swap spell" class="hud-prompt__text" picking-mode="Ignore" />
         </hf:InkPromptElement>
+        <hf:TutorialPanelElement name="tutorial-panel" class="hud-tutorial">
+            <ui:Label name="tutorial-message" text="" class="hud-tutorial__message" picking-mode="Ignore" />
+            <ui:VisualElement name="tutorial-progress" class="hud-tutorial__bar" picking-mode="Ignore">
+                <ui:VisualElement name="tutorial-progress-fill" class="hud-tutorial__fill" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </hf:TutorialPanelElement>
         <ui:Instance template="KillFeed" class="hud-block" picking-mode="Ignore" />
         <ui:Instance template="MatchNotices" class="hud-block" picking-mode="Ignore" />
         <ui:Instance template="Scoreboard" class="hud-block" picking-mode="Ignore" />
