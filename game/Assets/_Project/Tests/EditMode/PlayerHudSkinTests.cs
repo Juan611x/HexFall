@@ -1,0 +1,162 @@
+using System.IO;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace HexFall.UI.Tests
+{
+    // The player cluster is skinned with generated art: textures with UI import settings, a Hud.uxml structure
+    // the cluster controller drives, and a fill that is clipped (never squashed) by a mask whose width is the health.
+    public class PlayerHudSkinTests
+    {
+        private const string HudUxml = "Assets/_Project/UI/Hud/Hud.uxml";
+        private const string HudUss = "Assets/_Project/UI/Hud/Hud.uss";
+        private const string TextureFolder = "Assets/_Project/UI/Textures/Hud/";
+
+        private static readonly string[] Textures =
+        {
+            "T_Hud_HealthBarFrame.png", "T_Hud_HealthBarFill.png", "T_Hud_PortraitFrame.png",
+            "T_Hud_PortraitBackdrop.png", "T_Hud_ShieldCharge.png",
+        };
+
+        private static readonly string[] ClusterParts =
+        {
+            "player-portrait-backdrop", "player-portrait", "player-portrait-frame", "player-health-bar",
+            "player-health-fill-mask", "player-health-fill", "player-shields",
+        };
+
+        private static InkPlayerHudElement Cluster()
+        {
+            var uxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(HudUxml);
+            Assert.IsNotNull(uxml, "Hud.uxml loads");
+            var root = uxml.Instantiate();
+            var cluster = root.Q<InkPlayerHudElement>("player-cluster");
+            Assert.IsNotNull(cluster, "the cluster is in Hud.uxml");
+            return cluster;
+        }
+
+        [TestCaseSource(nameof(Textures))]
+        public void Textures_exist_with_ui_import_settings(string file)
+        {
+            var path = TextureFolder + file;
+            Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<Texture2D>(path), file + " is imported");
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            Assert.IsNotNull(importer, file + " has an importer");
+            Assert.AreEqual(TextureImporterType.Default, importer.textureType, file);
+            Assert.IsFalse(importer.mipmapEnabled, file + " mipmaps");
+            Assert.AreEqual(FilterMode.Bilinear, importer.filterMode, file + " filter");
+            Assert.AreEqual(TextureImporterCompression.Uncompressed, importer.textureCompression, file + " compression");
+            Assert.IsTrue(importer.alphaIsTransparency, file + " alphaIsTransparency");
+            Assert.IsTrue(importer.sRGBTexture, file + " sRGB");
+            Assert.GreaterOrEqual(importer.maxTextureSize, 1024, file + " max size");
+            Assert.AreEqual(TextureImporterNPOTScale.None, importer.npotScale, file + " npot");
+        }
+
+        [TestCaseSource(nameof(ClusterParts))]
+        public void Hud_uxml_cluster_has_the_skin_parts(string part)
+        {
+            Assert.IsNotNull(Cluster().Q(part), part);
+        }
+
+        [Test]
+        public void Portrait_frame_is_drawn_above_the_backdrop_with_the_placeholder_between()
+        {
+            var cluster = Cluster();
+            var order = new System.Collections.Generic.List<string>();
+            foreach (var child in cluster.Children()) order.Add(child.name);
+            var backdrop = order.IndexOf("player-portrait-backdrop");
+            var label = order.IndexOf("player-portrait");
+            var frame = order.IndexOf("player-portrait-frame");
+            Assert.Less(backdrop, label);
+            Assert.Less(label, frame);
+        }
+
+        [Test]
+        public void Hud_uss_references_every_texture()
+        {
+            var uss = File.ReadAllText(HudUss);
+            foreach (var file in Textures) StringAssert.Contains(file, uss);
+        }
+
+        [Test]
+        public void Fill_mask_width_follows_the_health_fraction_and_the_fill_keeps_its_size()
+        {
+            var cluster = Cluster();
+            var mask = cluster.Q("player-health-fill-mask");
+            var fill = cluster.Q("player-health-fill");
+
+            cluster.SetStatus(0.4f, new[] { SealState.Intact });
+            Assert.AreEqual(LengthUnit.Percent, mask.style.width.value.unit);
+            Assert.AreEqual(40f, mask.style.width.value.value, 0.001f);
+
+            cluster.SetStatus(1f, new[] { SealState.Intact });
+            Assert.AreEqual(100f, mask.style.width.value.value, 0.001f);
+
+            cluster.SetStatus(0f, new SealState[0]);
+            Assert.AreEqual(0f, mask.style.width.value.value, 0.001f);
+
+            Assert.AreEqual(StyleKeyword.Null, fill.style.width.keyword, "the fill is sized by USS, never by the fraction");
+        }
+
+        [Test]
+        public void Health_fraction_is_clamped()
+        {
+            var cluster = Cluster();
+            var mask = cluster.Q("player-health-fill-mask");
+            cluster.SetStatus(-3f, new SealState[0]);
+            Assert.AreEqual(0f, mask.style.width.value.value, 0.001f);
+            cluster.SetStatus(7f, new SealState[0]);
+            Assert.AreEqual(100f, mask.style.width.value.value, 0.001f);
+        }
+
+        [Test]
+        public void Shields_show_one_icon_per_seal_with_intact_and_spent_classes()
+        {
+            var cluster = Cluster();
+            var shields = cluster.Q("player-shields");
+
+            cluster.SetStatus(0.4f, new[] { SealState.Intact, SealState.Intact, SealState.Spent });
+            Assert.AreEqual(3, shields.childCount);
+            Assert.AreEqual(2, shields.Query(className: "hud-player__shield--intact").ToList().Count);
+            Assert.AreEqual(1, shields.Query(className: "hud-player__shield--spent").ToList().Count);
+            foreach (var child in shields.Children()) Assert.IsTrue(child.ClassListContains("hud-player__shield"));
+
+            cluster.SetStatus(1f, new[] { SealState.Intact, SealState.Intact, SealState.Intact, SealState.Intact, SealState.Intact });
+            Assert.AreEqual(5, shields.childCount);
+
+            cluster.SetStatus(0f, new SealState[0]);
+            Assert.AreEqual(0, shields.childCount);
+        }
+
+        [Test]
+        public void Shield_icons_are_reused_and_switch_state_in_place()
+        {
+            var cluster = Cluster();
+            var shields = cluster.Q("player-shields");
+            cluster.SetStatus(1f, new[] { SealState.Intact, SealState.Intact });
+            var first = shields[0];
+
+            cluster.SetStatus(1f, new[] { SealState.Spent, SealState.Intact });
+
+            Assert.AreSame(first, shields[0]);
+            Assert.IsTrue(first.ClassListContains("hud-player__shield--spent"));
+            Assert.IsFalse(first.ClassListContains("hud-player__shield--intact"));
+        }
+
+        [Test]
+        public void Null_seals_show_no_shields()
+        {
+            var cluster = Cluster();
+            cluster.SetStatus(0.5f, null);
+            Assert.AreEqual(0, cluster.Q("player-shields").childCount);
+        }
+
+        [Test]
+        public void Set_status_does_not_throw_without_the_skin_children()
+        {
+            var bare = new InkPlayerHudElement();
+            Assert.DoesNotThrow(() => bare.SetStatus(0.5f, new[] { SealState.Intact }));
+        }
+    }
+}

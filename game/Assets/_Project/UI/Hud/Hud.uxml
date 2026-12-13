@@ -7,9 +7,19 @@
         <hf:HexCrosshairElement name="crosshair" class="hud-crosshair" />
         <hf:SpellRingElement name="spell-ring" class="hud-spell-ring" />
         <hf:InkPlayerHudElement name="player-cluster" class="hud-player">
+            <ui:VisualElement name="player-portrait-backdrop" class="hud-player__portrait-backdrop" picking-mode="Ignore" />
             <ui:Label name="player-portrait" text="PORTRAIT" class="hud-player__portrait" picking-mode="Ignore" />
+            <ui:VisualElement name="player-portrait-frame" class="hud-player__portrait-frame" picking-mode="Ignore" />
+            <ui:VisualElement name="player-health-bar" class="hud-player__health-bar" picking-mode="Ignore">
+                <ui:VisualElement name="player-health-track" class="hud-player__health-track" picking-mode="Ignore">
+                    <ui:VisualElement name="player-health-fill-mask" class="hud-player__health-mask" picking-mode="Ignore">
+                        <ui:VisualElement name="player-health-fill" class="hud-player__health-fill" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
             <ui:Label name="player-name" text="Wizard" class="hud-player__name" picking-mode="Ignore" />
             <ui:Label name="player-health" text="100 / 100" class="hud-player__health" picking-mode="Ignore" />
+            <ui:VisualElement name="player-shields" class="hud-player__shields" picking-mode="Ignore" />
         </hf:InkPlayerHudElement>
         <hf:InkPromptElement name="interact-prompt" class="hud-prompt">
             <ui:Label name="interact-key" text="E" class="hud-prompt__key" picking-mode="Ignore" />
