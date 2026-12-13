@@ -162,9 +162,30 @@ namespace HexFall.UI.Tests
                 var hit = Hit(_player, Spell("fire"));
                 component.TakeHit(hit);
                 component.TakeHit(new HitInfo(1000, _player, Vector3.zero, Vector3.up, hit.Spell));
+                Assert.AreEqual(0, component.CurrentHealth, "the second hit must kill the dummy");
                 component.TakeHit(hit); // already dead: ignored by the dummy, not reported
                 Assert.AreEqual(2, seen.Count);
                 Assert.AreSame(_player, seen[0].Source);
+            }
+            finally
+            {
+                DummyHitFeed.Hit -= Handler;
+            }
+        }
+
+        [Test]
+        public void AThrowingListenerDoesNotCancelTheHit()
+        {
+            var dummy = Track((GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(DummyPath)));
+            var component = dummy.GetComponent<TrainingDummy>();
+            component.GetType().GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(component, null);
+            void Handler(HitInfo h) => throw new System.InvalidOperationException("listener failure");
+            DummyHitFeed.Hit += Handler;
+            try
+            {
+                var before = component.CurrentHealth;
+                Assert.Throws<System.InvalidOperationException>(() => component.TakeHit(Hit(_player, Spell("fire"))));
+                Assert.Less(component.CurrentHealth, before);
             }
             finally
             {

@@ -35,7 +35,6 @@ namespace HexFall.Player
         public void TakeHit(HitInfo hit)
         {
             if (_health.IsDead) return;
-            DummyHitFeed.Report(hit);
             _lastDamage = _health.TakeDamage(hit.Damage);
             DamageFeed.Report(transform.position + Vector3.up * damagePopupHeight, _lastDamage);
             if (_hitShell != null) _hitShell.Play(hit);
@@ -49,6 +48,8 @@ namespace HexFall.Player
                 _animator.SetTrigger(HitTrigger);
             }
             Refresh();
+            // Reported last, so a failing listener cannot cancel a hit the dummy already took.
+            DummyHitFeed.Report(hit);
         }
 
         private void Update()
