@@ -25,9 +25,19 @@ namespace HexFall.Tutorial.Runtime
         private void Awake()
         {
             _motor = FindAnyObjectByType<PlayerMotor>();
-            // The player's casts carry the combat object as their source, so it is the local player for ownership.
-            _combat = _motor != null ? _motor.GetComponent<PlayerCombat>() : null;
+            _combat = FindLocalCombat(_motor != null ? _motor.gameObject : null);
             _hud = FindAnyObjectByType<PlayerHud>();
+        }
+
+        // The player's casts carry the combat object as their source, so it is the local player for ownership.
+        // Without it the tutorial cannot start, so a missing one is reported instead of failing silently.
+        public static PlayerCombat FindLocalCombat(GameObject player)
+        {
+            if (player == null) return null;
+            var combat = player.GetComponent<PlayerCombat>();
+            if (combat == null)
+                Debug.LogWarning($"TutorialRunner: '{player.name}' has no PlayerCombat next to its PlayerMotor; the tutorial will not start.", player);
+            return combat;
         }
 
         // The motor creates its machine in Awake; bind here, and again in Start in case it was enabled later.
