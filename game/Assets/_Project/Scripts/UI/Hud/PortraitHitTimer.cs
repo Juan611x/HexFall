@@ -23,12 +23,14 @@ namespace HexFall.UI
         }
 
         // Feeds the latest health. The first value only sets the baseline; a later lower value is a hit
-        // that restarts the pose; heals and equal values never are.
-        public void Observe(int health, float now)
+        // that restarts the pose and returns true; heals and equal values never are.
+        public bool Observe(int health, float now)
         {
-            if (_seen && health < _lastHealth) _hitUntil = now + _duration;
+            var hit = _seen && health < _lastHealth;
+            if (hit) _hitUntil = now + _duration;
             _lastHealth = health;
             _seen = true;
+            return hit;
         }
 
         // Forgets the baseline and any running hit; the next observation starts over.

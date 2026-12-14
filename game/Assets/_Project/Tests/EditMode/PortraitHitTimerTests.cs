@@ -94,5 +94,15 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(PortraitPose.Hit, timer.PoseAt(5.39f));
             Assert.AreEqual(PortraitPose.Idle, timer.PoseAt(5.4f));
         }
+
+        [Test]
+        public void Observe_reports_a_hit_only_for_a_health_drop()
+        {
+            var timer = new PortraitHitTimer();
+            Assert.IsFalse(timer.Observe(100, 0f), "baseline");
+            Assert.IsFalse(timer.Observe(100, 1f), "unchanged");
+            Assert.IsTrue(timer.Observe(80, 2f), "drop");
+            Assert.IsFalse(timer.Observe(90, 3f), "heal");
+        }
     }
 }
