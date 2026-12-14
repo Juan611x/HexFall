@@ -22,11 +22,12 @@ namespace HexFall.UI
         private SpellRingElement _ring;
         private TutorialPanelElement _tutorial;
         private VisualElement _spellGlyph;
-        private VisualElement _spellHighlight;
+        private VisualElement[] _spellLayers = new VisualElement[0];
+        private bool _spellPulseApplied;
 
         private readonly PortraitHitTimer _hits = new PortraitHitTimer();
         private readonly RingPulse _pulse = new RingPulse();
-        private readonly RingGlint _glint = new RingGlint();
+        private readonly RingPulse _spellPulse = new RingPulse();
         private bool _glyphSeen;
         private Texture2D _lastGlyph;
         private PortraitPose _pose = PortraitPose.Idle;
@@ -46,7 +47,11 @@ namespace HexFall.UI
             _ring = root.Q<SpellRingElement>("spell-ring");
             _tutorial = root.Q<TutorialPanelElement>("tutorial-panel");
             _spellGlyph = root.Q("spell-indicator-glyph");
-            _spellHighlight = root.Q("spell-indicator-highlight");
+            _spellLayers = new[]
+            {
+                root.Q("spell-indicator-shadow"), root.Q("spell-indicator-frame"),
+                root.Q("spell-indicator-inner-shadow"), _spellGlyph,
+            };
             ShowPlaceholder();
         }
 
@@ -56,7 +61,7 @@ namespace HexFall.UI
         {
             _hits.Reset();
             _pulse.Reset();
-            _glint.Reset();
+            _spellPulse.Reset();
             _glyphSeen = false;
             Show(new PlayerStatus(playerName, health, maxHealth, shieldCharges, maxShieldCharges));
             _hits.Reset();
@@ -71,14 +76,14 @@ namespace HexFall.UI
             RefreshMotion();
         }
 
-        // Applies the ring motion for the current time: the portrait pulse and the spell glint (both clear to the USS
+        // Applies the ring motion for the current time: the portrait pulse and the spell ring pulse (both clear to the USS
         // resting look once they end).
         internal void RefreshMotion()
         {
             var now = Clock();
             var pulse = _pulse.Sample(now);
-            _cluster?.SetPulse(pulse.Scale, pulse.Flash);
-            RingMotion.ApplyGlint(_spellHighlight, _glint.Sample(now));
+            _cluster?.SetPulse(pulse);
+            RingMotion.ApplyScale(_spellLayers, 1f, _spellPulse.Sample(now), ref _spellPulseApplied);
         }
 
         // The portrait suit color from the local wizard; kept so it survives the HUD being rebuilt.
@@ -111,10 +116,10 @@ namespace HexFall.UI
         public void SetSpellRing(SpellRingState state, Color color) => _ring?.SetState(state, color);
 
         // The current spell indicator: null clears the inline image so the USS default (arcane) shows.
-        // The first glyph is the baseline; a later different one (a real spell change) starts the ring glint.
+        // The first glyph is the baseline; a later different one (a real spell change) starts the spell ring pulse.
         public void SetSpellGlyph(Texture2D glyph)
         {
-            if (_glyphSeen && glyph != _lastGlyph) _glint.Trigger(Clock());
+            if (_glyphSeen && glyph != _lastGlyph) _spellPulse.Trigger(Clock());
             _glyphSeen = true;
             _lastGlyph = glyph;
             RefreshMotion();

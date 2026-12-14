@@ -2,21 +2,7 @@ using UnityEngine;
 
 namespace HexFall.UI
 {
-    // What the portrait ring shows at one instant: Scale multiplies its resting scale (1 = rest) and Flash is how
-    // far the highlight brightens toward full opacity (0 = resting look).
-    public readonly struct RingPulseSample
-    {
-        public RingPulseSample(float scale, float flash)
-        {
-            Scale = scale;
-            Flash = flash;
-        }
-
-        public float Scale { get; }
-        public float Flash { get; }
-    }
-
-    // The portrait ring's bounce on a hit. Pure on purpose: the caller owns the clock.
+    // The scale bounce of a HUD ring (portrait on a hit, spell ring on a spell change). Pure on purpose: the caller owns the clock.
     public sealed class RingPulse
     {
         public const float DefaultDuration = 0.4f;
@@ -45,13 +31,12 @@ namespace HexFall.UI
 
         public bool IsActive(float now) => Progress(now, out _);
 
-        // One half-sine bounce: scale and flash rise together to the peak mid-way and are exactly 1 and 0 again
-        // when the duration is over.
-        public RingPulseSample Sample(float now)
+        // One half-sine bounce: the multiplier of the resting scale rises to the peak mid-way and is exactly 1
+        // again when the duration is over.
+        public float Sample(float now)
         {
-            if (!Progress(now, out var t)) return new RingPulseSample(1f, 0f);
-            var arc = Mathf.Sin(Mathf.PI * t);
-            return new RingPulseSample(1f + _peakGrowth * arc, arc);
+            if (!Progress(now, out var t)) return 1f;
+            return 1f + _peakGrowth * Mathf.Sin(Mathf.PI * t);
         }
 
         private bool Progress(float now, out float t)

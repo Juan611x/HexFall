@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -16,16 +17,17 @@ namespace HexFall.UI
         private const string SpentClass = "hud-player__shield--spent";
         private const string RobeName = "player-portrait-robe";
         private const string HitClass = "hud-player--hit";
-        private const string PortraitHighlightName = "player-portrait-highlight";
         private static readonly string[] PulseLayerNames =
         {
             "player-portrait-shadow", "player-portrait-backdrop", "player-portrait-inner-shadow", "player-portrait-frame",
-            PortraitHighlightName, "player-portrait-base", RobeName,
+            "player-portrait-base", RobeName,
         };
 
         private VisualElement _mask;
         private VisualElement _shields;
         private VisualElement _robe;
+        private VisualElement[] _pulseLayers;
+        private bool _pulseApplied;
 
         public InkPlayerHudElement()
         {
@@ -50,23 +52,23 @@ namespace HexFall.UI
             if (_robe != null) _robe.style.unityBackgroundImageTintColor = tint;
         }
 
-        // The portrait ring's bounce: every portrait layer grows by scaleMultiplier over its USS resting scale (each keeps
-        // its own transform-origin, so they stay aligned) and the highlight brightens toward full opacity by flash.
-        // At rest (1, 0) the inline styles are cleared so the USS values apply exactly.
-        public void SetPulse(float scaleMultiplier, float flash)
+        // The portrait ring's bounce: every portrait layer grows by scaleMultiplier over its USS resting scale. At rest
+        // (1) the inline styles are cleared once and idle frames write nothing.
+        public void SetPulse(float scaleMultiplier)
         {
-            var resting = scaleMultiplier == 1f && flash == 0f;
+            _pulseLayers ??= FindPulseLayers();
+            RingMotion.ApplyScale(_pulseLayers, RingMotion.PortraitRestScale, scaleMultiplier, ref _pulseApplied);
+        }
+
+        private VisualElement[] FindPulseLayers()
+        {
+            var found = new List<VisualElement>(PulseLayerNames.Length);
             foreach (var name in PulseLayerNames)
             {
                 var layer = this.Q(name);
-                if (layer == null) continue;
-                layer.style.scale = resting
-                    ? StyleKeyword.Null
-                    : new StyleScale(new Scale(new Vector3(RingMotion.PortraitRestScale * scaleMultiplier, RingMotion.PortraitRestScale * scaleMultiplier, 1f)));
+                if (layer != null) found.Add(layer);
             }
-
-            var highlight = this.Q(PortraitHighlightName);
-            if (highlight != null) highlight.style.opacity = resting ? StyleKeyword.Null : RingMotion.Flashed(flash);
+            return found.ToArray();
         }
 
         private void ShowSeals(SealState[] seals)

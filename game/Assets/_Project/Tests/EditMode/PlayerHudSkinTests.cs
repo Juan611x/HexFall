@@ -20,13 +20,13 @@ namespace HexFall.UI.Tests
             "T_Hud_PortraitBackdrop.png", "T_Hud_ShieldCharge.png", "T_Hud_SpellFrame.png",
             "T_Hud_Portrait_Idle_Base.png", "T_Hud_Portrait_Idle_Robe.png",
             "T_Hud_Portrait_Hit_Base.png", "T_Hud_Portrait_Hit_Robe.png",
-            "T_Hud_PortraitShadow.png", "T_Hud_PortraitInnerShadow.png", "T_Hud_PortraitHighlight.png",
-            "T_Hud_SpellShadow.png", "T_Hud_SpellInnerShadow.png", "T_Hud_SpellHighlight.png",
+            "T_Hud_PortraitShadow.png", "T_Hud_PortraitInnerShadow.png",
+            "T_Hud_SpellShadow.png", "T_Hud_SpellInnerShadow.png",
         };
 
         private static readonly string[] ClusterParts =
         {
-            "player-portrait-shadow", "player-portrait-inner-shadow", "player-portrait-highlight",
+            "player-portrait-shadow", "player-portrait-inner-shadow",
             "player-portrait-backdrop", "player-portrait-frame", "player-portrait-base", "player-portrait-robe", "player-health-bar",
             "player-health-fill-mask", "player-health-fill", "player-shields",
         };
@@ -104,7 +104,7 @@ namespace HexFall.UI.Tests
             string[] expected =
             {
                 "player-portrait-shadow", "player-portrait-backdrop", "player-portrait-inner-shadow", "player-portrait-frame",
-                "player-portrait-highlight", "player-portrait-base", "player-portrait-robe",
+                "player-portrait-base", "player-portrait-robe",
             };
             var last = -1;
             foreach (var name in expected)
@@ -116,7 +116,7 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void Spell_indicator_layers_stack_shadow_frame_inner_shadow_highlight_glyph()
+        public void Spell_indicator_layers_stack_shadow_frame_inner_shadow_glyph()
         {
             var indicator = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(HudUxml).Instantiate().Q("spell-indicator");
             var order = new System.Collections.Generic.List<string>();
@@ -125,9 +125,19 @@ namespace HexFall.UI.Tests
                 new[]
                 {
                     "spell-indicator-shadow", "spell-indicator-frame", "spell-indicator-inner-shadow",
-                    "spell-indicator-highlight", "spell-indicator-glyph",
+                    "spell-indicator-glyph",
                 }, order);
             foreach (var child in indicator.Children()) Assert.AreEqual(PickingMode.Ignore, child.pickingMode, child.name);
+        }
+
+        [Test]
+        public void The_specular_highlight_layers_are_gone()
+        {
+            var uss = File.ReadAllText(HudUss);
+            StringAssert.DoesNotContain("highlight", uss.ToLowerInvariant());
+            StringAssert.DoesNotContain("highlight", File.ReadAllText("Assets/_Project/UI/Hud/Hud.uxml").ToLowerInvariant());
+            foreach (var file in new[] { "T_Hud_PortraitHighlight.png", "T_Hud_SpellHighlight.png" })
+                Assert.IsFalse(File.Exists(TextureFolder + file), file);
         }
 
         [Test]

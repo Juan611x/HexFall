@@ -8,16 +8,20 @@ using Object = UnityEngine.Object;
 
 namespace HexFall.UI.Tests
 {
-    // PlayerHud turning a spell change into the spell ring's glint and a health drop into the portrait ring's pulse,
+    // PlayerHud turning a spell change into the spell ring's pulse and a health drop into the portrait ring's pulse,
     // applied as inline styles on top of the USS resting look (idle clears them back to the USS values).
     public class RingMotionHudTests
     {
         private const string HudUxml = "Assets/_Project/UI/Hud/Hud.uxml";
         private const string HudUss = "Assets/_Project/UI/Hud/Hud.uss";
+        private static readonly string[] SpellLayers =
+        {
+            "spell-indicator-shadow", "spell-indicator-frame", "spell-indicator-inner-shadow", "spell-indicator-glyph",
+        };
         private static readonly string[] PortraitLayers =
         {
             "player-portrait-shadow", "player-portrait-backdrop", "player-portrait-inner-shadow",
-            "player-portrait-frame", "player-portrait-highlight", "player-portrait-base", "player-portrait-robe",
+            "player-portrait-frame", "player-portrait-base", "player-portrait-robe",
         };
 
         private GameObject _hudObject;
@@ -52,7 +56,9 @@ namespace HexFall.UI.Tests
             Set(hud, "_name", new Label());
             Set(hud, "_health", new Label());
             Set(hud, "_spellGlyph", _root.Q("spell-indicator-glyph"));
-            Set(hud, "_spellHighlight", _root.Q("spell-indicator-highlight"));
+            var spellLayers = new VisualElement[SpellLayers.Length];
+            for (var i = 0; i < spellLayers.Length; i++) spellLayers[i] = _root.Q(SpellLayers[i]);
+            Set(hud, "_spellLayers", spellLayers);
             hud.Clock = () => clock[0];
             return hud;
         }
@@ -60,8 +66,7 @@ namespace HexFall.UI.Tests
         private static PlayerStatus Status(int health) => new PlayerStatus("Wizard", health, 100, 3, 3);
 
         private VisualElement Frame => _root.Q("player-portrait-frame");
-        private VisualElement PortraitHighlight => _root.Q("player-portrait-highlight");
-        private VisualElement SpellHighlight => _root.Q("spell-indicator-highlight");
+        private VisualElement SpellFrame => _root.Q("spell-indicator-frame");
 
         private static string Rule(string selector)
         {
@@ -79,8 +84,6 @@ namespace HexFall.UI.Tests
         public void The_code_rest_constants_match_the_uss()
         {
             StringAssert.Contains("scale: " + Num(RingMotion.PortraitRestScale) + " ", Rule(".hud-player__portrait-frame"));
-            StringAssert.Contains("opacity: " + Num(RingMotion.HighlightRestOpacity) + ";", Rule(".hud-spell__highlight"));
-            StringAssert.Contains("opacity: " + Num(RingMotion.HighlightRestOpacity) + ";", Rule(".hud-player__portrait-highlight"));
         }
 
         // ---- portrait pulse ----
@@ -104,7 +107,6 @@ namespace HexFall.UI.Tests
                 Assert.AreEqual(expected, scale.value.value.x, 1e-3f, layer);
                 Assert.AreEqual(expected, scale.value.value.y, 1e-3f, layer);
             }
-            Assert.AreEqual(1f, PortraitHighlight.style.opacity.value, 1e-3f, "the highlight flashes to full");
         }
 
         [Test]
@@ -120,7 +122,6 @@ namespace HexFall.UI.Tests
 
             foreach (var layer in PortraitLayers)
                 Assert.AreEqual(StyleKeyword.Null, _root.Q(layer).style.scale.keyword, layer);
-            Assert.AreEqual(StyleKeyword.Null, PortraitHighlight.style.opacity.keyword);
         }
 
         [Test]
@@ -150,44 +151,56 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(RingMotion.PortraitRestScale * (1f + RingPulse.DefaultPeakGrowth), Frame.style.scale.value.value.x, 1e-3f);
         }
 
-        // ---- spell glint ----
+        // ---- spell pulse ----
 
         [Test]
-        public void The_first_spell_glyph_is_the_baseline_and_does_not_glint()
+        public void The_first_spell_glyph_is_the_baseline_and_does_not_pulse()
         {
             var clock = new[] { 1f };
             var hud = NewHud(clock);
             hud.SetSpellGlyph(_glyphA);
-            clock[0] = 1.2f;
+            clock[0] = 1f + RingPulse.DefaultDuration * 0.5f;
             hud.RefreshMotion();
-            Assert.AreEqual(StyleKeyword.Null, SpellHighlight.style.rotate.keyword);
-            Assert.AreEqual(StyleKeyword.Null, SpellHighlight.style.opacity.keyword);
+            foreach (var layer in SpellLayers) Assert.AreEqual(StyleKeyword.Null, _root.Q(layer).style.scale.keyword, layer);
         }
 
         [Test]
-        public void A_spell_change_flashes_and_rotates_the_spell_highlight_then_settles()
+        public void A_spell_change_pulses_every_spell_ring_layer_then_settles()
         {
             var clock = new[] { 1f };
             var hud = NewHud(clock);
             hud.SetSpellGlyph(_glyphA);
             hud.SetSpellGlyph(_glyphB);
 
-            clock[0] = 1f + RingGlint.DefaultDuration * 0.5f;
+            clock[0] = 1f + RingPulse.DefaultDuration * 0.5f;
             hud.RefreshMotion();
-            Assert.AreEqual(StyleKeyword.Undefined, SpellHighlight.style.rotate.keyword);
-            var degrees = SpellHighlight.style.rotate.value.angle.ToDegrees();
-            Assert.Greater(degrees, 0f);
-            Assert.Less(degrees, 360f);
-            Assert.AreEqual(1f, SpellHighlight.style.opacity.value, 1e-3f);
+            foreach (var layer in SpellLayers)
+            {
+                var scale = _root.Q(layer).style.scale;
+                Assert.AreEqual(StyleKeyword.Undefined, scale.keyword, layer);
+                Assert.AreEqual(1f + RingPulse.DefaultPeakGrowth, scale.value.value.x, 1e-3f, layer);
+                Assert.AreEqual(1f + RingPulse.DefaultPeakGrowth, scale.value.value.y, 1e-3f, layer);
+            }
 
-            clock[0] = 1f + RingGlint.DefaultDuration + 0.01f;
+            clock[0] = 1f + RingPulse.DefaultDuration + 0.01f;
             hud.RefreshMotion();
-            Assert.AreEqual(StyleKeyword.Null, SpellHighlight.style.rotate.keyword);
-            Assert.AreEqual(StyleKeyword.Null, SpellHighlight.style.opacity.keyword);
+            foreach (var layer in SpellLayers) Assert.AreEqual(StyleKeyword.Null, _root.Q(layer).style.scale.keyword, layer);
         }
 
         [Test]
-        public void The_same_glyph_again_does_not_restart_the_glint_but_clearing_to_the_base_spell_does()
+        public void The_spell_pulse_leaves_the_indicator_container_scale_alone()
+        {
+            var clock = new[] { 1f };
+            var hud = NewHud(clock);
+            hud.SetSpellGlyph(_glyphA);
+            hud.SetSpellGlyph(_glyphB);
+            clock[0] = 1f + RingPulse.DefaultDuration * 0.5f;
+            hud.RefreshMotion();
+            Assert.AreEqual(StyleKeyword.Null, _root.Q("spell-indicator").style.scale.keyword);
+        }
+
+        [Test]
+        public void The_same_glyph_again_does_not_restart_the_pulse_but_clearing_to_the_base_spell_does()
         {
             var clock = new[] { 1f };
             var hud = NewHud(clock);
@@ -195,12 +208,12 @@ namespace HexFall.UI.Tests
             hud.SetSpellGlyph(_glyphA);
             clock[0] = 1.2f;
             hud.RefreshMotion();
-            Assert.AreEqual(StyleKeyword.Null, SpellHighlight.style.rotate.keyword, "no change, no glint");
+            Assert.AreEqual(StyleKeyword.Null, SpellFrame.style.scale.keyword, "no change, no pulse");
 
             hud.SetSpellGlyph(null);
-            clock[0] = 1.2f + RingGlint.DefaultDuration * 0.5f;
+            clock[0] = 1.2f + RingPulse.DefaultDuration * 0.5f;
             hud.RefreshMotion();
-            Assert.AreEqual(StyleKeyword.Undefined, SpellHighlight.style.rotate.keyword, "back to the base spell is a change");
+            Assert.AreEqual(StyleKeyword.Undefined, SpellFrame.style.scale.keyword, "back to the base spell is a change");
         }
 
         [Test]
@@ -213,7 +226,18 @@ namespace HexFall.UI.Tests
             hud.SetSpellGlyph(_glyphB);
             clock[0] = 1.2f;
             hud.RefreshMotion();
-            Assert.AreEqual(StyleKeyword.Null, SpellHighlight.style.rotate.keyword);
+            Assert.AreEqual(StyleKeyword.Null, SpellFrame.style.scale.keyword);
+        }
+
+        [Test]
+        public void An_idle_pulse_does_not_write_styles_over_a_later_outside_change()
+        {
+            var clock = new[] { 1f };
+            var hud = NewHud(clock);
+            hud.RefreshMotion();
+            Frame.style.scale = new StyleScale(new Scale(new Vector3(2f, 2f, 1f)));
+            hud.RefreshMotion();
+            Assert.AreEqual(2f, Frame.style.scale.value.value.x, "idle frames skip the style writes");
         }
 
         [Test]
@@ -224,7 +248,7 @@ namespace HexFall.UI.Tests
             Assert.DoesNotThrow(() => hud.SetSpellGlyph(_glyphA));
             Assert.DoesNotThrow(() => hud.RefreshMotion());
             var bare = new InkPlayerHudElement();
-            Assert.DoesNotThrow(() => bare.SetPulse(1.04f, 1f));
+            Assert.DoesNotThrow(() => bare.SetPulse(1.04f));
         }
     }
 }
