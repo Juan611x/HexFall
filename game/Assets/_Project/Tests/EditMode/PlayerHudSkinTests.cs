@@ -58,6 +58,10 @@ namespace HexFall.UI.Tests
             Assert.IsTrue(importer.sRGBTexture, file + " sRGB");
             Assert.GreaterOrEqual(importer.maxTextureSize, 1024, file + " max size");
             Assert.AreEqual(TextureImporterNPOTScale.None, importer.npotScale, file + " npot");
+            // Repeat makes filtering (and mipmaps) at one edge sample the opposite edge, so art touching the bottom
+            // row (the portrait's circle cut) leaks a line above the top. HUD textures are never tiled.
+            Assert.AreEqual(TextureWrapMode.Clamp, importer.wrapModeU, file + " wrap U");
+            Assert.AreEqual(TextureWrapMode.Clamp, importer.wrapModeV, file + " wrap V");
         }
 
         [TestCaseSource(nameof(ClusterParts))]
