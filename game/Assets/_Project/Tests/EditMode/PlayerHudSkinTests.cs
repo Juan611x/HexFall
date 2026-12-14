@@ -200,13 +200,15 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void The_shared_hud_prefab_renders_through_the_psx_post_pass()
+        public void The_shared_hud_prefab_is_a_full_resolution_overlay_outside_the_psx_post_pass()
         {
+            // The PSX composite runs at the URP render scale (half resolution), which blurred and dithered the HUD art.
+            // The game keeps its PSX look; the HUD draws as a crisp screen overlay at full resolution.
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/UI/Hud.prefab");
             var target = prefab.GetComponent<PsxUiTarget>();
             Assert.IsNotNull(target, "PsxUiTarget on the Hud prefab");
             Assert.IsTrue(target.enabled, "the PSX target is enabled");
-            Assert.IsTrue(target.PsxUiEnabled, "the PSX composite is on");
+            Assert.IsFalse(target.PsxUiEnabled, "the PSX composite is off for the HUD");
 
             var settings = new SerializedObject(target).FindProperty("panelSettings").objectReferenceValue;
             Assert.AreEqual(prefab.GetComponent<UIDocument>().panelSettings, settings,

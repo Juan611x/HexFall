@@ -360,4 +360,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.UI::HexFall.UI.PsxUiTarget
   panelSettings: {fileID: 11400000, guid: 45307fc7fcf2b4248a4c9d920ec419fd, type: 2}
-  psxUiEnabled: 1
+  psxUiEnabled: 0
