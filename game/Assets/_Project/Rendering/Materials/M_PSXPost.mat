@@ -26,9 +26,9 @@ Material:
     m_Ints: []
     m_Floats:
     - _ColorLevels: 32
-    - _DitherStrength: 0.75
+    - _DitherStrength: 0.525
     - _Saturation: 1
-    - _UIPsxSoften: 0.6
+    - _UIPsxSoften: 0.42
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1
