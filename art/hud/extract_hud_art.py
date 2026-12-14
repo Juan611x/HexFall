@@ -1,7 +1,7 @@
 """Extract the HUD skin textures from the Midjourney template image.
 
-Produces the five `T_Hud_*.png` files used by the player cluster (health bar frame + fill, portrait frame +
-backdrop, shield charge icon). The template image stays outside the repository; the crop coordinates below are
+Produces the six `T_Hud_*.png` files used by the HUD (health bar frame + fill, portrait frame + backdrop,
+shield charge icon, current-spell frame). The template image stays outside the repository; the crop coordinates below are
 specific to that 928x1296 image.
 
 Needs Pillow and numpy, so run it from a virtual environment:
@@ -32,6 +32,10 @@ SHIELD_SIZE = (82, 93)
 SHIELD_OUTLINE = [(9, 12), (14, 9), (25, 11), (33, 9), (40, 7), (47, 9), (56, 11), (66, 9), (72, 12), (73, 30),
                   (73, 52), (70, 62), (63, 72), (54, 80), (45, 87), (40, 89), (35, 87), (26, 80), (17, 72),
                   (11, 62), (8, 52), (8, 30)]
+# Spell frame: the template's circle (centre, outer rim radius, half-size of the square crop -> 237x237).
+SPELL_FRAME_CENTRE = (132, 671)
+SPELL_FRAME_RIM = 96.5
+SPELL_FRAME_HALF = 118
 
 
 def outside(rgb, threshold=16):
@@ -169,6 +173,32 @@ def build_shield(a, out):
     save(shield[y0:y1, x0:x1], alpha[y0:y1, x0:x1], os.path.join(out, "T_Hud_ShieldCharge.png"))
 
 
+def build_spell_frame(a, out):
+    cx, cy = SPELL_FRAME_CENTRE
+    rim, half = SPELL_FRAME_RIM, SPELL_FRAME_HALF
+    crop = a[cy - half:cy + half + 1, cx - half:cx + half + 1].copy()
+    n = crop.shape[0]
+    yy, xx = np.mgrid[0:n, 0:n]
+    dx, dy = xx - half, yy - half
+    r = np.hypot(dx, dy)
+    key = alpha_of(crop)
+    disc = np.clip(rim + 0.5 - r, 0, 1)                     # the circle, with its dark interior kept
+    alpha = disc.copy()
+    left = dx <= 0
+    alpha[left] = np.maximum(alpha[left], key[left])         # left half: the keyed background keeps the spikes
+    vband = (np.abs(dx) <= 16) & (r > rim - 4)
+    alpha[vband] = np.maximum(alpha[vband], key[vband])      # top and bottom spikes
+    # The right spike is hidden by the template's attached rectangle: mirror the left one onto it.
+    hband = (dx > 0) & (np.abs(dy) <= 18) & (r > rim - 6)
+    mir = crop[:, ::-1]
+    mkey = key[:, ::-1]
+    w = mkey * hband
+    crop = np.where(hband[..., None], mir * w[..., None] + crop * (1 - w[..., None]), crop)
+    alpha = np.where(hband, np.maximum(disc, mkey), alpha)
+    save(crop, alpha, os.path.join(out, "T_Hud_SpellFrame.png"))
+    print("spell frame", n, n, "rim", rim)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("source", help="the Midjourney template image (928x1296)")
@@ -179,6 +209,7 @@ def main():
     build_bar(a, args.output)
     build_portrait(a, args.output)
     build_shield(a, args.output)
+    build_spell_frame(a, args.output)
 
 
 if __name__ == "__main__":

@@ -37,6 +37,32 @@
     bottom: 14px;
     width: 470px;
     height: 150px;
+    scale: 0.8 0.8;
+    transform-origin: left bottom;
+}
+
+/* Current spell indicator, bottom right: the frame at 0.55 of the source art like the portrait, scaled 0.8 like the
+   cluster. The glyph is a 16px pixel glyph: 60px authored is 48px on screen, an exact 3x. */
+.hud-spell {
+    position: absolute;
+    right: 16px;
+    bottom: 14px;
+    width: 130px;
+    height: 130px;
+    scale: 0.8 0.8;
+    transform-origin: right bottom;
+    background-image: url("../Textures/Hud/T_Hud_SpellFrame.png");
+}
+
+/* Arcane is the default (the Base spell); PlayerHud overrides it inline with the active spell's glyph. */
+.hud-spell__glyph {
+    position: absolute;
+    left: 35px;
+    top: 35px;
+    width: 60px;
+    height: 60px;
+    background-image: url("Glyphs/T_Glyph_Arcane.png");
+    -unity-background-scale-mode: scale-to-fit;
 }
 
 .hud-player > Label {

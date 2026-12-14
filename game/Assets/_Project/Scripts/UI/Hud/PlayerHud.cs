@@ -21,6 +21,7 @@ namespace HexFall.UI
         private InkPromptElement _prompt;
         private SpellRingElement _ring;
         private TutorialPanelElement _tutorial;
+        private VisualElement _spellGlyph;
 
         private void OnEnable()
         {
@@ -32,6 +33,7 @@ namespace HexFall.UI
             _prompt = root.Q<InkPromptElement>("interact-prompt");
             _ring = root.Q<SpellRingElement>("spell-ring");
             _tutorial = root.Q<TutorialPanelElement>("tutorial-panel");
+            _spellGlyph = root.Q("spell-indicator-glyph");
             Show(new PlayerStatus(playerName, health, maxHealth, shieldCharges, maxShieldCharges));
         }
 
@@ -47,6 +49,13 @@ namespace HexFall.UI
 
         // The ring around the crosshair: cooldown, charge or channel of the active spell, in its colour.
         public void SetSpellRing(SpellRingState state, Color color) => _ring?.SetState(state, color);
+
+        // The current spell indicator: null clears the inline image so the USS default (arcane) shows.
+        public void SetSpellGlyph(Texture2D glyph)
+        {
+            if (_spellGlyph == null) return;
+            _spellGlyph.style.backgroundImage = glyph != null ? new StyleBackground(glyph) : StyleKeyword.Null;
+        }
 
         public void Show(PlayerStatus status)
         {

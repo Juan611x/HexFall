@@ -21,6 +21,9 @@
             <ui:Label name="player-health" text="100 / 100" class="hud-player__health" picking-mode="Ignore" />
             <ui:VisualElement name="player-shields" class="hud-player__shields" picking-mode="Ignore" />
         </hf:InkPlayerHudElement>
+        <ui:VisualElement name="spell-indicator" class="hud-spell" picking-mode="Ignore">
+            <ui:VisualElement name="spell-indicator-glyph" class="hud-spell__glyph" picking-mode="Ignore" />
+        </ui:VisualElement>
         <hf:InkPromptElement name="interact-prompt" class="hud-prompt">
             <ui:Label name="interact-key" text="E" class="hud-prompt__key" picking-mode="Ignore" />
             <ui:Label name="interact-text" text="Swap spell" class="hud-prompt__text" picking-mode="Ignore" />

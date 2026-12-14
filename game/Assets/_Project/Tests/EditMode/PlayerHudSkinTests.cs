@@ -17,7 +17,7 @@ namespace HexFall.UI.Tests
         private static readonly string[] Textures =
         {
             "T_Hud_HealthBarFrame.png", "T_Hud_HealthBarFill.png", "T_Hud_PortraitFrame.png",
-            "T_Hud_PortraitBackdrop.png", "T_Hud_ShieldCharge.png",
+            "T_Hud_PortraitBackdrop.png", "T_Hud_ShieldCharge.png", "T_Hud_SpellFrame.png",
         };
 
         private static readonly string[] ClusterParts =
@@ -77,6 +77,27 @@ namespace HexFall.UI.Tests
         {
             var uss = File.ReadAllText(HudUss);
             foreach (var file in Textures) StringAssert.Contains(file, uss);
+        }
+
+        [Test]
+        public void Spell_indicator_is_its_own_block_in_the_hud_root_with_the_glyph_inside()
+        {
+            var root = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(HudUxml).Instantiate();
+            var indicator = root.Q("spell-indicator");
+            Assert.IsNotNull(indicator, "the indicator is in Hud.uxml");
+            Assert.IsNotNull(indicator.Q("spell-indicator-glyph"), "the glyph is a child of the indicator");
+            Assert.IsNull(root.Q("player-cluster").Q("spell-indicator"), "it is not part of the player cluster");
+        }
+
+        [Test]
+        public void Hud_uss_scales_the_cluster_and_defaults_the_spell_glyph_to_arcane()
+        {
+            var uss = File.ReadAllText(HudUss);
+            StringAssert.Contains("T_Hud_SpellFrame.png", uss);
+            StringAssert.Contains("T_Glyph_Arcane.png", uss);
+            StringAssert.Contains("scale: 0.8 0.8", uss);
+            StringAssert.Contains("transform-origin: left bottom", uss);
+            StringAssert.Contains("transform-origin: right bottom", uss);
         }
 
         [Test]
