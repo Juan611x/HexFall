@@ -136,7 +136,7 @@
 /* Health bar at 0.5 of the source art. The fill has a fixed size and is clipped by the mask, never squashed. */
 .hud-player__health-bar {
     position: absolute;
-    left: 136px;
+    left: 148px;
     top: 56px;
     width: 325px;
     height: 25px;
@@ -170,14 +170,14 @@
 }
 
 .hud-player__name {
-    left: 146px;
+    left: 158px;
     top: 32px;
     font-size: 15px;
     color: #f5dca6;
 }
 
 .hud-player__health {
-    left: 361px;
+    left: 373px;
     top: 34px;
     width: 100px;
     -unity-text-align: upper-right;
@@ -188,7 +188,7 @@
 /* One icon per shield charge, rebuilt by InkPlayerHudElement: intact is full colour, spent is dimmed and grey. */
 .hud-player__shields {
     position: absolute;
-    left: 150px;
+    left: 162px;
     top: 101px;
     flex-direction: row;
 }
