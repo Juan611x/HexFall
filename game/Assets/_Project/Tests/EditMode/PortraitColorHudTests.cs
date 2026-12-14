@@ -115,6 +115,41 @@ namespace HexFall.UI.Tests
             Assert.Greater(view.Calls, 0);
         }
 
+        // A HUD that is destroyed (scene reload) is no longer bound: a new one gets the color.
+        [Test]
+        public void A_destroyed_hud_is_rebound_to_a_new_one()
+        {
+            var (_, adapter) = NewWizard(WizardColor.Orange);
+            var old = new GameObject("OldHud");
+            _made.Add(old);
+            adapter.Bind(old.AddComponent<UnityView>());
+            Object.DestroyImmediate(old);
+
+            var replacement = new FakeView();
+            adapter.ViewFinder = () => replacement;
+            for (var i = 0; i < 60 && replacement.Calls == 0; i++) Invoke(adapter, "Update");
+
+            Assert.AreEqual(1, replacement.Calls);
+            Assert.AreEqual(WizardPalette.SuitColor(WizardColor.Orange), replacement.Tint);
+        }
+
+        [Test]
+        public void Refreshing_after_the_hud_is_destroyed_does_not_throw()
+        {
+            var (_, adapter) = NewWizard(WizardColor.Orange);
+            var old = new GameObject("OldHud");
+            _made.Add(old);
+            var view = old.AddComponent<UnityView>();
+            adapter.Bind(view);
+            Object.DestroyImmediate(old);
+            Assert.DoesNotThrow(() => adapter.Refresh());
+        }
+
+        public sealed class UnityView : MonoBehaviour, IPortraitView
+        {
+            public void SetPortraitColor(Color tint) { }
+        }
+
         [Test]
         public void Once_bound_the_adapter_stops_looking()
         {

@@ -24,13 +24,16 @@ namespace HexFall.Player
 
         private void Update()
         {
-            if (_view == null && _unboundFrames++ % RetryEveryFrames == 0) TryBind();
+            if (!IsBound && _unboundFrames++ % RetryEveryFrames == 0) TryBind();
             Refresh();
         }
 
+        // A destroyed HUD (a scene reload) counts as unbound; the interface hides Unity's null check.
+        private bool IsBound => _view != null && !(_view is Object o && o == null);
+
         private void TryBind()
         {
-            if (_view != null) return;
+            if (IsBound) return;
             var found = ViewFinder != null ? ViewFinder() : FindAnyObjectByType<PlayerHud>();
             if (found != null) Bind(found);
         }
@@ -45,7 +48,7 @@ namespace HexFall.Player
 
         internal void Refresh()
         {
-            if (_view == null) return;
+            if (!IsBound) return;
             if (_suit == null) _suit = GetComponent<WizardSuit>();
             if (_suit == null) return;
             if (_pushed && _suit.Color == _shown) return;
