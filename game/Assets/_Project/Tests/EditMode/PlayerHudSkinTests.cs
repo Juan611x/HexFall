@@ -109,11 +109,11 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void Hud_uss_scales_the_cluster_and_defaults_the_spell_glyph_to_arcane()
+        public void Hud_uss_scales_the_cluster_and_defaults_the_spell_glyph_to_air()
         {
             var uss = File.ReadAllText(HudUss);
             StringAssert.Contains("T_Hud_SpellFrame.png", uss);
-            StringAssert.Contains("T_Glyph_Arcane.png", uss);
+            StringAssert.Contains("T_Glyph_Air.png", uss);
             StringAssert.Contains("scale: 0.8 0.8", uss);
             StringAssert.Contains("transform-origin: left bottom", uss);
             StringAssert.Contains("transform-origin: right bottom", uss);

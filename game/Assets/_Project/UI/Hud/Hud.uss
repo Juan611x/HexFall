@@ -42,7 +42,7 @@
 }
 
 /* Current spell indicator, bottom right: the frame at 0.55 of the source art like the portrait, scaled 0.8 like the
-   cluster. The glyph is a 16px pixel glyph: 60px authored is 48px on screen, an exact 3x. */
+   cluster. The glyph is a glowing 128px rune, 60px authored is 48px on screen. */
 .hud-spell {
     position: absolute;
     right: 16px;
@@ -54,14 +54,14 @@
     background-image: url("../Textures/Hud/T_Hud_SpellFrame.png");
 }
 
-/* Arcane is the default (the Base spell); PlayerHud overrides it inline with the active spell's glyph. */
+/* Air is the default (the Base spell); PlayerHud overrides it inline with the active spell's glyph. */
 .hud-spell__glyph {
     position: absolute;
     left: 35px;
     top: 35px;
     width: 60px;
     height: 60px;
-    background-image: url("Glyphs/T_Glyph_Arcane.png");
+    background-image: url("Glyphs/T_Glyph_Air.png");
     -unity-background-scale-mode: scale-to-fit;
 }
 
