@@ -66,6 +66,26 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void After_a_reset_the_next_observation_is_a_new_baseline_not_a_hit()
+        {
+            var timer = new PortraitHitTimer();
+            timer.Observe(100, 0f);
+            timer.Reset();
+            timer.Observe(40, 1f);
+            Assert.AreEqual(PortraitPose.Idle, timer.PoseAt(1f));
+        }
+
+        [Test]
+        public void A_reset_ends_a_running_hit()
+        {
+            var timer = new PortraitHitTimer(0.4f);
+            timer.Observe(100, 0f);
+            timer.Observe(90, 1f);
+            timer.Reset();
+            Assert.AreEqual(PortraitPose.Idle, timer.PoseAt(1.1f));
+        }
+
+        [Test]
         public void The_default_duration_is_four_tenths_of_a_second()
         {
             var timer = new PortraitHitTimer();

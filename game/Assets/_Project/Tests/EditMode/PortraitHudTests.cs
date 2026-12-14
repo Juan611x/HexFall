@@ -135,6 +135,37 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void The_placeholder_status_is_not_the_hit_baseline()
+        {
+            var cluster = Cluster();
+            var hud = NewHud(cluster, new[] { 1f });
+            hud.ShowPlaceholder();
+            Assert.IsFalse(cluster.ClassListContains(HitClass), "the placeholder is idle");
+
+            hud.Show(Status(40));
+            Assert.IsFalse(cluster.ClassListContains(HitClass), "the first live status is not a hit");
+
+            hud.Show(Status(30));
+            Assert.IsTrue(cluster.ClassListContains(HitClass), "a later drop still is");
+        }
+
+        [Test]
+        public void Enabling_the_hud_again_while_damaged_starts_a_fresh_baseline()
+        {
+            var cluster = Cluster();
+            var hud = NewHud(cluster, new[] { 1f });
+            hud.Show(Status(100));
+            hud.Show(Status(50));
+            Assert.IsTrue(cluster.ClassListContains(HitClass));
+
+            hud.ShowPlaceholder();
+            Assert.IsFalse(cluster.ClassListContains(HitClass), "the pose is idle after enable");
+
+            hud.Show(Status(50));
+            Assert.IsFalse(cluster.ClassListContains(HitClass), "the first live status after enable is not a hit");
+        }
+
+        [Test]
         public void A_heal_is_not_a_hit()
         {
             var cluster = Cluster();

@@ -41,7 +41,17 @@ namespace HexFall.UI
             _ring = root.Q<SpellRingElement>("spell-ring");
             _tutorial = root.Q<TutorialPanelElement>("tutorial-panel");
             _spellGlyph = root.Q("spell-indicator-glyph");
+            ShowPlaceholder();
+        }
+
+        // The serialized values are a stand-in, not a health reading: they never serve as the hit baseline, so the
+        // first live status after enabling is not mistaken for a hit.
+        internal void ShowPlaceholder()
+        {
+            _hits.Reset();
             Show(new PlayerStatus(playerName, health, maxHealth, shieldCharges, maxShieldCharges));
+            _hits.Reset();
+            RefreshPortrait();
             _cluster?.SetPortrait(_pose, _portraitTint);
         }
 

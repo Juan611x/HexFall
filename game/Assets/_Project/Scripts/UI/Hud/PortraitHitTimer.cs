@@ -31,6 +31,13 @@ namespace HexFall.UI
             _seen = true;
         }
 
+        // Forgets the baseline and any running hit; the next observation starts over.
+        public void Reset()
+        {
+            _seen = false;
+            _hitUntil = float.NegativeInfinity;
+        }
+
         public PortraitPose PoseAt(float now) => now < _hitUntil ? PortraitPose.Hit : PortraitPose.Idle;
     }
 }
