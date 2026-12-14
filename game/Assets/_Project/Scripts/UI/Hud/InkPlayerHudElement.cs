@@ -4,8 +4,8 @@ using UnityEngine.UIElements;
 namespace HexFall.UI
 {
     // Controller of the HUD's player cluster. The skin (portrait frame, health bar, shield icons) is USS art
-    // declared in Hud.uxml; this element only drives it: the width of the health fill mask and one icon per shield
-    // charge. Children are found by name on first use, so a missing part is skipped instead of throwing.
+    // declared in Hud.uxml; this element only drives it: the width of the health fill mask, one icon per shield
+    // charge and the portrait pose and tint. Children are found by name on first use, so a missing part is skipped instead of throwing.
     [UxmlElement]
     public partial class InkPlayerHudElement : VisualElement
     {
@@ -14,9 +14,12 @@ namespace HexFall.UI
         private const string ShieldClass = "hud-player__shield";
         private const string IntactClass = "hud-player__shield--intact";
         private const string SpentClass = "hud-player__shield--spent";
+        private const string RobeName = "player-portrait-robe";
+        private const string HitClass = "hud-player--hit";
 
         private VisualElement _mask;
         private VisualElement _shields;
+        private VisualElement _robe;
 
         public InkPlayerHudElement()
         {
@@ -30,6 +33,15 @@ namespace HexFall.UI
 
             if (_mask != null) _mask.style.width = Length.Percent(Mathf.Clamp01(healthFraction) * 100f);
             if (_shields != null) ShowSeals(seals ?? new SealState[0]);
+        }
+
+        // The hit pose is a USS class that swaps the layers' art; the suit tint multiplies the grayscale robe layer.
+        public void SetPortrait(PortraitPose pose, Color tint)
+        {
+            _robe ??= this.Q(RobeName);
+
+            EnableInClassList(HitClass, pose == PortraitPose.Hit);
+            if (_robe != null) _robe.style.unityBackgroundImageTintColor = tint;
         }
 
         private void ShowSeals(SealState[] seals)

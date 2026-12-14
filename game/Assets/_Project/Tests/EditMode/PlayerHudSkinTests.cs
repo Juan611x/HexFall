@@ -18,11 +18,13 @@ namespace HexFall.UI.Tests
         {
             "T_Hud_HealthBarFrame.png", "T_Hud_HealthBarFill.png", "T_Hud_PortraitFrame.png",
             "T_Hud_PortraitBackdrop.png", "T_Hud_ShieldCharge.png", "T_Hud_SpellFrame.png",
+            "T_Hud_Portrait_Idle_Base.png", "T_Hud_Portrait_Idle_Robe.png",
+            "T_Hud_Portrait_Hit_Base.png", "T_Hud_Portrait_Hit_Robe.png",
         };
 
         private static readonly string[] ClusterParts =
         {
-            "player-portrait-backdrop", "player-portrait", "player-portrait-frame", "player-health-bar",
+            "player-portrait-backdrop", "player-portrait-frame", "player-portrait-base", "player-portrait-robe", "player-health-bar",
             "player-health-fill-mask", "player-health-fill", "player-shields",
         };
 
@@ -60,16 +62,33 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void Portrait_frame_is_drawn_above_the_backdrop_with_the_placeholder_between()
+        public void Portrait_layers_stack_frame_over_backdrop_then_base_then_robe()
         {
             var cluster = Cluster();
             var order = new System.Collections.Generic.List<string>();
             foreach (var child in cluster.Children()) order.Add(child.name);
             var backdrop = order.IndexOf("player-portrait-backdrop");
-            var label = order.IndexOf("player-portrait");
             var frame = order.IndexOf("player-portrait-frame");
-            Assert.Less(backdrop, label);
-            Assert.Less(label, frame);
+            var portraitBase = order.IndexOf("player-portrait-base");
+            var robe = order.IndexOf("player-portrait-robe");
+            Assert.Less(backdrop, frame);
+            Assert.Less(frame, portraitBase, "the bust is drawn above the frame so the hat overlaps the ring");
+            Assert.Less(portraitBase, robe, "the tinted robe is drawn above the base");
+        }
+
+        [Test]
+        public void The_portrait_placeholder_label_is_gone()
+        {
+            Assert.IsNull(Cluster().Q("player-portrait"));
+        }
+
+        [TestCase("player-portrait-base", "hud-player__portrait-base")]
+        [TestCase("player-portrait-robe", "hud-player__portrait-robe")]
+        public void Portrait_layers_are_classed_and_never_block_the_pointer(string name, string cls)
+        {
+            var layer = Cluster().Q(name);
+            Assert.IsTrue(layer.ClassListContains(cls));
+            Assert.AreEqual(PickingMode.Ignore, layer.pickingMode);
         }
 
         [Test]
@@ -128,9 +147,9 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void The_portrait_frame_backdrop_and_label_grow_10_percent_around_the_hole_centre()
+        public void The_portrait_backdrop_frame_and_layers_grow_10_percent_around_the_hole_centre()
         {
-            foreach (var selector in new[] { ".hud-player__portrait-backdrop", ".hud-player__portrait-frame", ".hud-player__portrait" })
+            foreach (var selector in new[] { ".hud-player__portrait-backdrop", ".hud-player__portrait-frame", ".hud-player__portrait-base", ".hud-player__portrait-robe" })
                 StringAssert.Contains("scale: 1.1 1.1;", Rule(selector), selector);
         }
 

@@ -6,7 +6,7 @@ namespace HexFall.UI
     // Fills the HUD's player cluster. Until health and shield systems exist, it shows the serialized
     // values; gameplay code will call Show with the live status.
     [RequireComponent(typeof(UIDocument))]
-    public class PlayerHud : MonoBehaviour, IInteractPromptView, ISpellRingView, IPlayerStatusView, ITutorialPanelView
+    public class PlayerHud : MonoBehaviour, IInteractPromptView, ISpellRingView, IPlayerStatusView, ITutorialPanelView, IPortraitView
     {
         [SerializeField] private string playerName = "Wizard";
         [SerializeField] private int health = 100;
@@ -23,6 +23,13 @@ namespace HexFall.UI
         private TutorialPanelElement _tutorial;
         private VisualElement _spellGlyph;
 
+        private readonly PortraitHitTimer _hits = new PortraitHitTimer();
+        private PortraitPose _pose = PortraitPose.Idle;
+        private Color _portraitTint = Color.white;
+
+        // Seconds for the hit pose. Unscaled so a hit still ends while Time.timeScale is 0; a test seam.
+        internal System.Func<float> Clock = () => Time.unscaledTime;
+
         private void OnEnable()
         {
             var root = GetComponent<UIDocument>().rootVisualElement;
@@ -35,6 +42,25 @@ namespace HexFall.UI
             _tutorial = root.Q<TutorialPanelElement>("tutorial-panel");
             _spellGlyph = root.Q("spell-indicator-glyph");
             Show(new PlayerStatus(playerName, health, maxHealth, shieldCharges, maxShieldCharges));
+            _cluster?.SetPortrait(_pose, _portraitTint);
+        }
+
+        private void Update() => RefreshPortrait();
+
+        // The portrait suit color from the local wizard; kept so it survives the HUD being rebuilt.
+        public void SetPortraitColor(Color tint)
+        {
+            _portraitTint = tint;
+            _cluster?.SetPortrait(_pose, _portraitTint);
+        }
+
+        // Pushes the pose to the cluster only when it changes (the hit pose ends with time, not with a status).
+        internal void RefreshPortrait()
+        {
+            var pose = _hits.PoseAt(Clock());
+            if (pose == _pose) return;
+            _pose = pose;
+            _cluster?.SetPortrait(_pose, _portraitTint);
         }
 
         // The Interact prompt: a key badge and a label, shown only while something needs Interact.
@@ -60,11 +86,13 @@ namespace HexFall.UI
         public void Show(PlayerStatus status)
         {
             if (_cluster == null) return;
+            _hits.Observe(status.Health, Clock());
             _cluster.SetStatus(PlayerHudFormat.HealthFraction(status.Health, status.MaxHealth),
                 PlayerHudFormat.Seals(status.ShieldCharges, status.MaxShieldCharges));
             _name.text = status.Name;
             _health.text = PlayerHudFormat.HealthLabel(status.Health, status.MaxHealth);
             if (_shield != null) _shield.text = PlayerHudFormat.ShieldLabel(status.ShieldCharges, status.MaxShieldCharges);
+            RefreshPortrait();
         }
     }
 }
