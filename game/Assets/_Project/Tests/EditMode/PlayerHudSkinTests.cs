@@ -147,10 +147,10 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void The_portrait_backdrop_frame_and_layers_grow_10_percent_around_the_hole_centre()
+        public void The_portrait_backdrop_frame_and_layers_grow_26_5_percent_around_the_hole_centre()
         {
             foreach (var selector in new[] { ".hud-player__portrait-backdrop", ".hud-player__portrait-frame", ".hud-player__portrait-base", ".hud-player__portrait-robe" })
-                StringAssert.Contains("scale: 1.1 1.1;", Rule(selector), selector);
+                StringAssert.Contains("scale: 1.265 1.265;", Rule(selector), selector);
         }
 
         [Test]

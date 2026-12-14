@@ -74,14 +74,14 @@
 }
 
 /* Portrait at 0.55 of the source art: the backdrop disc sits under the frame's hole.
-   Backdrop, frame and the bust layers below grow 1.1x around the hole centre (66, 75.5 in the cluster), so they stay aligned. */
+   Backdrop, frame and the bust layers below grow 1.265x (15% larger than the former 1.1x) around the hole centre (66, 75.5 in the cluster), so they stay aligned. */
 .hud-player__portrait-backdrop {
     position: absolute;
     left: 23px;
     top: 33px;
     width: 86px;
     height: 86px;
-    scale: 1.1 1.1;
+    scale: 1.265 1.265;
     transform-origin: 43px 42.5px;
     background-image: url("../Textures/Hud/T_Hud_PortraitBackdrop.png");
 }
@@ -92,14 +92,14 @@
     top: 10px;
     width: 139px;
     height: 131px;
-    scale: 1.1 1.1;
+    scale: 1.265 1.265;
     transform-origin: 66px 65.5px;
     background-image: url("../Textures/Hud/T_Hud_PortraitFrame.png");
 }
 
 /* The wizard bust, two layers drawn above the frame so the hat overlaps the ring: the full untinted base and the
    grayscale robe, tinted with the suit color from code. The art is 215x254 at half size (107.5x127); it sits so its
-   hole centre (54, 84 at half size) lands on the frame's hole centre (66, 75.5), and grows 1.1x around it too.
+   hole centre (54, 84 at half size) lands on the frame's hole centre (66, 75.5), and grows 1.265x around it too.
    The hit pose (class on the cluster) swaps both images. */
 .hud-player__portrait-base {
     position: absolute;
@@ -107,7 +107,7 @@
     top: -8.5px;
     width: 107.5px;
     height: 127px;
-    scale: 1.1 1.1;
+    scale: 1.265 1.265;
     transform-origin: 54px 84px;
     -unity-background-scale-mode: scale-to-fit;
     background-image: url("../Textures/Hud/T_Hud_Portrait_Idle_Base.png");
@@ -119,7 +119,7 @@
     top: -8.5px;
     width: 107.5px;
     height: 127px;
-    scale: 1.1 1.1;
+    scale: 1.265 1.265;
     transform-origin: 54px 84px;
     -unity-background-scale-mode: scale-to-fit;
     background-image: url("../Textures/Hud/T_Hud_Portrait_Idle_Robe.png");
