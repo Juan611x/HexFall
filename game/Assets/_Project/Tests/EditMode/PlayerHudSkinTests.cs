@@ -110,6 +110,30 @@ namespace HexFall.UI.Tests
             StringAssert.Contains("top: 101px;", rule);
         }
 
+        private static string Rule(string selector)
+        {
+            var uss = File.ReadAllText(HudUss);
+            var start = uss.IndexOf(selector + " {", System.StringComparison.Ordinal);
+            Assert.GreaterOrEqual(start, 0, selector + " rule exists");
+            return uss.Substring(start, uss.IndexOf('}', start) - start);
+        }
+
+        [Test]
+        public void Shield_icons_are_15_percent_bigger_and_further_apart()
+        {
+            var rule = Rule(".hud-player__shield");
+            StringAssert.Contains("width: 31px;", rule);
+            StringAssert.Contains("height: 37px;", rule);
+            StringAssert.Contains("margin-right: 8px;", rule);
+        }
+
+        [Test]
+        public void The_portrait_frame_backdrop_and_label_grow_10_percent_around_the_hole_centre()
+        {
+            foreach (var selector in new[] { ".hud-player__portrait-backdrop", ".hud-player__portrait-frame", ".hud-player__portrait" })
+                StringAssert.Contains("scale: 1.1 1.1;", Rule(selector), selector);
+        }
+
         [Test]
         public void The_shared_hud_prefab_renders_through_the_psx_post_pass()
         {

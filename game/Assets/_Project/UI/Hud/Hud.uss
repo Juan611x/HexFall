@@ -73,13 +73,16 @@
     text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
 }
 
-/* Portrait at 0.55 of the source art: the backdrop disc sits under the frame's hole, the placeholder label between. */
+/* Portrait at 0.55 of the source art: the backdrop disc sits under the frame's hole, the placeholder label between.
+   All three grow 1.1x around the hole centre (66, 75.5 in the cluster), so they stay aligned. */
 .hud-player__portrait-backdrop {
     position: absolute;
     left: 23px;
     top: 33px;
     width: 86px;
     height: 86px;
+    scale: 1.1 1.1;
+    transform-origin: 43px 42.5px;
     background-image: url("../Textures/Hud/T_Hud_PortraitBackdrop.png");
 }
 
@@ -89,6 +92,8 @@
     top: 10px;
     width: 139px;
     height: 131px;
+    scale: 1.1 1.1;
+    transform-origin: 66px 65.5px;
     background-image: url("../Textures/Hud/T_Hud_PortraitFrame.png");
 }
 
@@ -96,6 +101,8 @@
     left: 23px;
     top: 70px;
     width: 86px;
+    scale: 1.1 1.1;
+    transform-origin: 43px 5.5px;
     -unity-text-align: middle-center;
     font-size: 8px;
     letter-spacing: 1px;
@@ -163,9 +170,9 @@
 }
 
 .hud-player__shield {
-    width: 27px;
-    height: 32px;
-    margin-right: 4px;
+    width: 31px;
+    height: 37px;
+    margin-right: 8px;
     background-image: url("../Textures/Hud/T_Hud_ShieldCharge.png");
     -unity-background-scale-mode: scale-to-fit;
 }
