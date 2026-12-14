@@ -1,0 +1,36 @@
+namespace HexFall.UI
+{
+    public enum PortraitPose
+    {
+        Idle,
+        Hit,
+    }
+
+    // Decides which portrait pose to show: Hit for a short time after each health drop, Idle otherwise.
+    // Pure on purpose: the caller owns the clock, so the timing is testable without Unity's time.
+    public sealed class PortraitHitTimer
+    {
+        public const float DefaultDuration = 0.4f;
+
+        private readonly float _duration;
+        private bool _seen;
+        private int _lastHealth;
+        private float _hitUntil = float.NegativeInfinity;
+
+        public PortraitHitTimer(float duration = DefaultDuration)
+        {
+            _duration = duration;
+        }
+
+        // Feeds the latest health. The first value only sets the baseline; a later lower value is a hit
+        // that restarts the pose; heals and equal values never are.
+        public void Observe(int health, float now)
+        {
+            if (_seen && health < _lastHealth) _hitUntil = now + _duration;
+            _lastHealth = health;
+            _seen = true;
+        }
+
+        public PortraitPose PoseAt(float now) => now < _hitUntil ? PortraitPose.Hit : PortraitPose.Idle;
+    }
+}
