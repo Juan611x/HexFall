@@ -42,7 +42,7 @@
 }
 
 /* Current spell indicator, bottom right: the frame at 0.55 of the source art like the portrait, scaled 0.8 like the
-   cluster. The glyph is a glowing 128px rune, 60px authored is 48px on screen. */
+   cluster. The glyph is a glowing 256px rune, 60px authored is 48px on screen. */
 .hud-spell {
     position: absolute;
     right: 16px;

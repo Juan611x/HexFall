@@ -20,12 +20,12 @@ namespace HexFall.UI.Tests
             AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "T_Glyph_" + name + ".png");
 
         [TestCaseSource(nameof(Runes))]
-        public void A_rune_is_a_128_by_128_texture(string name)
+        public void A_rune_is_a_256_by_256_texture(string name)
         {
             var texture = TextureOf(name);
             Assert.IsNotNull(texture, name);
-            Assert.AreEqual(128, texture.width);
-            Assert.AreEqual(128, texture.height);
+            Assert.AreEqual(256, texture.width);
+            Assert.AreEqual(256, texture.height);
         }
 
         [TestCaseSource(nameof(Runes))]
