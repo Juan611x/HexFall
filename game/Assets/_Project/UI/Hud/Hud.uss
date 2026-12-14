@@ -158,7 +158,7 @@
 .hud-player__shields {
     position: absolute;
     left: 150px;
-    top: 86px;
+    top: 101px;
     flex-direction: row;
 }
 

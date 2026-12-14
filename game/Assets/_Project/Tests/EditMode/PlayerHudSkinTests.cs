@@ -101,6 +101,30 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void Hud_uss_places_the_shield_row_below_the_health_bar()
+        {
+            var uss = File.ReadAllText(HudUss);
+            var start = uss.IndexOf(".hud-player__shields {", System.StringComparison.Ordinal);
+            Assert.GreaterOrEqual(start, 0, "the shield row rule exists");
+            var rule = uss.Substring(start, uss.IndexOf('}', start) - start);
+            StringAssert.Contains("top: 101px;", rule);
+        }
+
+        [Test]
+        public void The_shared_hud_prefab_renders_through_the_psx_post_pass()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/UI/Hud.prefab");
+            var target = prefab.GetComponent<PsxUiTarget>();
+            Assert.IsNotNull(target, "PsxUiTarget on the Hud prefab");
+            Assert.IsTrue(target.enabled, "the PSX target is enabled");
+            Assert.IsTrue(target.PsxUiEnabled, "the PSX composite is on");
+
+            var settings = new SerializedObject(target).FindProperty("panelSettings").objectReferenceValue;
+            Assert.AreEqual(prefab.GetComponent<UIDocument>().panelSettings, settings,
+                "the PSX target copies the HUD document's own panel settings");
+        }
+
+        [Test]
         public void Fill_mask_width_follows_the_health_fraction_and_the_fill_keeps_its_size()
         {
             var cluster = Cluster();
