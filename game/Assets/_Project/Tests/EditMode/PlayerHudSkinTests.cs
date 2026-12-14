@@ -20,10 +20,13 @@ namespace HexFall.UI.Tests
             "T_Hud_PortraitBackdrop.png", "T_Hud_ShieldCharge.png", "T_Hud_SpellFrame.png",
             "T_Hud_Portrait_Idle_Base.png", "T_Hud_Portrait_Idle_Robe.png",
             "T_Hud_Portrait_Hit_Base.png", "T_Hud_Portrait_Hit_Robe.png",
+            "T_Hud_PortraitShadow.png", "T_Hud_PortraitInnerShadow.png", "T_Hud_PortraitHighlight.png",
+            "T_Hud_SpellShadow.png", "T_Hud_SpellInnerShadow.png", "T_Hud_SpellHighlight.png",
         };
 
         private static readonly string[] ClusterParts =
         {
+            "player-portrait-shadow", "player-portrait-inner-shadow", "player-portrait-highlight",
             "player-portrait-backdrop", "player-portrait-frame", "player-portrait-base", "player-portrait-robe", "player-health-bar",
             "player-health-fill-mask", "player-health-fill", "player-shields",
         };
@@ -91,6 +94,47 @@ namespace HexFall.UI.Tests
             var layer = Cluster().Q(name);
             Assert.IsTrue(layer.ClassListContains(cls));
             Assert.AreEqual(PickingMode.Ignore, layer.pickingMode);
+        }
+
+        [Test]
+        public void Portrait_shading_layers_wrap_the_frame_under_the_bust()
+        {
+            var order = new System.Collections.Generic.List<string>();
+            foreach (var child in Cluster().Children()) order.Add(child.name);
+            string[] expected =
+            {
+                "player-portrait-shadow", "player-portrait-backdrop", "player-portrait-inner-shadow", "player-portrait-frame",
+                "player-portrait-highlight", "player-portrait-base", "player-portrait-robe",
+            };
+            var last = -1;
+            foreach (var name in expected)
+            {
+                var index = order.IndexOf(name);
+                Assert.Greater(index, last, name + " is drawn after the previous layer");
+                last = index;
+            }
+        }
+
+        [Test]
+        public void Spell_indicator_layers_stack_shadow_frame_inner_shadow_highlight_glyph()
+        {
+            var indicator = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(HudUxml).Instantiate().Q("spell-indicator");
+            var order = new System.Collections.Generic.List<string>();
+            foreach (var child in indicator.Children()) order.Add(child.name);
+            CollectionAssert.AreEqual(
+                new[]
+                {
+                    "spell-indicator-shadow", "spell-indicator-frame", "spell-indicator-inner-shadow",
+                    "spell-indicator-highlight", "spell-indicator-glyph",
+                }, order);
+            foreach (var child in indicator.Children()) Assert.AreEqual(PickingMode.Ignore, child.pickingMode, child.name);
+        }
+
+        [Test]
+        public void Hud_uss_draws_the_shadow_at_partial_opacity_below_the_frame()
+        {
+            StringAssert.Contains("opacity:", Rule(".hud-player__portrait-shadow"));
+            StringAssert.Contains("opacity:", Rule(".hud-spell__shadow"));
         }
 
         [Test]

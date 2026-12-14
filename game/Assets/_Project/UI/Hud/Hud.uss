@@ -51,7 +51,43 @@
     height: 130px;
     scale: 0.8 0.8;
     transform-origin: right bottom;
+}
+
+/* The ring is baked in layers, bottom to top: drop shadow, frame, inner shadow on the dark disc, highlight on the rim.
+   The shadow texture is padded by 20 source px (11px authored) on every side for the blur, so it hangs 11px outside.
+   Its opacity is the tuning knob for how heavy the ring sits on the screen. */
+.hud-spell__shadow {
+    position: absolute;
+    left: -11px;
+    top: -11px;
+    width: 152px;
+    height: 152px;
+    opacity: 0.55;
+    background-image: url("../Textures/Hud/T_Hud_SpellShadow.png");
+}
+
+.hud-spell__frame,
+.hud-spell__inner-shadow,
+.hud-spell__highlight {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 130px;
+    height: 130px;
+}
+
+.hud-spell__frame {
     background-image: url("../Textures/Hud/T_Hud_SpellFrame.png");
+}
+
+.hud-spell__inner-shadow {
+    opacity: 0.9;
+    background-image: url("../Textures/Hud/T_Hud_SpellInnerShadow.png");
+}
+
+.hud-spell__highlight {
+    opacity: 0.8;
+    background-image: url("../Textures/Hud/T_Hud_SpellHighlight.png");
 }
 
 /* Air is the default (the Base spell); PlayerHud overrides it inline with the active spell's glyph. */
@@ -75,6 +111,42 @@
 
 /* Portrait at 0.55 of the source art: the backdrop disc sits under the frame's hole.
    Backdrop, frame and the bust layers below grow 1.265x (15% larger than the former 1.1x) around the hole centre (66, 75.5 in the cluster), so they stay aligned. */
+/* Shading layers share the frame's geometry and 1.265x growth. The shadow texture is padded by 20 source px (11px
+   authored) on every side, so it hangs 11px outside the frame and pivots around the same hole centre. Opacity is the
+   tuning knob of each layer: shadow weight, depth of the recess, strength of the specular arc. */
+.hud-player__portrait-shadow {
+    position: absolute;
+    left: -11px;
+    top: -1px;
+    width: 161px;
+    height: 153px;
+    scale: 1.265 1.265;
+    transform-origin: 77px 76.5px;
+    opacity: 0.55;
+    background-image: url("../Textures/Hud/T_Hud_PortraitShadow.png");
+}
+
+.hud-player__portrait-inner-shadow,
+.hud-player__portrait-highlight {
+    position: absolute;
+    left: 0;
+    top: 10px;
+    width: 139px;
+    height: 131px;
+    scale: 1.265 1.265;
+    transform-origin: 66px 65.5px;
+}
+
+.hud-player__portrait-inner-shadow {
+    opacity: 0.9;
+    background-image: url("../Textures/Hud/T_Hud_PortraitInnerShadow.png");
+}
+
+.hud-player__portrait-highlight {
+    opacity: 0.8;
+    background-image: url("../Textures/Hud/T_Hud_PortraitHighlight.png");
+}
+
 .hud-player__portrait-backdrop {
     position: absolute;
     left: 23px;
