@@ -46,8 +46,10 @@ namespace HexFall.UI.Tests
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             Assert.IsNotNull(importer, file + " has an importer");
             Assert.AreEqual(TextureImporterType.Default, importer.textureType, file);
-            Assert.IsFalse(importer.mipmapEnabled, file + " mipmaps");
-            Assert.AreEqual(FilterMode.Bilinear, importer.filterMode, file + " filter");
+            // Every HUD texture is drawn at roughly half its source size, so it needs mipmaps (blended trilinearly)
+            // or the downscale skips texels and curved edges alias into saw-teeth.
+            Assert.IsTrue(importer.mipmapEnabled, file + " mipmaps");
+            Assert.AreEqual(FilterMode.Trilinear, importer.filterMode, file + " filter");
             Assert.AreEqual(TextureImporterCompression.Uncompressed, importer.textureCompression, file + " compression");
             Assert.IsTrue(importer.alphaIsTransparency, file + " alphaIsTransparency");
             Assert.IsTrue(importer.sRGBTexture, file + " sRGB");
