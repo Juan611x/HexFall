@@ -106,6 +106,7 @@ namespace HexFall.Net
             SetAllEnabled<SpellInteractor>(runs);
             SetAllEnabled<InteractPromptHud>(runs);
             SetAllEnabled<SpellRingHud>(runs);
+            SetAllEnabled<PortraitColorHud>(runs);
             // The shield sphere runs on every spawned copy: remote copies draw it from the replicated guard
             // (NetworkVitals) and nothing in it reads input or the local camera.
             SetAllEnabled<MagicShield>(true);
