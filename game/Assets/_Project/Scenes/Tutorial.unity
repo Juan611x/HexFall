@@ -199,6 +199,11 @@ Transform:
   - {fileID: 557077225}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &49774722 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
+  m_PrefabInstance: {fileID: 2068536017}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &52558545
 GameObject:
   m_ObjectHideFlags: 0
@@ -5560,7 +5565,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 164397724255835422, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2068536044}
   m_SourcePrefab: {fileID: 100100000, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
 --- !u!4 &2068536018 stripped
 Transform:
@@ -5572,6 +5580,33 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 649607375809318820, guid: c53786f561cb7534b9c24169d1b457c1, type: 3}
   m_PrefabInstance: {fileID: 2068536017}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &2068536044
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 49774722}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 0
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 0
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
 --- !u!1 &2088935478
 GameObject:
   m_ObjectHideFlags: 0
