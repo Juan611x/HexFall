@@ -42,7 +42,7 @@
     color: #fda4af;
 }
 
-/* The 16x16 pixel glyph drawn at 2x; the texture is point filtered so it stays crisp. */
+/* The spell glyph (a glowing element rune, or the pixel skull/arcane fallback) fitted into a 32px square. */
 .kill-feed__glyph {
     width: 32px;
     height: 32px;
