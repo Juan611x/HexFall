@@ -119,6 +119,8 @@ namespace HexFall.Player.Locomotion
         // The server's dead flag for this copy, fed by NetworkVitals. Dying cross-fades to the one-shot Death state, which
         // holds its last frame; while dead, locomotion changes and the climb-over fade are not shown. Coming back alive
         // hands over to the rise when one is active (revive always starts one), otherwise to the current locomotion state.
+        public bool IsDead => _dead;
+
         public void SetDead(bool dead)
         {
             if (_dead == dead) return;
