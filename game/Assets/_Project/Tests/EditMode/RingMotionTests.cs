@@ -67,5 +67,97 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(1f, pulse.Sample(float.NaN));
             Assert.AreEqual(1f, pulse.Sample(float.NegativeInfinity));
         }
+
+        // ---- RingGlint ----
+
+        [Test]
+        public void An_untriggered_glint_is_at_rest()
+        {
+            var sample = new RingGlint().Sample(5f);
+            Assert.AreEqual(0f, sample.Flash);
+            Assert.AreEqual(0f, sample.RotationDegrees);
+            Assert.IsFalse(new RingGlint().IsActive(5f));
+        }
+
+        [Test]
+        public void The_glint_flashes_most_in_the_middle_and_is_active_meanwhile()
+        {
+            var glint = new RingGlint(0.4f);
+            glint.Trigger(1f);
+            Assert.IsTrue(glint.IsActive(1.1f));
+            Assert.AreEqual(1f, glint.Sample(1.2f).Flash, 1e-4f);
+            Assert.Greater(glint.Sample(1.1f).Flash, 0f);
+            Assert.Less(glint.Sample(1.1f).Flash, glint.Sample(1.2f).Flash);
+            Assert.Less(glint.Sample(1.3f).Flash, glint.Sample(1.2f).Flash);
+        }
+
+        [Test]
+        public void The_glint_travels_a_full_turn_and_ends_at_rest_rotation()
+        {
+            var glint = new RingGlint(0.4f);
+            glint.Trigger(1f);
+            Assert.AreEqual(360f, glint.Sample(1f).RotationDegrees, 1e-3f);
+            Assert.Less(glint.Sample(1.2f).RotationDegrees, glint.Sample(1.1f).RotationDegrees);
+            Assert.Greater(glint.Sample(1.39f).RotationDegrees, 0f);
+        }
+
+        [Test]
+        public void The_glint_settles_to_exact_rest_at_its_duration()
+        {
+            var glint = new RingGlint(0.4f);
+            glint.Trigger(1f);
+            var sample = glint.Sample(1.4f);
+            Assert.AreEqual(0f, sample.Flash);
+            Assert.AreEqual(0f, sample.RotationDegrees);
+            Assert.IsFalse(glint.IsActive(1.4f));
+            Assert.AreEqual(0f, glint.Sample(9f).Flash);
+        }
+
+        [Test]
+        public void A_glint_before_its_trigger_time_is_at_rest()
+        {
+            var glint = new RingGlint(0.4f);
+            glint.Trigger(5f);
+            Assert.AreEqual(0f, glint.Sample(4f).Flash);
+        }
+
+        [Test]
+        public void Retriggering_the_glint_restarts_it()
+        {
+            var glint = new RingGlint(0.4f);
+            glint.Trigger(1f);
+            glint.Trigger(1.3f);
+            Assert.AreEqual(360f, glint.Sample(1.3f).RotationDegrees, 1e-3f);
+            Assert.IsTrue(glint.IsActive(1.6f));
+            Assert.IsFalse(glint.IsActive(1.7f));
+        }
+
+        [Test]
+        public void The_glint_ignores_non_finite_times()
+        {
+            var glint = new RingGlint(0.4f);
+            glint.Trigger(float.NaN);
+            glint.Trigger(float.PositiveInfinity);
+            Assert.IsFalse(glint.IsActive(1f));
+            glint.Trigger(1f);
+            Assert.AreEqual(0f, glint.Sample(float.NaN).Flash);
+            Assert.IsFalse(glint.IsActive(float.NaN));
+        }
+
+        [Test]
+        public void A_reset_glint_is_at_rest()
+        {
+            var glint = new RingGlint(0.4f);
+            glint.Trigger(1f);
+            glint.Reset();
+            Assert.IsFalse(glint.IsActive(1.1f));
+        }
+
+        [Test]
+        public void The_default_glint_lasts_about_half_a_second()
+        {
+            Assert.LessOrEqual(RingGlint.DefaultDuration, 0.5f);
+            Assert.GreaterOrEqual(RingGlint.DefaultDuration, 0.4f);
+        }
     }
 }

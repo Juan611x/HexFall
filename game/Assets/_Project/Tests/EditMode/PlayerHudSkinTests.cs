@@ -25,7 +25,7 @@ namespace HexFall.UI.Tests
                 "T_Hud_PortraitBackdrop.png", "T_Hud_ShieldCharge.png", "T_Hud_SpellFrame.png",
                 "T_Hud_Portrait_Idle_Base.png", "T_Hud_Portrait_Hit_Base.png",
                 "T_Hud_PortraitShadow.png", "T_Hud_PortraitInnerShadow.png",
-                "T_Hud_SpellShadow.png", "T_Hud_SpellInnerShadow.png",
+                "T_Hud_SpellShadow.png", "T_Hud_SpellInnerShadow.png", "T_Hud_SpellHighlight.png",
             };
             foreach (var pose in new[] { "Idle", "Hit" })
                 foreach (var color in System.Enum.GetNames(typeof(HexFall.Player.WizardColor)))
@@ -83,6 +83,7 @@ namespace HexFall.UI.Tests
         [TestCase("T_Hud_PortraitShadow.png", 584, 556)]
         [TestCase("T_Hud_SpellFrame.png", 474, 474)]
         [TestCase("T_Hud_SpellInnerShadow.png", 474, 474)]
+        [TestCase("T_Hud_SpellHighlight.png", 474, 474)]
         [TestCase("T_Hud_SpellShadow.png", 554, 554)]
         [TestCase("T_Hud_HealthBarFrame.png", 974, 75)]
         [TestCase("T_Hud_HealthBarFill.png", 855, 44)]
@@ -151,7 +152,7 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void Spell_indicator_layers_stack_shadow_frame_inner_shadow_glyph()
+        public void Spell_indicator_layers_stack_shadow_frame_inner_shadow_highlight_glyph()
         {
             var indicator = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(HudUxml).Instantiate().Q("spell-indicator");
             var order = new System.Collections.Generic.List<string>();
@@ -160,19 +161,24 @@ namespace HexFall.UI.Tests
                 new[]
                 {
                     "spell-indicator-shadow", "spell-indicator-frame", "spell-indicator-inner-shadow",
-                    "spell-indicator-glyph",
+                    "spell-indicator-highlight", "spell-indicator-glyph",
                 }, order);
             foreach (var child in indicator.Children()) Assert.AreEqual(PickingMode.Ignore, child.pickingMode, child.name);
         }
 
         [Test]
-        public void The_specular_highlight_layers_are_gone()
+        public void Only_the_spell_ring_has_a_highlight_and_it_rests_invisible()
         {
             var uss = File.ReadAllText(HudUss);
-            StringAssert.DoesNotContain("highlight", uss.ToLowerInvariant());
-            StringAssert.DoesNotContain("highlight", File.ReadAllText("Assets/_Project/UI/Hud/Hud.uxml").ToLowerInvariant());
-            foreach (var file in new[] { "T_Hud_PortraitHighlight.png", "T_Hud_SpellHighlight.png" })
-                Assert.IsFalse(File.Exists(TextureFolder + file), file);
+            var uxml = File.ReadAllText("Assets/_Project/UI/Hud/Hud.uxml");
+            StringAssert.DoesNotContain("portrait-highlight", uss);
+            StringAssert.DoesNotContain("portrait-highlight", uxml);
+            StringAssert.DoesNotContain("PortraitHighlight", uss);
+            Assert.IsFalse(File.Exists(TextureFolder + "T_Hud_PortraitHighlight.png"));
+            Assert.IsTrue(File.Exists(TextureFolder + "T_Hud_SpellHighlight.png"));
+            // The standalone rule (the last one: the shared layout rule lists the selector too) holds the resting opacity.
+            var start = uss.LastIndexOf(".hud-spell__highlight {", System.StringComparison.Ordinal);
+            StringAssert.Contains("opacity: 0;", uss.Substring(start, uss.IndexOf('}', start) - start));
         }
 
         [Test]

@@ -28,6 +28,7 @@
             <ui:VisualElement name="spell-indicator-shadow" class="hud-spell__shadow" picking-mode="Ignore" />
             <ui:VisualElement name="spell-indicator-frame" class="hud-spell__frame" picking-mode="Ignore" />
             <ui:VisualElement name="spell-indicator-inner-shadow" class="hud-spell__inner-shadow" picking-mode="Ignore" />
+            <ui:VisualElement name="spell-indicator-highlight" class="hud-spell__highlight" picking-mode="Ignore" />
             <ui:VisualElement name="spell-indicator-glyph" class="hud-spell__glyph" picking-mode="Ignore" />
         </ui:VisualElement>
         <hf:InkPromptElement name="interact-prompt" class="hud-prompt">

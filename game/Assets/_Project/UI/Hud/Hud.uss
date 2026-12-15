@@ -53,7 +53,7 @@
     transform-origin: right bottom;
 }
 
-/* The ring is baked in layers, bottom to top: drop shadow, frame, inner shadow on the dark disc.
+/* The ring is baked in layers, bottom to top: drop shadow, frame, inner shadow on the dark disc, highlight on the rim.
    The shadow texture is padded by 20 source px (11px authored) on every side for the blur, so it hangs 11px outside.
    Its opacity is the tuning knob for how heavy the ring sits on the screen. */
 .hud-spell__shadow {
@@ -67,7 +67,8 @@
 }
 
 .hud-spell__frame,
-.hud-spell__inner-shadow {
+.hud-spell__inner-shadow,
+.hud-spell__highlight {
     position: absolute;
     left: 0;
     top: 0;
@@ -82,6 +83,13 @@
 .hud-spell__inner-shadow {
     opacity: 0.9;
     background-image: url("../Textures/Hud/T_Hud_SpellInnerShadow.png");
+}
+
+/* Invisible at rest so there is no static reflection; PlayerHud fades it in and turns it around the ring (the glint)
+   on a spell change. */
+.hud-spell__highlight {
+    opacity: 0;
+    background-image: url("../Textures/Hud/T_Hud_SpellHighlight.png");
 }
 
 /* Air is the default (the Base spell); PlayerHud overrides it inline with the active spell's glyph. */
