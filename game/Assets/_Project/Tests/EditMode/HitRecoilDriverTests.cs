@@ -147,6 +147,24 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void The_exaggeration_scales_every_handle_rotation()
+        {
+            _driver.Exaggeration = 1f;
+            _feedback.Show(FrontHit(new Vector3(0.25f, 1.5f, 0.2f)), 15);
+            Run(5);
+            var chestYaw = SignedAngle(_chest.localEulerAngles.y);
+            var headPitch = SignedAngle(_head.localEulerAngles.x);
+            var armSwing = RightSwing;
+
+            _driver.Exaggeration = 2f;
+            _driver.Tick(0f);
+
+            Assert.AreEqual(chestYaw * 2f, SignedAngle(_chest.localEulerAngles.y), 0.01f);
+            Assert.AreEqual(headPitch * 2f, SignedAngle(_head.localEulerAngles.x), 0.01f);
+            Assert.AreEqual(armSwing * 2f, RightSwing, 0.01f);
+        }
+
+        [Test]
         public void The_head_moves_with_the_hit_too()
         {
             _feedback.Show(FrontHit(new Vector3(0f, 1.5f, 0.2f)), 15);

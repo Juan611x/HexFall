@@ -36,6 +36,9 @@ namespace HexFall.Player
         [Tooltip("Degrees per second of kick per point of damage per metre of lever.")]
         [SerializeField] private float gain = 40f;
         [SerializeField] private float maxImpulse = 400f;
+        [Tooltip("Scales every recoil rotation the handles show (after the springs, so their angle cap does not clip it). " +
+                 "1 = the springs as they are; above 1 exaggerates the reaction.")]
+        [SerializeField] private float exaggeration = 1.5f;
         [Header("Share of the body recoil per bone")]
         [SerializeField] private float spineShare = 0.3f;
         [SerializeField] private float chestShare = 0.5f;
@@ -63,6 +66,13 @@ namespace HexFall.Player
         public Vector3 HeadAngles => Head.Angles;
 
         public bool AtRest => Body.AtRest && Head.AtRest;
+
+        // Multiplier on every handle rotation; negative or non-finite values count as 0.
+        public float Exaggeration
+        {
+            get => exaggeration;
+            set => exaggeration = value;
+        }
 
         private HitRecoil Body => _body ??= new HitRecoil(frequency, dampingRatio, maxAngle);
 
@@ -120,10 +130,11 @@ namespace HexFall.Player
 
         private void Write()
         {
-            var body = Body.Angles;
+            var scale = float.IsNaN(exaggeration) || float.IsInfinity(exaggeration) ? 0f : Mathf.Max(0f, exaggeration);
+            var body = Body.Angles * scale;
             Set(spineHandle, body * spineShare);
             Set(chestHandle, body * chestShare);
-            Set(headHandle, Head.Angles * headShare);
+            Set(headHandle, Head.Angles * (scale * headShare));
             Swing(leftArmHandle, leftArmSwingAxis, ArmPitch(body.y, -1f));
             Swing(rightArmHandle, rightArmSwingAxis, ArmPitch(body.y, 1f));
         }
