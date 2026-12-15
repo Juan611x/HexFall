@@ -475,5 +475,19 @@ namespace HexFall.UI.Tests
 
             Assert.AreEqual("a", sequence.Current.Id);
         }
+
+        [Test]
+        public void StepCountAndStepAt_ExposeTheStepsInOrder()
+        {
+            var a = Signal("a", "x");
+            var b = Signal("b", "y");
+            var sequence = new TutorialSequence(new[] { a, b });
+
+            Assert.AreEqual(2, sequence.StepCount);
+            Assert.AreSame(a, sequence.StepAt(0));
+            Assert.AreSame(b, sequence.StepAt(1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => sequence.StepAt(2));
+            Assert.Throws<ArgumentOutOfRangeException>(() => sequence.StepAt(-1));
+        }
     }
 }
