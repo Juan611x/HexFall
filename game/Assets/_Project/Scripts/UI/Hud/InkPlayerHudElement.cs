@@ -6,7 +6,7 @@ namespace HexFall.UI
 {
     // Controller of the HUD's player cluster. The skin (portrait frame, health bar, shield icons) is USS art
     // declared in Hud.uxml; this element only drives it: the width of the health fill mask, one icon per shield
-    // charge and the portrait pose and tint. Children are found by name on first use, so a missing part is skipped instead of throwing.
+    // charge and the portrait pose and robe skin. Children are found by name on first use, so a missing part is skipped instead of throwing.
     [UxmlElement]
     public partial class InkPlayerHudElement : VisualElement
     {
@@ -26,6 +26,7 @@ namespace HexFall.UI
         private VisualElement _mask;
         private VisualElement _shields;
         private VisualElement _robe;
+        private string _robeSkin;
         private VisualElement[] _pulseLayers;
         private bool _pulseApplied;
 
@@ -43,13 +44,20 @@ namespace HexFall.UI
             if (_shields != null) ShowSeals(seals ?? new SealState[0]);
         }
 
-        // The hit pose is a USS class that swaps the layers' art; the suit tint multiplies the grayscale robe layer.
-        public void SetPortrait(PortraitPose pose, Color tint)
+        // The hit pose is a USS class that swaps the layers' art. The robe is baked per wizard color, so the suit color
+        // picks a skin class on the robe layer (nearest palette color for one outside the palette), never a tint.
+        public void SetPortrait(PortraitPose pose, Color suitColor)
         {
             _robe ??= this.Q(RobeName);
 
             EnableInClassList(HitClass, pose == PortraitPose.Hit);
-            if (_robe != null) _robe.style.unityBackgroundImageTintColor = tint;
+            if (_robe == null) return;
+            var skin = PortraitRobes.ClassFor(suitColor);
+            if (_robeSkin == skin) return;
+            if (_robeSkin != null) _robe.RemoveFromClassList(_robeSkin);
+            foreach (var name in PortraitRobes.Names) _robe.RemoveFromClassList(PortraitRobes.ClassPrefix + name);
+            _robe.AddToClassList(skin);
+            _robeSkin = skin;
         }
 
         // The portrait ring's bounce: every portrait layer grows by scaleMultiplier over its USS resting scale. At rest

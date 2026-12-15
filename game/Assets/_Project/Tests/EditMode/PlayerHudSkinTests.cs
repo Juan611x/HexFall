@@ -14,15 +14,24 @@ namespace HexFall.UI.Tests
         private const string HudUss = "Assets/_Project/UI/Hud/Hud.uss";
         private const string TextureFolder = "Assets/_Project/UI/Textures/Hud/";
 
-        private static readonly string[] Textures =
+        // The two portrait bases plus one baked robe per pose and wizard colour.
+        private static readonly string[] Textures = BuildTextureList();
+
+        private static string[] BuildTextureList()
         {
-            "T_Hud_HealthBarFrame.png", "T_Hud_HealthBarFill.png", "T_Hud_PortraitFrame.png",
-            "T_Hud_PortraitBackdrop.png", "T_Hud_ShieldCharge.png", "T_Hud_SpellFrame.png",
-            "T_Hud_Portrait_Idle_Base.png", "T_Hud_Portrait_Idle_Robe.png",
-            "T_Hud_Portrait_Hit_Base.png", "T_Hud_Portrait_Hit_Robe.png",
-            "T_Hud_PortraitShadow.png", "T_Hud_PortraitInnerShadow.png",
-            "T_Hud_SpellShadow.png", "T_Hud_SpellInnerShadow.png",
-        };
+            var files = new System.Collections.Generic.List<string>
+            {
+                "T_Hud_HealthBarFrame.png", "T_Hud_HealthBarFill.png", "T_Hud_PortraitFrame.png",
+                "T_Hud_PortraitBackdrop.png", "T_Hud_ShieldCharge.png", "T_Hud_SpellFrame.png",
+                "T_Hud_Portrait_Idle_Base.png", "T_Hud_Portrait_Hit_Base.png",
+                "T_Hud_PortraitShadow.png", "T_Hud_PortraitInnerShadow.png",
+                "T_Hud_SpellShadow.png", "T_Hud_SpellInnerShadow.png",
+            };
+            foreach (var pose in new[] { "Idle", "Hit" })
+                foreach (var color in System.Enum.GetNames(typeof(HexFall.Player.WizardColor)))
+                    files.Add($"T_Hud_Portrait_{pose}_Robe_{color}.png");
+            return files.ToArray();
+        }
 
         private static readonly string[] ClusterParts =
         {

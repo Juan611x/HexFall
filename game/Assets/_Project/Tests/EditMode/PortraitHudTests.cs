@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 
 namespace HexFall.UI.Tests
 {
-    // The wizard portrait in the player cluster: USS-driven pose swap, the suit tint on the robe layer and
+    // The wizard portrait in the player cluster: USS-driven pose swap, the baked robe skin picked by suit colour and
     // PlayerHud turning health drops into the hit pose.
     public class PortraitHudTests
     {
@@ -54,9 +54,13 @@ namespace HexFall.UI.Tests
         public void The_idle_art_is_the_default_and_the_hit_class_swaps_to_the_hit_art()
         {
             StringAssert.Contains("T_Hud_Portrait_Idle_Base.png", Rule(".hud-player__portrait-base"));
-            StringAssert.Contains("T_Hud_Portrait_Idle_Robe.png", Rule(".hud-player__portrait-robe"));
             StringAssert.Contains("T_Hud_Portrait_Hit_Base.png", Rule(".hud-player--hit .hud-player__portrait-base"));
-            StringAssert.Contains("T_Hud_Portrait_Hit_Robe.png", Rule(".hud-player--hit .hud-player__portrait-robe"));
+            foreach (var color in System.Enum.GetNames(typeof(HexFall.Player.WizardColor)))
+            {
+                var cls = ".hud-player__portrait-robe--" + color.ToLowerInvariant();
+                StringAssert.Contains($"T_Hud_Portrait_Idle_Robe_{color}.png", Rule(cls));
+                StringAssert.Contains($"T_Hud_Portrait_Hit_Robe_{color}.png", Rule(".hud-player--hit " + cls));
+            }
         }
 
         // ---- the cluster element ----
@@ -72,13 +76,25 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void The_tint_goes_to_the_robe_layer_only()
+        public void The_robe_skin_goes_to_the_robe_layer_only_and_nothing_is_tinted()
         {
             var cluster = Cluster();
-            var tint = new Color(0.8f, 0.2f, 0.1f);
-            cluster.SetPortrait(PortraitPose.Idle, tint);
-            Assert.AreEqual(tint, cluster.Q("player-portrait-robe").style.unityBackgroundImageTintColor.value);
-            Assert.AreNotEqual(tint, cluster.Q("player-portrait-base").style.unityBackgroundImageTintColor.value);
+            cluster.SetPortrait(PortraitPose.Idle, new Color32(210, 36, 40, 255));
+            var robe = cluster.Q("player-portrait-robe");
+            Assert.IsTrue(robe.ClassListContains("hud-player__portrait-robe--red"));
+            Assert.IsFalse(cluster.Q("player-portrait-base").ClassListContains("hud-player__portrait-robe--red"));
+            Assert.AreEqual(StyleKeyword.Null, robe.style.unityBackgroundImageTintColor.keyword, "the art is baked, never tinted");
+        }
+
+        [Test]
+        public void Changing_the_colour_swaps_the_robe_skin_class()
+        {
+            var cluster = Cluster();
+            cluster.SetPortrait(PortraitPose.Idle, new Color32(210, 36, 40, 255));
+            cluster.SetPortrait(PortraitPose.Hit, new Color32(32, 43, 76, 255));
+            var robe = cluster.Q("player-portrait-robe");
+            Assert.IsTrue(robe.ClassListContains("hud-player__portrait-robe--blue"));
+            Assert.IsFalse(robe.ClassListContains("hud-player__portrait-robe--red"), "only one skin at a time");
         }
 
         [Test]
@@ -180,14 +196,14 @@ namespace HexFall.UI.Tests
         {
             var cluster = Cluster();
             var hud = NewHud(cluster, new[] { 0f });
-            var tint = new Color(0.1f, 0.6f, 0.3f);
-            hud.SetPortraitColor(tint);
+            hud.SetPortraitColor(new Color32(140, 60, 200, 255));
             var robe = cluster.Q("player-portrait-robe");
-            Assert.AreEqual(tint, robe.style.unityBackgroundImageTintColor.value);
+            Assert.IsTrue(robe.ClassListContains("hud-player__portrait-robe--purple"));
 
             hud.Show(Status(100));
             hud.Show(Status(60));
-            Assert.AreEqual(tint, robe.style.unityBackgroundImageTintColor.value);
+            Assert.IsTrue(cluster.ClassListContains(HitClass));
+            Assert.IsTrue(robe.ClassListContains("hud-player__portrait-robe--purple"));
         }
 
         [Test]

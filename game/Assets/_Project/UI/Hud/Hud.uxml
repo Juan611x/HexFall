@@ -12,7 +12,7 @@
             <ui:VisualElement name="player-portrait-inner-shadow" class="hud-player__portrait-inner-shadow" picking-mode="Ignore" />
             <ui:VisualElement name="player-portrait-frame" class="hud-player__portrait-frame" picking-mode="Ignore" />
             <ui:VisualElement name="player-portrait-base" class="hud-player__portrait-base" picking-mode="Ignore" />
-            <ui:VisualElement name="player-portrait-robe" class="hud-player__portrait-robe" picking-mode="Ignore" />
+            <ui:VisualElement name="player-portrait-robe" class="hud-player__portrait-robe hud-player__portrait-robe--gray" picking-mode="Ignore" />
             <ui:VisualElement name="player-health-bar" class="hud-player__health-bar" picking-mode="Ignore">
                 <ui:VisualElement name="player-health-track" class="hud-player__health-track" picking-mode="Ignore">
                     <ui:VisualElement name="player-health-fill-mask" class="hud-player__health-mask" picking-mode="Ignore">

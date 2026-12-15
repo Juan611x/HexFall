@@ -154,10 +154,11 @@
     background-image: url("../Textures/Hud/T_Hud_PortraitFrame.png");
 }
 
-/* The wizard bust, two layers drawn above the frame so the hat overlaps the ring: the full untinted base and the
-   grayscale robe, tinted with the suit color from code. The art is 215x254 at half size (107.5x127); it sits so its
-   hole centre (54, 84 at half size) lands on the frame's hole centre (66, 75.5), and grows 1.265x around it too.
-   The hit pose (class on the cluster) swaps both images. */
+/* The wizard bust, two layers drawn above the frame so the hat overlaps the ring: the base (face, beard, hands, staff;
+   the hat and robe are cut out of it) and the baked robe, one texture per wizard color and pose picked by a class
+   from code (PortraitRobes), never tinted. The art is 430x508, drawn at 107.5x127 (a quarter size, sharp up to 4x
+   UI scale); it sits so its hole centre (54, 84 at that size) lands on the frame's hole centre (66, 75.5), and grows
+   1.265x around it too. The hit pose (class on the cluster) swaps the base and the robe. */
 .hud-player__portrait-base {
     position: absolute;
     left: 12px;
@@ -179,15 +180,58 @@
     scale: 1.265 1.265;
     transform-origin: 54px 84px;
     -unity-background-scale-mode: scale-to-fit;
-    background-image: url("../Textures/Hud/T_Hud_Portrait_Idle_Robe.png");
 }
 
 .hud-player--hit .hud-player__portrait-base {
     background-image: url("../Textures/Hud/T_Hud_Portrait_Hit_Base.png");
 }
 
-.hud-player--hit .hud-player__portrait-robe {
-    background-image: url("../Textures/Hud/T_Hud_Portrait_Hit_Robe.png");
+.hud-player__portrait-robe--blue {
+    background-image: url("../Textures/Hud/T_Hud_Portrait_Idle_Robe_Blue.png");
+}
+
+.hud-player__portrait-robe--orange {
+    background-image: url("../Textures/Hud/T_Hud_Portrait_Idle_Robe_Orange.png");
+}
+
+.hud-player__portrait-robe--purple {
+    background-image: url("../Textures/Hud/T_Hud_Portrait_Idle_Robe_Purple.png");
+}
+
+.hud-player__portrait-robe--gray {
+    background-image: url("../Textures/Hud/T_Hud_Portrait_Idle_Robe_Gray.png");
+}
+
+.hud-player__portrait-robe--red {
+    background-image: url("../Textures/Hud/T_Hud_Portrait_Idle_Robe_Red.png");
+}
+
+.hud-player__portrait-robe--yellow {
+    background-image: url("../Textures/Hud/T_Hud_Portrait_Idle_Robe_Yellow.png");
+}
+
+.hud-player--hit .hud-player__portrait-robe--blue {
+    background-image: url("../Textures/Hud/T_Hud_Portrait_Hit_Robe_Blue.png");
+}
+
+.hud-player--hit .hud-player__portrait-robe--orange {
+    background-image: url("../Textures/Hud/T_Hud_Portrait_Hit_Robe_Orange.png");
+}
+
+.hud-player--hit .hud-player__portrait-robe--purple {
+    background-image: url("../Textures/Hud/T_Hud_Portrait_Hit_Robe_Purple.png");
+}
+
+.hud-player--hit .hud-player__portrait-robe--gray {
+    background-image: url("../Textures/Hud/T_Hud_Portrait_Hit_Robe_Gray.png");
+}
+
+.hud-player--hit .hud-player__portrait-robe--red {
+    background-image: url("../Textures/Hud/T_Hud_Portrait_Hit_Robe_Red.png");
+}
+
+.hud-player--hit .hud-player__portrait-robe--yellow {
+    background-image: url("../Textures/Hud/T_Hud_Portrait_Hit_Robe_Yellow.png");
 }
 
 /* Health bar at 0.5 of the source art. The fill has a fixed size and is clipped by the mask, never squashed. */
