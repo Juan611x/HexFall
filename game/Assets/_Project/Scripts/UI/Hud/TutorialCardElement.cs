@@ -300,8 +300,7 @@ namespace HexFall.UI
                     default:
                         var word = Part("tutorial-card__word", new Label(token.Text));
                         word.EnableInClassList("tutorial-card__word--bold", token.Kind == TutorialFlowKind.BoldWord);
-                        if (struck) word.Add(Part("tutorial-card__strike", new VisualElement()));
-                        item = word;
+                        item = struck ? Struck(word) : word;
                         break;
                 }
 
@@ -310,6 +309,16 @@ namespace HexFall.UI
             }
 
             return flow;
+        }
+
+        // A word with a line through it. The line is the word's sibling, never its child: a label with children
+        // stops measuring its text and collapses to zero width, piling the words of the row on top of each other.
+        private static VisualElement Struck(Label word)
+        {
+            var wrap = Part("tutorial-card__struck", new VisualElement());
+            wrap.Add(word);
+            wrap.Add(Part("tutorial-card__strike", new VisualElement()));
+            return wrap;
         }
 
         private void BuildPips(TutorialCardModel card)

@@ -233,7 +233,12 @@ namespace HexFall.UI.Tests
             var done = card.Q("tutorial-card-objectives").Children().First();
             var words = done.Query<Label>(className: "tutorial-card__word").ToList();
             Assert.IsTrue(words.Count > 0);
-            foreach (var w in words) Assert.IsNotNull(w.Q(className: "tutorial-card__strike"), w.text);
+            foreach (var w in words)
+            {
+                // A child would stop the label measuring its text (it collapses to zero width), so the line is a sibling.
+                Assert.AreEqual(0, w.childCount, w.text);
+                Assert.IsNotNull(w.parent.Q(className: "tutorial-card__strike"), w.text);
+            }
 
             var key = Keys(done).Single();
             card.Tick(0.3f);

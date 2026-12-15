@@ -7,9 +7,12 @@
 
 .tutorial-card {
     position: absolute;
-    left: 32px;
-    top: 32px;
+    left: 12px;
+    top: 12px;
     width: 340px;
+    /* Drawn at 65% of the mockup size; the scale keeps every inner measure in mockup pixels. */
+    transform-origin: left top;
+    scale: 0.65 0.65;
     -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/PixelifySans-Regular.ttf");
     color: #ece8ff;
 }
@@ -179,8 +182,10 @@
     white-space: normal;
 }
 
+/* A word never shrinks below its text: a line that is too narrow wraps instead of squashing words together. */
 .tutorial-card__word {
     white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .tutorial-card__word--bold {
@@ -227,9 +232,12 @@
     margin-top: 8px;
 }
 
+/* Takes the row's remaining width from a zero basis, so the flow wraps within it rather than being measured as one line. */
 .tutorial-card__objective-text {
     flex-grow: 1;
     flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
 }
 
 .tutorial-card__box {
@@ -269,6 +277,11 @@
 /* A finished objective: dimmed words with a line through them. */
 .tutorial-card__objective--done .tutorial-card__word {
     color: #a8a2c8;
+}
+
+/* Holds a struck word and its line, sized by the word. */
+.tutorial-card__struck {
+    flex-shrink: 0;
 }
 
 .tutorial-card__strike {
