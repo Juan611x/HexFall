@@ -378,6 +378,70 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void FinishedHandler_CallingStart_RestartsAfterTheDispatch()
+        {
+            var sequence = new TutorialSequence(new[] { Signal("a", "x"), Signal("b", "y") });
+            var log = Record(sequence);
+            var restarted = false;
+            sequence.Finished += () =>
+            {
+                if (restarted) return;
+                restarted = true;
+                sequence.Start();
+            };
+            sequence.Start();
+            sequence.Raise(new TutorialSignal("x"));
+
+            sequence.Raise(new TutorialSignal("y"));
+
+            Assert.IsTrue(sequence.IsRunning);
+            Assert.AreEqual(0, sequence.CurrentIndex);
+            CollectionAssert.AreEqual(
+                new[] { "start:a", "done:a", "start:b", "done:b", "finished", "start:a" }, log);
+        }
+
+        [Test]
+        public void FinishedHandler_CallingStartSeveralTimes_RestartsOnce()
+        {
+            var sequence = new TutorialSequence(new[] { Signal("a", "x") });
+            var log = Record(sequence);
+            var restarted = false;
+            sequence.Finished += () =>
+            {
+                if (restarted) return;
+                restarted = true;
+                sequence.Start();
+                sequence.Start();
+                sequence.Start();
+            };
+            sequence.Start();
+
+            sequence.Raise(new TutorialSignal("x"));
+
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a", "finished", "start:a" }, log);
+            Assert.IsTrue(sequence.IsRunning);
+        }
+
+        [Test]
+        public void FinishedHandler_CallingStartThenThrowing_DiscardsTheRestart()
+        {
+            var sequence = new TutorialSequence(new[] { Signal("a", "x") });
+            var log = Record(sequence);
+            sequence.Finished += () =>
+            {
+                sequence.Start();
+                throw new InvalidOperationException("boom");
+            };
+            sequence.Start();
+
+            Assert.Throws<InvalidOperationException>(() => sequence.Raise(new TutorialSignal("x")));
+
+            Assert.IsTrue(sequence.IsFinished);
+            Assert.IsFalse(sequence.IsRunning);
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a", "finished" }, log);
+        }
+
+        [Test]
         public void HandlerException_DoesNotLeaveTheSequenceStuck()
         {
             var sequence = new TutorialSequence(new[] { Signal("a", "x"), Signal("b", "y"), Signal("c", "z") });

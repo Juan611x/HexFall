@@ -10,6 +10,7 @@ namespace HexFall.Tutorial
         private int _index = -1;
         private bool _finished;
         private bool _dispatching;
+        private bool _restartPending;
         private readonly Queue<Input> _pending = new Queue<Input>();
 
         public TutorialSequence(IReadOnlyList<TutorialStep> steps)
@@ -30,25 +31,53 @@ namespace HexFall.Tutorial
         public bool IsRunning => _index >= 0 && !_finished;
         public bool IsFinished => _finished;
 
+        // Called from a handler while the sequence is not running (e.g. Finished), the restart is deferred
+        // until the current dispatch ends; while running it is a no-op.
         public void Start()
         {
-            if (IsRunning || _dispatching) return;
+            if (IsRunning) return;
+            if (_dispatching)
+            {
+                _restartPending = true;
+                return;
+            }
+
+            do
+            {
+                BeginRun();
+            } while (TakeRestart());
+        }
+
+        private void BeginRun()
+        {
             foreach (var step in _steps) step.Condition.Reset();
             _finished = false;
             _index = 0;
             _pending.Clear();
+            _restartPending = false;
             _dispatching = true;
+            var completed = false;
             try
             {
                 StepStarted?.Invoke(_steps[0]);
                 AdvanceWhileMet();
                 DrainPending();
+                completed = true;
             }
             finally
             {
                 _dispatching = false;
                 _pending.Clear();
+                if (!completed) _restartPending = false;
             }
+        }
+
+        // A restart requested during a dispatch that ended normally; an exception discards it.
+        private bool TakeRestart()
+        {
+            var restart = _restartPending && !IsRunning;
+            _restartPending = false;
+            return restart;
         }
 
         public void Raise(TutorialSignal signal) => Submit(new Input(signal, 0f, true));
@@ -66,17 +95,22 @@ namespace HexFall.Tutorial
 
             if (!IsRunning) return;
             _dispatching = true;
+            var completed = false;
             try
             {
                 Apply(input);
                 AdvanceWhileMet();
                 DrainPending();
+                completed = true;
             }
             finally
             {
                 _dispatching = false;
                 _pending.Clear();
+                if (!completed) _restartPending = false;
             }
+
+            if (TakeRestart()) Start();
         }
 
         private void DrainPending()

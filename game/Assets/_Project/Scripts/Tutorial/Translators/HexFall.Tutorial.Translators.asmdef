@@ -1,0 +1,17 @@
+{
+    "name": "HexFall.Tutorial.Translators",
+    "rootNamespace": "HexFall.Tutorial.Translators",
+    "references": [
+        "HexFall.Tutorial",
+        "HexFall.Player"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

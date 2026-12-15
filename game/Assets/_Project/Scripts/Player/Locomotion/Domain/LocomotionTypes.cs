@@ -98,6 +98,8 @@ namespace HexFall.Player.Locomotion
         public float JumpCooldown;
         // Vertical speed for the next Jump entry when it comes from a launch; NaN means an ordinary jump.
         public float LaunchSpeed = float.NaN;
+        // True only while in a Jump that came from a launch (rune circle) rather than a jump press; set on Jump entry, cleared on Jump exit.
+        public bool JumpLaunched;
         public float LastLandingSpeed;
         // Target capsule height the motor applies; set by the states on enter.
         public float BodyHeight;
