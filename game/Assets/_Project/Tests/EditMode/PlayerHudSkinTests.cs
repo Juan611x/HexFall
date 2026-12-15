@@ -73,6 +73,28 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(TextureWrapMode.Clamp, importer.wrapModeV, file + " wrap V");
         }
 
+        // The art is re-extracted from the 4x template at 2x (frames, backdrop, spell, shield) and 1.5x (health bar and
+        // fill, so they stay under the 1024 default max size) of the original 1x extraction, so 1440p and 4K never
+        // stretch it. Hud.uss boxes are on-screen px and did not change: only the texel density did. Shadows are
+        // padded by 20 original px (40 here) on every side.
+        [TestCase("T_Hud_PortraitFrame.png", 504, 476)]
+        [TestCase("T_Hud_PortraitBackdrop.png", 314, 314)]
+        [TestCase("T_Hud_PortraitInnerShadow.png", 504, 476)]
+        [TestCase("T_Hud_PortraitShadow.png", 584, 556)]
+        [TestCase("T_Hud_SpellFrame.png", 474, 474)]
+        [TestCase("T_Hud_SpellInnerShadow.png", 474, 474)]
+        [TestCase("T_Hud_SpellShadow.png", 554, 554)]
+        [TestCase("T_Hud_HealthBarFrame.png", 974, 75)]
+        [TestCase("T_Hud_HealthBarFill.png", 855, 44)]
+        [TestCase("T_Hud_ShieldCharge.png", 134, 162)]
+        public void Hud_textures_are_exported_at_the_high_resolution_size(string file, int width, int height)
+        {
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(TextureFolder + file);
+            Assert.IsNotNull(texture, file);
+            Assert.AreEqual(width, texture.width, file + " width");
+            Assert.AreEqual(height, texture.height, file + " height");
+        }
+
         [TestCaseSource(nameof(ClusterParts))]
         public void Hud_uxml_cluster_has_the_skin_parts(string part)
         {
