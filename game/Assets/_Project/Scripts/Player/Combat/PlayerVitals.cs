@@ -5,7 +5,7 @@ namespace HexFall.Player
 {
     // The player's health. Offline, incoming hits go through the shield first (PlayerCombat), the rest is taken
     // from health, and the HUD is kept in sync. Until there is a death flow the wizard is simply restored to full
-    // health and shield charges when defeated.
+    // health and shield charges when defeated. With a health floor (the tutorial) the wizard is never defeated.
     // In a networked match the server owns health and shield (DD-024): the net layer switches this component to a
     // view with UseReplicatedState and feeds it the server's numbers through ApplyReplicated. A view never applies
     // damage or healing itself, so a client-side TakeHit can not double-apply a hit the server already resolved.
@@ -14,6 +14,8 @@ namespace HexFall.Player
     {
         [SerializeField] private string displayName = "Wizard";
         [SerializeField] private int maxHealth = 100;
+        [Tooltip("Offline only: damage never takes health below this (the tutorial uses it so the player can not die). 0 = no floor.")]
+        [SerializeField] private int healthFloor;
 
         private PlayerCombat _combat;
         private HitFeedback _feedback;
@@ -42,7 +44,7 @@ namespace HexFall.Player
         private void Awake()
         {
             _combat = GetComponent<PlayerCombat>();
-            _health = new Health(maxHealth);
+            _health = new Health(maxHealth, healthFloor);
         }
 
         private void Start()
