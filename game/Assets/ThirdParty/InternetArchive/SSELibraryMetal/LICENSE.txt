@@ -1,0 +1,5 @@
+SSE Library: METAL - USC Cinema / Sunset Editorial Collection
+https://archive.org/details/SSE_Library_METAL
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+SpellSwapScrape.wav is one scrape stroke cut from "FRICTION/METLFric_Sliding metal scrapes_CS_USC.wav" and sped up by art/audio/derive_spell_swap_scrape.py.
