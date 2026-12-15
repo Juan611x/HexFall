@@ -32189,6 +32189,7 @@ MonoBehaviour:
   headMaxAngle: 30
   gain: 40
   maxImpulse: 400
+  exaggeration: 1.5
   spineShare: 0.3
   chestShare: 0.5
   headShare: 1
