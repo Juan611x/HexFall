@@ -6,7 +6,7 @@ namespace HexFall.UI
     // Fills the HUD's player cluster. Until health and shield systems exist, it shows the serialized
     // values; gameplay code will call Show with the live status.
     [RequireComponent(typeof(UIDocument))]
-    public class PlayerHud : MonoBehaviour, IInteractPromptView, ISpellRingView, IPlayerStatusView, ITutorialPanelView, IPortraitView
+    public class PlayerHud : MonoBehaviour, IInteractPromptView, ISpellRingView, IPlayerStatusView, ITutorialCardView, IPortraitView
     {
         [SerializeField] private string playerName = "Wizard";
         [SerializeField] private int health = 100;
@@ -20,7 +20,7 @@ namespace HexFall.UI
         private Label _shield;
         private InkPromptElement _prompt;
         private SpellRingElement _ring;
-        private TutorialPanelElement _tutorial;
+        private TutorialCardElement _card;
         private VisualElement _spellGlyph;
         private VisualElement[] _spellLayers = new VisualElement[0];
         private VisualElement _spellHighlight;
@@ -48,7 +48,7 @@ namespace HexFall.UI
             _shield = root.Q<Label>("player-shield");
             _prompt = root.Q<InkPromptElement>("interact-prompt");
             _ring = root.Q<SpellRingElement>("spell-ring");
-            _tutorial = root.Q<TutorialPanelElement>("tutorial-panel");
+            _card = root.Q<TutorialCardElement>("tutorial-card");
             _spellGlyph = root.Q("spell-indicator-glyph");
             _spellHighlight = root.Q("spell-indicator-highlight");
             _spellLayers = new[]
@@ -113,10 +113,10 @@ namespace HexFall.UI
 
         public void HidePrompt() => _prompt?.Hide();
 
-        // The tutorial panel: the current step's message over a progress bar, hidden when there is no tutorial.
-        public void Show(string message, float progress01) => _tutorial?.Show(message, progress01);
+        // The tutorial step card: forwards the model to the card element in the HUD (it only rebuilds on a content change).
+        public void ShowCard(TutorialCardModel card) => _card?.ShowCard(card);
 
-        public void Hide() => _tutorial?.Hide();
+        public void HideCard() => _card?.HideCard();
 
         // The ring around the crosshair: cooldown, charge or channel of the active spell, in its colour.
         public void SetSpellRing(SpellRingState state, Color color) => _ring?.SetState(state, color);

@@ -28,6 +28,14 @@ namespace HexFall.Tutorial
 
         public TutorialStep Current => IsRunning ? _steps[_index] : null;
         public int CurrentIndex => _index;
+        public int StepCount => _steps.Length;
+
+        public TutorialStep StepAt(int index)
+        {
+            if (index < 0 || index >= _steps.Length) throw new ArgumentOutOfRangeException(nameof(index));
+            return _steps[index];
+        }
+
         public bool IsRunning => _index >= 0 && !_finished;
         public bool IsFinished => _finished;
 
