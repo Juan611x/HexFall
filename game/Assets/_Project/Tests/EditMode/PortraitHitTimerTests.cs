@@ -86,13 +86,13 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void The_default_duration_is_four_tenths_of_a_second()
+        public void The_default_duration_is_three_quarters_of_a_second()
         {
             var timer = new PortraitHitTimer();
             timer.Observe(100, 0f);
             timer.Observe(10, 5f);
-            Assert.AreEqual(PortraitPose.Hit, timer.PoseAt(5.39f));
-            Assert.AreEqual(PortraitPose.Idle, timer.PoseAt(5.4f));
+            Assert.AreEqual(PortraitPose.Hit, timer.PoseAt(5.74f));
+            Assert.AreEqual(PortraitPose.Idle, timer.PoseAt(5.75f));
         }
 
         [Test]

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Reflection;
 using HexFall.Player;
 using HexFall.UI;
@@ -50,6 +51,47 @@ namespace HexFall.UI.Tests
             _vitals.TakeHit(Hit(30));
 
             Assert.AreEqual(100, _vitals.Status.Health, "the server is the only one that applies damage");
+        }
+
+        [Test]
+        public void Offline_a_hit_that_got_through_shows_the_hit_feedback_at_the_hit_point()
+        {
+            _go.AddComponent<HitFeedback>();
+            var popups = new List<(Vector3 At, int Amount)>();
+            void Collect(Vector3 at, int amount) => popups.Add((at, amount));
+            DamageFeed.Dealt += Collect;
+            try
+            {
+                _vitals.TakeHit(new HitInfo(30, null, new Vector3(1f, 2f, 3f), Vector3.up));
+            }
+            finally
+            {
+                DamageFeed.Dealt -= Collect;
+            }
+
+            Assert.AreEqual(1, popups.Count);
+            Assert.AreEqual(new Vector3(1f, 2f, 3f), popups[0].At);
+            Assert.AreEqual(30, popups[0].Amount);
+        }
+
+        [Test]
+        public void In_view_mode_a_client_side_hit_shows_no_feedback()
+        {
+            _go.AddComponent<HitFeedback>();
+            _vitals.UseReplicatedState(true);
+            var popups = 0;
+            void Collect(Vector3 at, int amount) => popups++;
+            DamageFeed.Dealt += Collect;
+            try
+            {
+                _vitals.TakeHit(Hit(30));
+            }
+            finally
+            {
+                DamageFeed.Dealt -= Collect;
+            }
+
+            Assert.AreEqual(0, popups, "the server's hit message drives the feedback of a networked wizard");
         }
 
         [Test]

@@ -141,11 +141,11 @@ namespace HexFall.UI.Tests
             hud.Show(Status(80));
             Assert.IsTrue(cluster.ClassListContains(HitClass));
 
-            clock[0] = 1.2f;
+            clock[0] = 1.7f;
             hud.RefreshPortrait();
-            Assert.IsTrue(cluster.ClassListContains(HitClass), "still within the hit duration");
+            Assert.IsTrue(cluster.ClassListContains(HitClass), "still within the 0.75 s hit duration");
 
-            clock[0] = 1.5f;
+            clock[0] = 1.8f;
             hud.RefreshPortrait();
             Assert.IsFalse(cluster.ClassListContains(HitClass));
         }

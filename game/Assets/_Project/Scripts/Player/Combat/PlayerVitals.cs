@@ -16,6 +16,7 @@ namespace HexFall.Player
         [SerializeField] private int maxHealth = 100;
 
         private PlayerCombat _combat;
+        private HitFeedback _feedback;
         private Health _health;
         private IPlayerStatusView _hud;
         private bool _hasStatus;
@@ -80,6 +81,10 @@ namespace HexFall.Player
             if (_view) return;
             var result = _combat.ResolveHit(hit.Damage);
             _health.TakeDamage(result.Taken);
+            // Offline only: every networked copy (server and host included) is a view and returned above, and shows
+            // the hit from the server's hit message (NetworkVitals.ShowHit), so a hit is never shown twice.
+            if (_feedback == null) _feedback = GetComponent<HitFeedback>();
+            if (_feedback != null) _feedback.Show(hit, result.Taken);
             LocalDamageFeed.Report(new LocalDamage(result.Taken, result.Grade, LocalDamage.OriginOf(hit), _health.Max));
             Debug.Log($"[Player] hit {hit.Damage}: {result.Grade}, took {result.Taken}, health {_health.Current}/{_health.Max}");
             if (_health.IsDead)

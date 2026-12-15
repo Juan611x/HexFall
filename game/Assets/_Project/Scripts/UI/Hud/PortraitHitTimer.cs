@@ -10,7 +10,7 @@ namespace HexFall.UI
     // Pure on purpose: the caller owns the clock, so the timing is testable without Unity's time.
     public sealed class PortraitHitTimer
     {
-        public const float DefaultDuration = 0.4f;
+        public const float DefaultDuration = 0.75f;
 
         private readonly float _duration;
         private bool _seen;
