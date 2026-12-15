@@ -31621,6 +31621,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
       insertIndex: -1
       addedObject: {fileID: 5966871680034161588}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 9144390494730397291}
   m_SourcePrefab: {fileID: 100100000, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
 --- !u!1 &164397724255835422 stripped
 GameObject:
@@ -32197,6 +32200,24 @@ MonoBehaviour:
   otherArmShare: 0.5
   leftArmSwingAxis: {x: 0, y: -1, z: 0}
   rightArmSwingAxis: {x: 0, y: 1, z: 0}
+--- !u!114 &9144390494730397291
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 164397724255835422}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f5db352d00d9b84fbf62fc021e33f21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.DevHitTester
+  chest: {fileID: 0}
+  head: {fileID: 0}
+  leftShoulder: {fileID: 0}
+  rightShoulder: {fileID: 0}
+  damage: 15
+  surfaceDepth: 0.12
 --- !u!4 &276115209326657620 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 963086819041503259, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
