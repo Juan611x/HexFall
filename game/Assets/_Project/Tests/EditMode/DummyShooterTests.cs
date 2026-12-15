@@ -110,6 +110,18 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void Firing_at_the_dummy_speed_leaves_the_spells_own_speed_alone()
+        {
+            var spell = NewSpell(NewBoltPrefab("Fireball"));
+            var shooter = NewShooter(NewBoltPrefab("PlainBolt"), spell, speed: 12f);
+
+            var bolt = shooter.Fire();
+            _made.Add(bolt.gameObject);
+
+            Assert.AreEqual(42f, spell.Projectile.speed, "players casting the same spell keep its speed");
+        }
+
+        [Test]
         public void Without_a_spell_the_shooter_fires_its_plain_bolt_with_no_spell_in_the_hit()
         {
             var plain = NewBoltPrefab("PlainBolt");

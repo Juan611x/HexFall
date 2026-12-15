@@ -27,11 +27,13 @@ namespace HexFall.UI.Tests
 
         private static HitRecoil NewRecoil() => new HitRecoil(Frequency, Damping, MaxAngle);
 
-        // Steps the recoil for `seconds` at a steady `fps`.
+        // Steps the recoil for `seconds` at a steady `fps`. A whole number of frames (no float time accumulation),
+        // so every frame rate simulates exactly the same span.
         private static void Run(HitRecoil recoil, float seconds, float fps)
         {
-            var dt = 1f / fps;
-            for (var t = 0f; t < seconds; t += dt) recoil.Step(dt);
+            var frames = Mathf.RoundToInt(seconds * fps);
+            var dt = seconds / frames;
+            for (var i = 0; i < frames; i++) recoil.Step(dt);
         }
 
         [Test]
