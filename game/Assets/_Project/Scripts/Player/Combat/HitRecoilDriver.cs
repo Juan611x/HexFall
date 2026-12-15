@@ -44,6 +44,10 @@ namespace HexFall.Player
         [SerializeField] private float armSwing = 0.6f;
         [Tooltip("The other arm swings forward (opens) by this share of the struck arm's swing.")]
         [SerializeField] private float otherArmShare = 0.5f;
+        [Tooltip("Handle axis (body axes at bind) that swings the hanging left hand back. The rig binds in T-pose, so a " +
+                 "hanging arm swings about the bind's -y on the left and +y on the right.")]
+        [SerializeField] private Vector3 leftArmSwingAxis = Vector3.down;
+        [SerializeField] private Vector3 rightArmSwingAxis = Vector3.up;
 
         private HitRecoil _body;
         private HitRecoil _head;
@@ -120,12 +124,17 @@ namespace HexFall.Player
             Set(spineHandle, body * spineShare);
             Set(chestHandle, body * chestShare);
             Set(headHandle, Head.Angles * headShare);
-            Set(leftArmHandle, new Vector3(ArmPitch(body.y, -1f), 0f, 0f));
-            Set(rightArmHandle, new Vector3(ArmPitch(body.y, 1f), 0f, 0f));
+            Swing(leftArmHandle, leftArmSwingAxis, ArmPitch(body.y, -1f));
+            Swing(rightArmHandle, rightArmSwingAxis, ArmPitch(body.y, 1f));
         }
 
-        // +x swings a hanging arm back. A twist that turns this arm's shoulder back (+y for the right, -y for the
-        // left) swings it back; the opposite twist swings it forward, by the smaller share.
+        private static void Swing(Transform handle, Vector3 axis, float degrees)
+        {
+            if (handle != null) handle.localRotation = axis.sqrMagnitude > 0f ? Quaternion.AngleAxis(degrees, axis) : Quaternion.identity;
+        }
+
+        // + swings a hanging arm back about its swing axis. A twist that turns this arm's shoulder back (+y for the
+        // right, -y for the left) swings it back; the opposite twist swings it forward, by the smaller share.
         private float ArmPitch(float yaw, float side)
         {
             var twist = yaw * side;

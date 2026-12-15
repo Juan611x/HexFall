@@ -64,6 +64,19 @@ namespace HexFall.UI.Tests
 
         private static float SignedAngle(float degrees) => Mathf.DeltaAngle(0f, degrees);
 
+        // The arm's swing about its configured axis (the rig binds in T-pose, so a hanging arm swings back about
+        // +y for the right arm and -y for the left one); + swings the hand back.
+        private static float Swing(Transform arm, Vector3 axis)
+        {
+            arm.localRotation.ToAngleAxis(out var angle, out var turnAxis);
+            if (angle < 1e-4f) return 0f;
+            return Mathf.DeltaAngle(0f, angle) * Vector3.Dot(turnAxis, axis);
+        }
+
+        private float RightSwing => Swing(_rightArm, Vector3.up);
+
+        private float LeftSwing => Swing(_leftArm, Vector3.down);
+
         [Test]
         public void A_hit_that_took_damage_kicks_the_recoil()
         {
@@ -104,9 +117,9 @@ namespace HexFall.UI.Tests
             Run(5);
 
             Assert.Greater(SignedAngle(_chest.localEulerAngles.y), 0.5f, "right shoulder back");
-            Assert.Greater(SignedAngle(_rightArm.localEulerAngles.x), 0f, "struck arm swings back");
-            Assert.Less(SignedAngle(_leftArm.localEulerAngles.x), 0f, "the other arm opens forward");
-            Assert.Greater(Mathf.Abs(SignedAngle(_rightArm.localEulerAngles.x)), Mathf.Abs(SignedAngle(_leftArm.localEulerAngles.x)));
+            Assert.Greater(RightSwing, 0f, "struck arm swings back");
+            Assert.Less(LeftSwing, 0f, "the other arm opens forward");
+            Assert.Greater(Mathf.Abs(RightSwing), Mathf.Abs(LeftSwing));
         }
 
         [Test]
@@ -116,8 +129,8 @@ namespace HexFall.UI.Tests
             Run(5);
 
             Assert.Less(SignedAngle(_chest.localEulerAngles.y), -0.5f, "left shoulder back");
-            Assert.Greater(SignedAngle(_leftArm.localEulerAngles.x), 0f, "struck arm swings back");
-            Assert.Less(SignedAngle(_rightArm.localEulerAngles.x), 0f);
+            Assert.Greater(LeftSwing, 0f, "struck arm swings back");
+            Assert.Less(RightSwing, 0f);
         }
 
         [Test]
