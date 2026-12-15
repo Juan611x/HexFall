@@ -8,6 +8,7 @@
         "HexFall.World",
         "HexFall.Tutorial",
         "HexFall.Tutorial.Translators",
+        "HexFall.Tutorial.Runtime",
         "HexFall.Net",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",
