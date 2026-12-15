@@ -37,3 +37,6 @@ MonoBehaviour:
   - cue: 8
     clip: {fileID: 8300000, guid: b68173fefbac4184696cef818c3fd50a, type: 3}
     volume: 0.55
+  - cue: 9
+    clip: {fileID: 8300000, guid: c1daacf69e0b78645ac8d741d42506aa, type: 3}
+    volume: 0.6

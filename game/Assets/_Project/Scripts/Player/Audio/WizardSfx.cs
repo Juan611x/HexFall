@@ -15,6 +15,7 @@ namespace HexFall.Player
         private AudioSource _source;
         private PlayerMotor _motor;
         private ActionMachine _subscribed;
+        private bool _subscribedSpell;
         private LocomotionMachine _subscribedLocomotion;
 
         public WizardSfxLibrary Library => library;
@@ -39,6 +40,7 @@ namespace HexFall.Player
         private void Subscribe()
         {
             SubscribeLocomotion();
+            SubscribeSpell();
             if (_combat == null || _combat.Machine == null || _subscribed == _combat.Machine) return;
             UnsubscribeCombat();
             _subscribed = _combat.Machine;
@@ -58,6 +60,20 @@ namespace HexFall.Player
             _subscribedLocomotion.StateChanged += OnLocomotionChanged;
         }
 
+        private void SubscribeSpell()
+        {
+            if (_combat == null || _subscribedSpell) return;
+            _combat.SpellChanged += OnSpellChanged;
+            _subscribedSpell = true;
+        }
+
+        private void UnsubscribeSpell()
+        {
+            if (!_subscribedSpell) return;
+            _combat.SpellChanged -= OnSpellChanged;
+            _subscribedSpell = false;
+        }
+
         private void UnsubscribeLocomotion()
         {
             if (_subscribedLocomotion == null) return;
@@ -68,6 +84,7 @@ namespace HexFall.Player
         private void Unsubscribe()
         {
             UnsubscribeLocomotion();
+            UnsubscribeSpell();
             UnsubscribeCombat();
         }
 
@@ -93,6 +110,8 @@ namespace HexFall.Player
         private void OnAttackPressed() => Play(WizardSfxCues.ForAttackPress());
 
         private void OnParryPressed() => Play(WizardSfxCues.ForParryPress());
+
+        private void OnSpellChanged(SpellDefinition spell) => Play(WizardSfxCues.ForSpellChange());
 
         private void Play(WizardSfxCue cue)
         {
