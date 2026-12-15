@@ -6,5 +6,8 @@ namespace HexFall.UI
     public interface ISpellRingView
     {
         void SetSpellRing(SpellRingState state, Color color);
+
+        // The glyph of the active spell inside the spell indicator; null (the Base spell) shows the arcane default.
+        void SetSpellGlyph(Texture2D glyph);
     }
 }

@@ -237,6 +237,7 @@ GameObject:
   - component: {fileID: 2250548711938258484}
   - component: {fileID: 1759225309818745301}
   - component: {fileID: 6620118417662250882}
+  - component: {fileID: 151798265599048231}
   m_Layer: 0
   m_Name: Hud
   m_TagString: Untagged
@@ -346,3 +347,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.ScoreboardInput
   controls: {fileID: -944628639613478452, guid: 5db0b7b979ce95a40912d96148896858, type: 3}
+--- !u!114 &151798265599048231
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5858711698218713707}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0f6baa1d64f8244fa5d77c4f83c5968, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.UI::HexFall.UI.PsxUiTarget
+  panelSettings: {fileID: 11400000, guid: 45307fc7fcf2b4248a4c9d920ec419fd, type: 2}
+  psxUiEnabled: 0

@@ -25,12 +25,20 @@ namespace HexFall.UI.Tests
             public SpellRingState State;
             public Color Color;
             public int Calls;
+            public Texture2D Glyph;
+            public int GlyphCalls;
 
             public void SetSpellRing(SpellRingState state, Color color)
             {
                 State = state;
                 Color = color;
                 Calls++;
+            }
+
+            public void SetSpellGlyph(Texture2D glyph)
+            {
+                Glyph = glyph;
+                GlyphCalls++;
             }
         }
 
@@ -159,6 +167,55 @@ namespace HexFall.UI.Tests
             var (_, _, view, _) = NewWizard(null);
             Assert.AreEqual(SpellRingMode.Ready, view.State.Mode);
             Assert.AreEqual(SpellRingHud.BaseColor, view.Color);
+        }
+
+        private Texture2D NewGlyph() => Track(new Texture2D(2, 2));
+
+        [Test]
+        public void TheGlyphOfTheActiveSpellReachesTheViewOnBind()
+        {
+            var glyph = NewGlyph();
+            var spell = Spell(CastPattern.Single, Color.red);
+            Set(spell, "hudGlyph", glyph);
+            var (_, _, view, _) = NewWizard(spell);
+            Assert.AreSame(glyph, view.Glyph);
+            Assert.AreEqual(1, view.GlyphCalls);
+        }
+
+        [Test]
+        public void TheBaseSpellPushesANullGlyphSoTheViewShowsItsDefault()
+        {
+            var (_, _, view, _) = NewWizard(null);
+            Assert.IsNull(view.Glyph);
+            Assert.AreEqual(1, view.GlyphCalls, "pushed once on bind");
+        }
+
+        [Test]
+        public void AnUnchangedGlyphIsNotPushedAgainEveryFrame()
+        {
+            var spell = Spell(CastPattern.Single, Color.red);
+            Set(spell, "hudGlyph", NewGlyph());
+            var (_, adapter, view, _) = NewWizard(spell);
+            for (var i = 0; i < 5; i++) adapter.Refresh();
+            Assert.AreEqual(1, view.GlyphCalls);
+        }
+
+        [Test]
+        public void SwappingTheSpellPushesTheNewGlyphOnce()
+        {
+            var first = Spell(CastPattern.Single, Color.red);
+            Set(first, "hudGlyph", NewGlyph());
+            var (combat, adapter, view, _) = NewWizard(first);
+            var second = Spell(CastPattern.Single, Color.blue);
+            var glyph = NewGlyph();
+            Set(second, "hudGlyph", glyph);
+            Set(combat, "activeSpell", second);
+
+            adapter.Refresh();
+            adapter.Refresh();
+
+            Assert.AreSame(glyph, view.Glyph);
+            Assert.AreEqual(2, view.GlyphCalls);
         }
 
         [Test]

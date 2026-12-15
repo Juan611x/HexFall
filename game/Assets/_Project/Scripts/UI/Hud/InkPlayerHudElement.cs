@@ -1,176 +1,100 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace HexFall.UI
 {
-    // Player cluster of the HUD, "ink and runes" style: ink-blot backing, gold hex portrait frame with a
-    // rune ring, crimson brush stroke for health and hex seals for shield charges. Drawn in a 400x130
-    // design space and scaled to the element's size; labels are separate child elements.
+    // Controller of the HUD's player cluster. The skin (portrait frame, health bar, shield icons) is USS art
+    // declared in Hud.uxml; this element only drives it: the width of the health fill mask, one icon per shield
+    // charge and the portrait pose and robe skin. Children are found by name on first use, so a missing part is skipped instead of throwing.
     [UxmlElement]
     public partial class InkPlayerHudElement : VisualElement
     {
-        private const float DesignWidth = 400f;
+        private const string MaskName = "player-health-fill-mask";
+        private const string ShieldsName = "player-shields";
+        private const string ShieldClass = "hud-player__shield";
+        private const string IntactClass = "hud-player__shield--intact";
+        private const string SpentClass = "hud-player__shield--spent";
+        private const string RobeName = "player-portrait-robe";
+        private const string HitClass = "hud-player--hit";
+        private static readonly string[] PulseLayerNames =
+        {
+            "player-portrait-shadow", "player-portrait-backdrop", "player-portrait-inner-shadow", "player-portrait-frame",
+            "player-portrait-base", RobeName,
+        };
 
-        private static readonly Color Ink = new Color(0.055f, 0.04f, 0.095f, 0.82f);
-        private static readonly Color InkBleed = new Color(0.055f, 0.04f, 0.095f, 0.35f);
-        private static readonly Color Gold = new Color32(201, 151, 63, 255);
-        private static readonly Color GoldFaint = new Color32(201, 151, 63, 170);
-        private static readonly Color PortraitFill = new Color32(19, 15, 34, 255);
-        private static readonly Color HealthTrack = new Color32(120, 96, 60, 70);
-        private static readonly Color Health = new Color32(190, 18, 60, 255);
-        private static readonly Color HealthShine = new Color32(255, 228, 230, 90);
-        private static readonly Color SealFill = new Color32(17, 94, 89, 255);
-        private static readonly Color SealGlyph = new Color32(153, 246, 228, 255);
-
-        private static readonly Vector2 PortraitCentre = new Vector2(58f, 66f);
-        private const float PortraitRadius = 44f;
-        private static readonly float[] SealX = { 136f, 166f, 196f, 226f, 256f };
-        private const float SealY = 94f;
-        private const float SealRadius = 13f;
-        private const float HealthStartX = 124f;
-        private const float HealthEndX = 376f;
-        private const float HealthY = 62f;
-
-        private float _health = 1f;
-        private SealState[] _seals = { SealState.Intact, SealState.Intact, SealState.Intact };
+        private VisualElement _mask;
+        private VisualElement _shields;
+        private VisualElement _robe;
+        private string _robeSkin;
+        private VisualElement[] _pulseLayers;
+        private bool _pulseApplied;
 
         public InkPlayerHudElement()
         {
             pickingMode = PickingMode.Ignore;
-            generateVisualContent += OnGenerateVisualContent;
         }
 
         public void SetStatus(float healthFraction, SealState[] seals)
         {
-            _health = Mathf.Clamp01(healthFraction);
-            _seals = seals ?? new SealState[0];
-            MarkDirtyRepaint();
+            _mask ??= this.Q(MaskName);
+            _shields ??= this.Q(ShieldsName);
+
+            if (_mask != null) _mask.style.width = Length.Percent(Mathf.Clamp01(healthFraction) * 100f);
+            if (_shields != null) ShowSeals(seals ?? new SealState[0]);
         }
 
-        private void OnGenerateVisualContent(MeshGenerationContext ctx)
+        // The hit pose is a USS class that swaps the layers' art. The robe is baked per wizard color, so the suit color
+        // picks a skin class on the robe layer (nearest palette color for one outside the palette), never a tint.
+        public void SetPortrait(PortraitPose pose, Color suitColor)
         {
-            var r = contentRect;
-            if (r.width <= 0f || r.height <= 0f) return;
-            var s = r.width / DesignWidth;
-            Vector2 P(float x, float y) => new Vector2(r.xMin + x * s, r.yMin + y * s);
-            var p = ctx.painter2D;
+            _robe ??= this.Q(RobeName);
 
-            FillPolygon(p, InkOutline.Blob(new Rect(r.xMin + 2f * s, r.yMin + 20f * s, 396f * s, 104f * s), 64, 8f * s, 11), InkBleed);
-            FillPolygon(p, InkOutline.Blob(new Rect(r.xMin + 6f * s, r.yMin + 24f * s, 388f * s, 96f * s), 64, 5f * s, 7), Ink);
+            EnableInClassList(HitClass, pose == PortraitPose.Hit);
+            if (_robe == null) return;
+            var skin = PortraitRobes.ClassFor(suitColor);
+            if (_robeSkin == skin) return;
+            if (_robeSkin != null) _robe.RemoveFromClassList(_robeSkin);
+            foreach (var name in PortraitRobes.Names) _robe.RemoveFromClassList(PortraitRobes.ClassPrefix + name);
+            _robe.AddToClassList(skin);
+            _robeSkin = skin;
+        }
 
-            var portrait = P(PortraitCentre.x, PortraitCentre.y);
-            DrawRuneRing(p, portrait, (PortraitRadius + 6f) * s, s);
-            var outer = Hex(portrait, PortraitRadius * s);
-            FillPolygon(p, outer, PortraitFill);
-            StrokePolygon(p, outer, Gold, 2.5f * s);
-            StrokePolygon(p, Hex(portrait, (PortraitRadius - 7f) * s), GoldFaint, 1f * s);
+        // The portrait ring's bounce: every portrait layer grows by scaleMultiplier over its USS resting scale. At rest
+        // (1) the inline styles are cleared once and idle frames write nothing.
+        public void SetPulse(float scaleMultiplier)
+        {
+            _pulseLayers ??= FindPulseLayers();
+            RingMotion.ApplyScale(_pulseLayers, RingMotion.PortraitRestScale, scaleMultiplier, ref _pulseApplied);
+        }
 
-            p.lineCap = LineCap.Round;
-            StrokeLine(p, P(HealthStartX - 2f, HealthY), P(HealthEndX + 2f, HealthY), HealthTrack, 11f * s);
-            if (_health > 0f)
+        private VisualElement[] FindPulseLayers()
+        {
+            var found = new List<VisualElement>(PulseLayerNames.Length);
+            foreach (var name in PulseLayerNames)
             {
-                var end = Mathf.Lerp(HealthStartX, HealthEndX, _health);
-                StrokeLine(p, P(HealthStartX, HealthY), P(end, HealthY), Health, 9f * s);
-                if (end - HealthStartX > 10f)
-                    StrokeLine(p, P(HealthStartX + 4f, HealthY - 2.5f), P(end - 4f, HealthY - 2.5f), HealthShine, 1.8f * s);
+                var layer = this.Q(name);
+                if (layer != null) found.Add(layer);
             }
-
-            for (var i = 0; i < _seals.Length && i < SealX.Length; i++)
-                DrawSeal(p, P(SealX[i], SealY), SealRadius * s, _seals[i], s);
+            return found.ToArray();
         }
 
-        private static Vector2[] Hex(Vector2 centre, float radius)
+        private void ShowSeals(SealState[] seals)
         {
-            var points = new Vector2[6];
-            for (var i = 0; i < 6; i++)
+            while (_shields.childCount < seals.Length)
             {
-                var a = Mathf.Deg2Rad * (60f * i - 90f);
-                points[i] = centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius;
+                var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+                icon.AddToClassList(ShieldClass);
+                _shields.Add(icon);
             }
-            return points;
-        }
+            while (_shields.childCount > seals.Length) _shields.RemoveAt(_shields.childCount - 1);
 
-        private static void DrawRuneRing(Painter2D p, Vector2 centre, float radius, float s)
-        {
-            p.fillColor = GoldFaint;
-            const int dots = 32;
-            for (var i = 0; i < dots; i++)
+            for (var i = 0; i < seals.Length; i++)
             {
-                var a = 2f * Mathf.PI * i / dots;
-                p.BeginPath();
-                p.Arc(centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius, 0.9f * s, Angle.Degrees(0f), Angle.Degrees(360f));
-                p.Fill();
+                var intact = seals[i] == SealState.Intact;
+                _shields[i].EnableInClassList(IntactClass, intact);
+                _shields[i].EnableInClassList(SpentClass, !intact);
             }
-
-            p.lineCap = LineCap.Round;
-            for (var i = 0; i < 8; i++)
-            {
-                var a = Mathf.PI / 4f * i;
-                var dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-                var length = i % 2 == 0 ? 6f : 4f;
-                StrokeLine(p, centre + dir * (radius + 2f * s), centre + dir * (radius + (2f + length) * s), Gold, 1.6f * s);
-            }
-        }
-
-        private static void DrawSeal(Painter2D p, Vector2 centre, float radius, SealState state, float s)
-        {
-            var hex = Hex(centre, radius);
-            if (state == SealState.Intact)
-            {
-                FillPolygon(p, hex, SealFill);
-                StrokePolygon(p, hex, Gold, 2f * s);
-                p.lineCap = LineCap.Round;
-                StrokeLine(p, centre + new Vector2(0f, -6f * s), centre + new Vector2(0f, 7f * s), SealGlyph, 1.5f * s);
-                p.strokeColor = SealGlyph;
-                p.lineWidth = 1.5f * s;
-                p.BeginPath();
-                p.MoveTo(centre + new Vector2(-4f * s, -2f * s));
-                p.LineTo(centre + new Vector2(0f, -6f * s));
-                p.LineTo(centre + new Vector2(4f * s, -2f * s));
-                p.Stroke();
-                return;
-            }
-
-            // Spent: a dashed gold outline (Painter2D has no dash pattern, so draw the dashes).
-            for (var i = 0; i < 6; i++)
-            {
-                var a = hex[i];
-                var b = hex[(i + 1) % 6];
-                for (var t = 0f; t < 1f; t += 0.34f)
-                    StrokeLine(p, Vector2.Lerp(a, b, t), Vector2.Lerp(a, b, Mathf.Min(1f, t + 0.2f)), GoldFaint, 1.2f * s);
-            }
-        }
-
-        private static void FillPolygon(Painter2D p, Vector2[] points, Color color)
-        {
-            p.fillColor = color;
-            p.BeginPath();
-            p.MoveTo(points[0]);
-            for (var i = 1; i < points.Length; i++) p.LineTo(points[i]);
-            p.ClosePath();
-            p.Fill();
-        }
-
-        private static void StrokePolygon(Painter2D p, Vector2[] points, Color color, float width)
-        {
-            p.strokeColor = color;
-            p.lineWidth = width;
-            p.lineJoin = LineJoin.Miter;
-            p.BeginPath();
-            p.MoveTo(points[0]);
-            for (var i = 1; i < points.Length; i++) p.LineTo(points[i]);
-            p.ClosePath();
-            p.Stroke();
-        }
-
-        private static void StrokeLine(Painter2D p, Vector2 from, Vector2 to, Color color, float width)
-        {
-            p.strokeColor = color;
-            p.lineWidth = width;
-            p.BeginPath();
-            p.MoveTo(from);
-            p.LineTo(to);
-            p.Stroke();
         }
     }
 }

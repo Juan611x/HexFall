@@ -14,6 +14,8 @@ namespace HexFall.Player
 
         private PlayerCombat _combat;
         private ISpellRingView _view;
+        private Texture2D _glyph;
+        private bool _glyphPushed;
 
         // Finds the HUD to bind; the default looks the PlayerHud up in the scene. A test seam.
         internal System.Func<ISpellRingView> ViewFinder;
@@ -41,6 +43,7 @@ namespace HexFall.Player
         internal void Bind(ISpellRingView view)
         {
             _view = view;
+            _glyphPushed = false;
             Refresh();
         }
 
@@ -51,6 +54,13 @@ namespace HexFall.Player
             if (_combat == null || _combat.Machine == null) return;
             var ring = _combat.Machine.SpellRing(_combat.Now);
             _view.SetSpellRing(ring, ColorFor(_combat.ActiveSpell, ring));
+
+            // The glyph only changes when the spell does, so push it on bind and on a swap, not every frame.
+            var glyph = _combat.ActiveSpell != null ? _combat.ActiveSpell.HudGlyph : null;
+            if (_glyphPushed && glyph == _glyph) return;
+            _view.SetSpellGlyph(glyph);
+            _glyph = glyph;
+            _glyphPushed = true;
         }
 
         // The spell colour; while charging, the colour the charge has blended to (the same as the bolt and the orb).

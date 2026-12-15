@@ -49,13 +49,13 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void The_four_shipped_spells_use_the_arcane_fire_earth_and_water_glyphs()
+        public void The_four_shipped_spells_use_the_air_fire_earth_and_water_glyphs()
         {
             string GlyphOf(string asset) =>
                 System.IO.Path.GetFileNameWithoutExtension(AssetDatabase.GetAssetPath(
                     AssetDatabase.LoadAssetAtPath<SpellDefinition>("Assets/_Project/Spells/" + asset).HudGlyph));
 
-            Assert.AreEqual("T_Glyph_Arcane", GlyphOf("Spell_Base.asset"));
+            Assert.AreEqual("T_Glyph_Air", GlyphOf("Spell_Base.asset"));
             Assert.AreEqual("T_Glyph_Fire", GlyphOf("Spell_Fire.asset"));
             Assert.AreEqual("T_Glyph_Earth", GlyphOf("Spell_Earth.asset"));
             Assert.AreEqual("T_Glyph_Water", GlyphOf("Spell_Water.asset"));
@@ -86,6 +86,15 @@ namespace HexFall.UI.Tests
             Assert.IsNull(root.Q("waiting-notice"), "the wait for players happens in the lobby, not in the arena");
             Assert.AreEqual("Hold TAB for standings", root.Q<Label>(MatchHudNames.Hint).text);
             Assert.AreEqual("ELIMINATED - respawning...", root.Q<Label>(MatchHudNames.Notice).text);
+        }
+
+        [Test]
+        public void Kill_feed_lines_have_no_background_or_border_so_only_the_names_and_glyph_show()
+        {
+            var uss = System.IO.File.ReadAllText("Assets/_Project/UI/Hud/KillFeed.uss");
+
+            StringAssert.DoesNotContain("background-color", uss);
+            StringAssert.DoesNotContain("border-", uss);
         }
 
         [Test]

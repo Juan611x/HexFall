@@ -189,6 +189,7 @@ namespace HexFall.UI.Tests
                 AssertAll<SpellInteractor>(go, false);
                 AssertAll<InteractPromptHud>(go, false);
                 AssertAll<SpellRingHud>(go, false);
+                AssertAll<PortraitColorHud>(go, false);
                 // The shield sphere stays on for remote copies: it shows their replicated guard.
                 AssertAll<MagicShield>(go, true);
                 AssertAll<WizardSfx>(go, false);
@@ -208,6 +209,7 @@ namespace HexFall.UI.Tests
                 AssertAll<SpellInteractor>(go, true);
                 AssertAll<InteractPromptHud>(go, true);
                 AssertAll<SpellRingHud>(go, true);
+                AssertAll<PortraitColorHud>(go, true);
                 AssertAll<MagicShield>(go, true);
                 AssertAll<WizardSfx>(go, true);
                 AssertAll<ActionAnimatorBridge>(go, true);
