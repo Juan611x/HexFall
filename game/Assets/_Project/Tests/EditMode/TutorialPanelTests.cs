@@ -99,7 +99,7 @@ namespace HexFall.UI.Tests
         // ---- The view contract ----
 
         [Test]
-        public void PlayerHudIsATutorialPanelView() =>
-            Assert.IsTrue(typeof(ITutorialPanelView).IsAssignableFrom(typeof(PlayerHud)));
+        public void PlayerHudIsATutorialCardView() =>
+            Assert.IsTrue(typeof(ITutorialCardView).IsAssignableFrom(typeof(PlayerHud)));
     }
 }

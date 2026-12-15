@@ -6,7 +6,7 @@ namespace HexFall.UI
     // Fills the HUD's player cluster. Until health and shield systems exist, it shows the serialized
     // values; gameplay code will call Show with the live status.
     [RequireComponent(typeof(UIDocument))]
-    public class PlayerHud : MonoBehaviour, IInteractPromptView, ISpellRingView, IPlayerStatusView, ITutorialPanelView, IPortraitView
+    public class PlayerHud : MonoBehaviour, IInteractPromptView, ISpellRingView, IPlayerStatusView, ITutorialCardView, IPortraitView
     {
         [SerializeField] private string playerName = "Wizard";
         [SerializeField] private int health = 100;
@@ -113,10 +113,15 @@ namespace HexFall.UI
 
         public void HidePrompt() => _prompt?.Hide();
 
-        // The tutorial panel: the current step's message over a progress bar, hidden when there is no tutorial.
-        public void Show(string message, float progress01) => _tutorial?.Show(message, progress01);
+        // The tutorial card. Until the card element lands this bridges to the one-line panel: the title and the
+        // plain message over the amount, timer or done fill.
+        public void ShowCard(TutorialCardModel card)
+        {
+            var progress = card.State != TutorialCardState.Active ? 1f : card.HasAmount ? card.AmountFill01 : card.HasTimer ? card.TimerFill01 : 0f;
+            _tutorial?.Show(card.Title + ": " + TutorialMarkup.ToPlainText(card.Message), progress);
+        }
 
-        public void Hide() => _tutorial?.Hide();
+        public void HideCard() => _tutorial?.Hide();
 
         // The ring around the crosshair: cooldown, charge or channel of the active spell, in its colour.
         public void SetSpellRing(SpellRingState state, Color color) => _ring?.SetState(state, color);

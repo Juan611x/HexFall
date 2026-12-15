@@ -8,17 +8,18 @@ using UnityEngine;
 namespace HexFall.Tutorial.Runtime
 {
     // Plays the authored tutorial for the local player in an offline scene: gameplay signals (locomotion,
-    // spell pickups, dummy hits, vitals) advance the sequence and the HUD panel shows the current step.
+    // spell pickups, dummy hits, vitals) advance the sequence and the HUD card shows the current step.
     public sealed class TutorialRunner : MonoBehaviour
     {
         [SerializeField] private List<TutorialStepEntry> steps = new List<TutorialStepEntry>();
-        [SerializeField] private string completionMessage = "Tutorial complete";
+        [SerializeField] private string completionTitle = "Tutorial complete";
+        [SerializeField] private string completionMessage = "You are ready for the arena.";
 
         private PlayerMotor _motor;
         private PlayerCombat _combat;
         private PlayerHud _hud;
         private TutorialSequence _sequence;
-        private TutorialPanelPresenter _presenter;
+        private TutorialCardPresenter _presenter;
         private TutorialTranslatorSet _translators;
         private bool _subscribed;
 
@@ -58,7 +59,7 @@ namespace HexFall.Tutorial.Runtime
             if (_subscribed) return;
             if (_motor == null || _motor.Machine == null || _combat == null || _hud == null || steps.Count == 0) return;
             _sequence = new TutorialSequence(TutorialStepMapper.ToSteps(steps));
-            _presenter = new TutorialPanelPresenter(_sequence, _hud, completionMessage);
+            _presenter = new TutorialCardPresenter(_sequence, steps, _hud, completionTitle, completionMessage);
             _translators = new TutorialTranslatorSet(_motor.Machine, _combat.gameObject, _combat, _sequence);
             _subscribed = true;
             _sequence.Start();
