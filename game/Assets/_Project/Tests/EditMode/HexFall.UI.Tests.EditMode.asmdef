@@ -6,6 +6,7 @@
         "HexFall.Surfaces",
         "HexFall.Player",
         "HexFall.World",
+        "HexFall.Tutorial",
         "HexFall.Net",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",

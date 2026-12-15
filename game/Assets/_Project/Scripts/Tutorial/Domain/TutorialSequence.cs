@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+
+namespace HexFall.Tutorial
+{
+    // Runs steps in order; only the current step hears signals and ticks.
+    public sealed class TutorialSequence : ITutorialSignalSink
+    {
+        private readonly TutorialStep[] _steps;
+        private int _index = -1;
+        private bool _finished;
+        private bool _dispatching;
+        private readonly Queue<Input> _pending = new Queue<Input>();
+
+        public TutorialSequence(IReadOnlyList<TutorialStep> steps)
+        {
+            if (steps == null) throw new ArgumentNullException(nameof(steps));
+            if (steps.Count == 0) throw new ArgumentException("At least one step is required.", nameof(steps));
+            _steps = new TutorialStep[steps.Count];
+            for (var i = 0; i < _steps.Length; i++)
+                _steps[i] = steps[i] ?? throw new ArgumentException("Steps must not contain null.", nameof(steps));
+        }
+
+        public event Action<TutorialStep> StepStarted;
+        public event Action<TutorialStep> StepCompleted;
+        public event Action Finished;
+
+        public TutorialStep Current => IsRunning ? _steps[_index] : null;
+        public int CurrentIndex => _index;
+        public bool IsRunning => _index >= 0 && !_finished;
+        public bool IsFinished => _finished;
+
+        public void Start()
+        {
+            if (IsRunning || _dispatching) return;
+            foreach (var step in _steps) step.Condition.Reset();
+            _finished = false;
+            _index = 0;
+            _pending.Clear();
+            _dispatching = true;
+            try
+            {
+                StepStarted?.Invoke(_steps[0]);
+                AdvanceWhileMet();
+                DrainPending();
+            }
+            finally
+            {
+                _dispatching = false;
+                _pending.Clear();
+            }
+        }
+
+        public void Raise(TutorialSignal signal) => Submit(new Input(signal, 0f, true));
+
+        public void Tick(float deltaSeconds) => Submit(new Input(default, deltaSeconds, false));
+
+        // Calls made from inside an event handler are queued, so a step never completes twice or gets skipped.
+        private void Submit(Input input)
+        {
+            if (_dispatching)
+            {
+                _pending.Enqueue(input);
+                return;
+            }
+
+            if (!IsRunning) return;
+            _dispatching = true;
+            try
+            {
+                Apply(input);
+                AdvanceWhileMet();
+                DrainPending();
+            }
+            finally
+            {
+                _dispatching = false;
+                _pending.Clear();
+            }
+        }
+
+        private void DrainPending()
+        {
+            while (_pending.Count > 0)
+            {
+                var input = _pending.Dequeue();
+                if (!IsRunning) continue;
+                Apply(input);
+                AdvanceWhileMet();
+            }
+        }
+
+        private void Apply(Input input)
+        {
+            var condition = _steps[_index].Condition;
+            if (input.IsSignal) condition.OnSignal(input.Signal);
+            else condition.Tick(input.DeltaSeconds);
+        }
+
+        private readonly struct Input
+        {
+            public Input(TutorialSignal signal, float deltaSeconds, bool isSignal)
+            {
+                Signal = signal;
+                DeltaSeconds = deltaSeconds;
+                IsSignal = isSignal;
+            }
+
+            public TutorialSignal Signal { get; }
+            public float DeltaSeconds { get; }
+            public bool IsSignal { get; }
+        }
+
+        // A loop, not recursion: a next step that is already met on start completes in the same call.
+        private void AdvanceWhileMet()
+        {
+            while (IsRunning && _steps[_index].Condition.IsMet)
+            {
+                StepCompleted?.Invoke(_steps[_index]);
+                if (_index == _steps.Length - 1)
+                {
+                    _finished = true;
+                    Finished?.Invoke();
+                    return;
+                }
+
+                _index++;
+                StepStarted?.Invoke(_steps[_index]);
+            }
+        }
+    }
+}
