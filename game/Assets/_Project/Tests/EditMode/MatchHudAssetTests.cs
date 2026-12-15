@@ -89,6 +89,15 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void Kill_feed_lines_have_no_background_or_border_so_only_the_names_and_glyph_show()
+        {
+            var uss = System.IO.File.ReadAllText("Assets/_Project/UI/Hud/KillFeed.uss");
+
+            StringAssert.DoesNotContain("background-color", uss);
+            StringAssert.DoesNotContain("border-", uss);
+        }
+
+        [Test]
         public void The_controls_have_a_scoreboard_action_on_tab_and_the_gamepad_select_button()
         {
             var asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>(Controls);
