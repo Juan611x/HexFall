@@ -41,7 +41,7 @@ The spell frame is the template's circle on its own (237x237 at 1x, 474x474 ship
 
 ## Ring shading layers (baked from the frames)
 
-`build_frame_shading.py` derives two layers per ring from the frame's own alpha, so the rings read as physical pieces instead of flat images. Light comes from the upper left. Needs Pillow, numpy and scipy (same venv as above):
+`build_frame_shading.py` derives two layers per ring (plus a highlight for the spell ring) from the frame's own alpha, so the rings read as physical pieces instead of flat images. Light comes from the upper left. Needs Pillow, numpy and scipy (same venv as above):
 
 ```sh
 .venv/bin/pip install scipy
@@ -52,8 +52,9 @@ The spell frame is the template's circle on its own (237x237 at 1x, 474x474 ship
 | --- | --- |
 | `T_Hud_PortraitShadow` / `T_Hud_SpellShadow` | Blurred silhouette shifted down, padded by 20 1x px (40 px at the shipped 2x) on every side (so 11 px authored hang outside the frame). Drawn first. |
 | `T_Hud_PortraitInnerShadow` / `T_Hud_SpellInnerShadow` | Dark ring fading inward from the hole edge (about 16% of the radius), heavier on the upper left. The spell disc radius is measured from the gold edge. |
+| `T_Hud_SpellHighlight` | Warm specular arc on the upper-left outer rim of the spell ring, masked to the metal and modulated by its luminance (rim band scaled with the frame like every other constant). Spell ring only: the portrait has no highlight. |
 
-The script reads the frames and derives its scale from their width (252 / 237 px at 1x), so blur, offsets and radii follow the frame size; the output folder no longer changes where the frames are read from. Layer order, bottom to top: portrait = shadow, backdrop, inner shadow, frame, bust; spell = shadow, frame, inner shadow, glyph. Each layer's strength is its `opacity` in `Hud.uss` (shadow 0.55, inner shadow 0.9), so tuning needs no regeneration. The script writes deterministic output and `PlayerHudSkinTests` pins the import settings of the new PNGs.
+The script reads the frames and derives its scale from their width (252 / 237 px at 1x), so blur, offsets and radii follow the frame size; the output folder no longer changes where the frames are read from. Layer order, bottom to top: portrait = shadow, backdrop, inner shadow, frame, bust; spell = shadow, frame, inner shadow, highlight, glyph. Each layer's strength is its `opacity` in `Hud.uss` (shadow 0.55, inner shadow 0.9), so tuning needs no regeneration. The spell highlight rests at opacity 0 (invisible, so there is no static reflection); `PlayerHud` animates it on a spell change as the glint (opacity 0 to 1 and back while it makes one decelerating turn), alongside the scale pulse of the spell layers. The script writes deterministic output and `PlayerHudSkinTests` pins the import settings of the new PNGs.
 
 ## Wizard portrait (segmented from the two-pose painting)
 

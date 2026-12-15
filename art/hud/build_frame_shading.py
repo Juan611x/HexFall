@@ -2,10 +2,12 @@
 
 For the portrait ring and the spell indicator ring it writes two textures each into
 game/Assets/_Project/UI/Textures/Hud/ (or the output folder given as the first argument; the frames are always read
-from the Hud folder, or from --input):
+from the Hud folder, or from --input), plus the spell ring's highlight:
 
   T_Hud_<Ring>Shadow.png       soft drop shadow, padded beyond the frame so the blur is not clipped
   T_Hud_<Ring>InnerShadow.png  dark ring fading inward from the hole edge, heavier on the upper-left
+  T_Hud_SpellHighlight.png     warm specular arc on the upper-left of the metal rim; rests invisible in the HUD and
+                               only shows while the spell-change glint sweeps it around the ring
 
 Every constant below is written in px of the 1x frames (portrait 252 px wide, spell 237 px wide) and multiplied by
 a scale derived from the frame it shades (frame width / 1x width), so the layers match a frame extracted at any
@@ -27,6 +29,8 @@ SPELL_WIDTH_1X = 237
 SHADOW_PAD = 20            # 1x px added on every side of a shadow texture
 SHADOW_COLOR = (6, 3, 14)
 INNER_COLOR = (4, 2, 10)
+LIGHT_COLOR = (255, 238, 200)
+HIGHLIGHT_RIM_PX = 6.0     # 1x px: where the specular band peaks inside the outer edge
 LIGHT_DIR = np.array([-1.0, -1.0]) / np.sqrt(2.0)   # towards the light, in image axes (x right, y down)
 
 
@@ -69,6 +73,22 @@ def inner_shadow(hole, depth, scale):
     falloff = np.clip(1.0 - d / depth, 0.0, 1.0) ** 2
     edge = smoothstep(0.0, 1.5 * scale, d)                          # soft contact with the metal, no hard seam
     return np.clip(1.1 * strength * falloff * edge, 0.0, 0.9) * hole
+
+
+def highlight(metal, silhouette, lum, rim_px):
+    """Specular arc: upper-left angular lobe, hugging the outer rim, modulated by the metal's own luminance."""
+    h, w = metal.shape
+    ys, xs = np.nonzero(silhouette)
+    cx, cy = xs.mean(), ys.mean()
+    yy, xx = np.mgrid[0:h, 0:w]
+    nx, ny = (xx + 0.5 - cx), (yy + 0.5 - cy)
+    r = np.hypot(nx, ny) + 1e-6
+    cos = (nx * LIGHT_DIR[0] + ny * LIGHT_DIR[1]) / r
+    lobe = smoothstep(0.1, 0.9, cos) ** 1.2
+    d_out = ndimage.distance_transform_edt(silhouette)       # distance to the outer edge
+    band = np.exp(-((d_out - rim_px) / (rim_px * 1.5)) ** 2)  # peak a little inside the outer edge
+    lumw = 0.45 + 0.55 * np.clip((lum - 0.25) / 0.6, 0.0, 1.0)
+    return np.clip(0.85 * lobe * band * lumw, 0.0, 1.0) * ndimage.gaussian_filter(metal.astype(float), 0.7)
 
 
 def spell_disc(rgba, scale):
@@ -121,9 +141,11 @@ def build_spell(src, dst):
     solid = alpha >= 0.8
     disc = disc_mask(alpha.shape, cx, cy, radius)
     hole = disc > 0.5
+    lum = f[..., :3].mean(axis=2) / 255.0
     inner = inner_shadow(hole, radius * 0.16, scale) * disc          # strictly inside the disc: the frame is drawn below
     save(dst / "T_Hud_SpellShadow.png", SHADOW_COLOR, drop_shadow(solid.astype(float), 4.0, 5.5, scale))
     save(dst / "T_Hud_SpellInnerShadow.png", INNER_COLOR, inner)
+    save(dst / "T_Hud_SpellHighlight.png", LIGHT_COLOR, highlight(solid & ~hole, solid, lum, HIGHLIGHT_RIM_PX * scale))
 
 
 if __name__ == "__main__":
