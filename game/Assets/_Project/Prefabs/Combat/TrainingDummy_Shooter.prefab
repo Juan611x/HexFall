@@ -112,6 +112,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.DummyShooter
   boltPrefab: {fileID: 6920388756665633937, guid: 92ca350bcd31bb04a81b3e1ac0a9bef2, type: 3}
+  spell: {fileID: 11400000, guid: 0d5e70ba6df0f3043af4b909438372ea, type: 2}
   muzzle: {fileID: 1553656560408455205}
   intervalSeconds: 2.5
   windUpSeconds: 0.25
