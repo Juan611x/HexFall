@@ -32190,12 +32190,12 @@ MonoBehaviour:
   headFrequency: 2.5
   headDampingRatio: 0.35
   headMaxAngle: 30
-  gain: 40
+  gain: 60
   maxImpulse: 400
   exaggeration: 4
-  spineShare: 0.3
-  chestShare: 0.5
-  headShare: 1
+  spineShare: 0.4
+  chestShare: 0.6
+  headShare: 0.3
   armSwing: 0.6
   otherArmShare: 0.5
   leftArmSwingAxis: {x: 0, y: -1, z: 0}
