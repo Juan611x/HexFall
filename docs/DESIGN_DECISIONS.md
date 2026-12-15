@@ -31,6 +31,7 @@ This log records the meaningful decisions behind HexFall: what was decided, why,
 | [DD-023](#dd-023-netcode-for-gameobjects-over-websockets-with-a-headless-unity-server) | Netcode for GameObjects over WebSockets with a headless Unity server | Accepted |
 | [DD-024](#dd-024-owner-authoritative-movement-server-authoritative-combat) | Owner-authoritative movement, server-authoritative combat | Accepted |
 | [DD-025](#dd-025-server-simulated-spells-with-cosmetic-client-replicas) | Server-simulated spells with cosmetic client replicas | Accepted |
+| [DD-026](#dd-026-matchmaker-service-with-one-fargate-task-per-match) | Matchmaker service with one Fargate task per match | Accepted |
 | [DD-027](#dd-027-six-wizards-per-match-each-in-its-own-suit-color) | Six wizards per match, each in its own suit color | Accepted |
 
 ---
@@ -81,7 +82,7 @@ This log records the meaningful decisions behind HexFall: what was decided, why,
 - **Context:** Amazon GameLift is denied by an organization SCP in the target account.
 - **Decision:** Run the game server as a container on ECS Fargate. The server owns all game state: movement validation, hit detection, spell spawns, scoring.
 - **Rationale:** Fargate removes instance management, and an authoritative server prevents client-side cheating.
-- **Trade-offs:** Matchmaking and server lifecycle must be built by hand instead of using GameLift.
+- **Trade-offs:** Matchmaking and server lifecycle must be built by hand instead of using GameLift. The matchmaker is recorded in DD-026.
 
 ## DD-007: Static client on S3 + CloudFront
 
@@ -262,10 +263,21 @@ This log records the meaningful decisions behind HexFall: what was decided, why,
   - **Client-reported hits:** the shooter's client decides what it hit and tells the server. It is the cheapest to build, but a modified client could claim any hit, and it contradicts DD-024, where the server decides what happens in a match.
 - **Trade-offs:** Replicas on different clients can differ slightly in position because each fast-forwards by its own latency, and a replica can be cut late if the hit message arrives after the replica passed the hit point. Hits are resolved against target positions that are about one network trip old, as already accepted in DD-024. The server pays for the physics of every bolt, which bounds the number of players per server task. Parry timing is judged at the time the hit reaches the server, with a small tolerance (`CombatantSettings.parryToleranceSeconds`, 0.05 s) so that latency does not turn honest parries into misses.
 
+## DD-026: Matchmaker service with one Fargate task per match
+
+- **Status:** Accepted
+- **Context:** The menu needs a real "Find match" that puts players from different PCs into the same match. One Netcode for GameObjects server process hosts one match (DD-023), the server runs on ECS Fargate (DD-006), and Amazon GameLift, which would provide matchmaking and fleet management, is denied in the lab account, so matchmaking and the server lifecycle are built by hand (DD-006). The design path and the cost comparison are in the [matchmaking journal entry](journal/matchmaking.md).
+- **Decision:** A matchmaker service groups players and starts one dedicated server per match. The client calls an API Gateway HTTP API to ask for a match (a ticket) and polls it. A matchmaker Lambda keeps tickets and matches in DynamoDB; when enough players are waiting (2 to 8, DD-022) it creates a match and starts one Fargate task for it with `ECS RunTask`, from the headless Unity server image in ECR (DD-023). Each client receives the address of its match server in the ticket response and connects with WSS through the ALB (DD-005). The task runs one match and stops when it ends. The infrastructure is provisioned with Terraform like the rest (DD-009).
+- **Rationale:** Compute is paid only while matches run, and several matches can run at once, which a fixed server cannot do. At the journal's assumptions (a 1 vCPU, 2 GB task; 8 minutes of task time per match; `eu-west-1` on-demand prices checked on 2026-12-04) the per-match tasks cost as much as one always-on task at about 180 matches per day, which is also the most one server can host; below that, cost follows use. The ALB is on in both designs. The server build, container, WSS path and waiting-room logic are the same ones a single fixed server needs, so a fixed server is a stepping stone and not throwaway work.
+  Alternatives considered:
+  - **One always-on dedicated server behind the ALB:** the smallest thing that works, but one match at a time. Several fixed tasks would need something to assign players to them, which is a matchmaker.
+  - **Amazon GameLift (FlexMatch):** denied by the organization SCP in every region.
+- **Trade-offs:** More pieces to build and operate than a fixed server: an API, a Lambda, a table, and task launch and teardown. A Unity server image must start on demand, so players wait for a cold start of unknown length; warm spare tasks hide it but each costs an always-on task. The routing and the certificate are not verified: a browser on the HTTPS page needs a valid WSS certificate, and the ALB must send each connection to the task of its match (the intended design is a per-match path with its own target group and listener rule). The lab may block ACM certificates or custom domains (AWS_ENVIRONMENT.md), and standalone `RunTask` tasks may need to be registered by our own code. How the API authenticates callers (registered players have Cognito tokens, guests have none) is not decided. These points are listed in the journal as open and are settled when building.
+
 ## DD-027: Six wizards per match, each in its own suit color
 
 - **Status:** Accepted
-- **Context:** DD-022 kept a match size of 2–8 players. Players need to tell wizards apart at a glance in a third-person free-for-all, and the Quaternius wizard has a single blue suit. The matchmaker that starts one server per match (DD-026, recorded on the `docs/matchmaking-design` branch) is not built yet: today one always-on server hosts one match at a time and every client receives the same address from `config.json`.
+- **Context:** DD-022 kept a match size of 2–8 players. Players need to tell wizards apart at a glance in a third-person free-for-all, and the Quaternius wizard has a single blue suit. The matchmaker that starts one server per match (DD-026) is not built yet: today one always-on server hosts one match at a time and every client receives the same address from `config.json`.
 - **Decision:** A match holds at most 6 players, and each wizard wears one of six suit colors (Blue, Orange, Purple, Gray, Red, Yellow) that no other wizard in the match shares. The server picks a free color when it spawns a wizard and replicates it; a color is freed when its wizard leaves. The suit is recolored in `PSXLit` through a generated suit mask, so skin, trim and hair keep their colors. Until the matchmaker exists, the server refuses a 7th connection with a "match full" reason and the client returns to the Lobby. The minimum to start a match stays 2 players. This entry supersedes the player count of DD-022.
 - **Rationale:** One color per wizard is the cheapest readable identity in a fast match, and six distinct, well-separated suit colors fit the PSX palette; a larger cap would force repeated or poorly distinguishable colors. Refusing the 7th player keeps colors unique with no extra rule, and it is the behavior a single fixed server needs anyway.
 - **Trade-offs:** Fewer players per match than DD-022 allowed. A 7th player looking for a match is turned away instead of starting a new one.
