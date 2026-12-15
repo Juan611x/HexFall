@@ -1934,22 +1934,166 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Tutorial.Runtime::HexFall.Tutorial.Runtime.TutorialRunner
   steps:
-  - id: jump
-    message: Press Space to jump
-    signalId: jump
-    requiredAmount: 1
+  - id: move
+    message: Walk with *W A S D* and look around with the mouse.
+    signalId: move
+    requiredAmount: 10
     delaySeconds: 0
+    title: Move
+    note: 
+    accent: 0
+    picture: 1
+    amountLabel: Distance
+    amountUnit: m
+    objectives: []
   - id: crouch
-    message: Press C to crouch
+    message: Press [C] to crouch and stay low behind cover.
     signalId: crouch
     requiredAmount: 1
     delaySeconds: 0
-  - id: slide
-    message: Sprint with Shift, then press C to slide
-    signalId: slide
+    title: Crouch
+    note: 
+    accent: 0
+    picture: 0
+    amountLabel: 
+    amountUnit: 
+    objectives: []
+  - id: climb
+    message: Run at the ledge and jump with *Space*. Low walls you vault over, high
+      ones you pull yourself up.
+    signalId: climb_up|climb_over
     requiredAmount: 1
     delaySeconds: 0
-  completionMessage: Tutorial complete
+    title: Climb
+    note: 
+    accent: 0
+    picture: 2
+    amountLabel: 
+    amountUnit: 
+    objectives: []
+  - id: dummy_intro
+    message: Hit the dummy ahead. It shows the damage of each spell.
+    signalId: 
+    requiredAmount: 1
+    delaySeconds: 4
+    title: Training dummy
+    note: 
+    accent: 0
+    picture: 5
+    amountLabel: 
+    amountUnit: 
+    objectives: []
+  - id: spell_base
+    message: Click {LMB} to fire a quick bolt at the dummy.
+    signalId: dummy_hit:base
+    requiredAmount: 1
+    delaySeconds: 0
+    title: Base spell
+    note: 'Short cooldown: you can keep clicking.'
+    accent: 0
+    picture: 0
+    amountLabel: 
+    amountUnit: 
+    objectives: []
+  - id: spell_fire
+    message: 
+    signalId: 
+    requiredAmount: 1
+    delaySeconds: 0
+    title: Fire spell
+    note: Charge up to 1.2 s; a full charge hits twice as hard.
+    accent: 1
+    picture: 0
+    amountLabel: 
+    amountUnit: 
+    objectives:
+    - text: At the fire orb, press [E] to take it
+      signalId: spell_pickup:fire
+      requiredAmount: 1
+      icon: 1
+    - text: Hold {LMB-hold} to charge, release to fire
+      signalId: dummy_hit:fire
+      requiredAmount: 1
+      icon: 0
+  - id: spell_water
+    message: 
+    signalId: 
+    requiredAmount: 1
+    delaySeconds: 0
+    title: Water spell
+    note: The stream lasts up to 1.5 s and reaches 20 m.
+    accent: 2
+    picture: 0
+    amountLabel: 
+    amountUnit: 
+    objectives:
+    - text: At the water orb, press [E] to swap
+      signalId: spell_pickup:water
+      requiredAmount: 1
+      icon: 2
+    - text: Hold {LMB-hold} to pour a stream on the dummy
+      signalId: dummy_hit:water
+      requiredAmount: 1
+      icon: 0
+  - id: spell_earth
+    message: 
+    signalId: 
+    requiredAmount: 1
+    delaySeconds: 0
+    title: Earth spell
+    note: 'The stones are heavy and drop with distance: aim a little high.'
+    accent: 3
+    picture: 0
+    amountLabel: 
+    amountUnit: 
+    objectives:
+    - text: At the earth orb, press [E] to swap
+      signalId: spell_pickup:earth
+      requiredAmount: 1
+      icon: 3
+    - text: Click {LMB} to throw three stones
+      signalId: dummy_hit:earth
+      requiredAmount: 1
+      icon: 0
+  - id: heal
+    message: The turret is hitting you. Walk over the health potion to heal.
+    signalId: heal
+    requiredAmount: 1
+    delaySeconds: 0
+    title: Heal
+    note: 
+    accent: 0
+    picture: 3
+    amountLabel: 
+    amountUnit: 
+    objectives: []
+  - id: shield_block
+    message: Press {RMB} just as the turret's shot lands.
+    signalId: shield_block
+    requiredAmount: 1
+    delaySeconds: 0
+    title: Shield
+    note: Perfect timing blocks all the damage; early or late blocks part of it.
+    accent: 0
+    picture: 0
+    amountLabel: 
+    amountUnit: 
+    objectives: []
+  - id: shield_refill
+    message: Your shield charges run out. Walk over the shield refill to top them
+      up.
+    signalId: shield_refill
+    requiredAmount: 1
+    delaySeconds: 0
+    title: Refill shield
+    note: 
+    accent: 0
+    picture: 4
+    amountLabel: 
+    amountUnit: 
+    objectives: []
+  completionTitle: Tutorial complete
+  completionMessage: You are ready for the arena.
 --- !u!4 &604778075
 Transform:
   m_ObjectHideFlags: 0
@@ -5592,7 +5736,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 4138445158
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
