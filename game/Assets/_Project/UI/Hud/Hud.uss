@@ -354,43 +354,6 @@
     color: #f5dca6;
 }
 
-/* Tutorial panel (TutorialPanelElement): the current step's message over a progress bar, top centre. */
-.hud-tutorial {
-    position: absolute;
-    left: 50%;
-    top: 40px;
-    width: 420px;
-    translate: -50% 0;
-    padding: 12px 16px;
-    background-color: rgba(14, 10, 24, 0.82);
-    border-width: 2px;
-    border-color: #c9973f;
-}
-
-.hud-tutorial__message {
-    margin: 0 0 10px 0;
-    padding: 0;
-    white-space: normal;
-    -unity-text-align: middle-center;
-    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/CinzelDecorative-Bold.ttf");
-    font-size: 15px;
-    color: #f5dca6;
-    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
-}
-
-.hud-tutorial__bar {
-    height: 8px;
-    background-color: #130f22;
-    border-width: 1px;
-    border-color: rgba(201, 151, 63, 0.5);
-}
-
-.hud-tutorial__fill {
-    height: 100%;
-    width: 0;
-    background-color: #c9973f;
-}
-
 /* Floating damage numbers (DamagePopupLayer): centred on the hit point, scaled and faded from code. */
 .damage-popup {
     position: absolute;

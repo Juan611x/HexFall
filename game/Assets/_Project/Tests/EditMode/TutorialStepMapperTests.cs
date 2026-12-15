@@ -126,5 +126,26 @@ namespace HexFall.UI.Tests
         [Test]
         public void AnEntryHasNoObjectivesByDefault() =>
             Assert.AreEqual(0, new TutorialStepEntry().objectives.Count);
+
+        [TestCase("   ")]
+        [TestCase("\t")]
+        public void AWhitespaceOnlySignalIdBecomesADelayStep(string signalId)
+        {
+            var entry = new TutorialStepEntry { id = "wait", message = "Wait", signalId = signalId, delaySeconds = 3f };
+            var step = TutorialStepMapper.ToSteps(new[] { entry })[0];
+            Assert.IsInstanceOf<DelayCondition>(step.Condition);
+            step.Condition.Tick(3f);
+            Assert.IsTrue(step.Condition.IsMet);
+        }
+
+        [Test]
+        public void HasSignalIsFalseForNullEmptyAndWhitespaceIds()
+        {
+            Assert.IsFalse(TutorialStepMapper.HasSignal(null));
+            Assert.IsFalse(TutorialStepMapper.HasSignal(""));
+            Assert.IsFalse(TutorialStepMapper.HasSignal("  "));
+            Assert.IsTrue(TutorialStepMapper.HasSignal("jump"));
+            Assert.IsTrue(TutorialStepMapper.HasSignal(" jump | climb_up "));
+        }
     }
 }

@@ -23,6 +23,9 @@ namespace HexFall.Tutorial.Runtime
         private TutorialTranslatorSet _translators;
         private bool _subscribed;
 
+        // A copy of the authored list: the presenter indexes it by step, so editing the Inspector list at runtime must not shift it.
+        public static IReadOnlyList<TutorialStepEntry> Snapshot(List<TutorialStepEntry> entries) => new List<TutorialStepEntry>(entries);
+
         private void Awake()
         {
             _motor = FindAnyObjectByType<PlayerMotor>();
@@ -58,8 +61,9 @@ namespace HexFall.Tutorial.Runtime
         {
             if (_subscribed) return;
             if (_motor == null || _motor.Machine == null || _combat == null || _hud == null || steps.Count == 0) return;
-            _sequence = new TutorialSequence(TutorialStepMapper.ToSteps(steps));
-            _presenter = new TutorialCardPresenter(_sequence, steps, _hud, completionTitle, completionMessage);
+            var entries = Snapshot(steps);
+            _sequence = new TutorialSequence(TutorialStepMapper.ToSteps(entries));
+            _presenter = new TutorialCardPresenter(_sequence, entries, _hud, completionTitle, completionMessage);
             _translators = new TutorialTranslatorSet(_motor.Machine, _combat.gameObject, _combat, _sequence);
             _subscribed = true;
             _sequence.Start();

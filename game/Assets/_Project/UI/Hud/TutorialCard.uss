@@ -1,0 +1,510 @@
+/*
+ * Tutorial step card (TutorialCardElement): the "HexFall Menu Mockups" step card, top left.
+ * USS has no gradients, box-shadow, text-transform or text-decoration, so the mockup's gradients are flat mid colours,
+ * its hard drop shadows are blocks of #000 / #110e1e under the shape, and a line through text is a 1px overlay.
+ * The loop animations (keys, mouse buttons, pickup bob) are driven from code; see TutorialCardMotion.
+ */
+
+.tutorial-card {
+    position: absolute;
+    left: 32px;
+    top: 32px;
+    width: 340px;
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/PixelifySans-Regular.ttf");
+    color: #ece8ff;
+}
+
+.tutorial-card--wide {
+    width: 420px;
+}
+
+/* The 5px hard shadow under the panel (the panel's own fill stays untouched), and the done glow around it. */
+.tutorial-card__shadow {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 5px;
+    background-color: #000000;
+}
+
+.tutorial-card__glow {
+    position: absolute;
+    left: -3px;
+    right: -3px;
+    top: -3px;
+    bottom: -3px;
+    border-width: 3px;
+    border-color: rgba(94, 234, 212, 0.22);
+    display: none;
+}
+
+.tutorial-card--done .tutorial-card__glow,
+.tutorial-card--complete .tutorial-card__glow {
+    display: flex;
+}
+
+.tutorial-card__panel {
+    flex-direction: column;
+    padding: 16px 18px;
+    background-color: rgba(10, 8, 20, 0.85);
+    border-width: 2px;
+    border-color: #4b4370;
+}
+
+.tutorial-card--done .tutorial-card__panel,
+.tutorial-card--complete .tutorial-card__panel {
+    border-color: #5eead4;
+}
+
+/* Header */
+
+.tutorial-card__top {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.tutorial-card__eyebrow,
+.tutorial-card__counter,
+.tutorial-card__title,
+.tutorial-card__text,
+.tutorial-card__word,
+.tutorial-card__note,
+.tutorial-card__amount-label,
+.tutorial-card__amount-text,
+.tutorial-key__label {
+    margin: 0;
+    padding: 0;
+}
+
+.tutorial-card__eyebrow {
+    font-size: 13px;
+    letter-spacing: 3px;
+    color: #c4b5fd;
+}
+
+.tutorial-card--done .tutorial-card__eyebrow,
+.tutorial-card--complete .tutorial-card__eyebrow {
+    color: #5eead4;
+}
+
+.tutorial-card__counter {
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: #a8a2c8;
+}
+
+/* Picture well */
+
+.tutorial-card__well {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    height: 128px;
+    margin-top: 10px;
+    background-color: #0b0814;
+    border-width: 1px;
+    border-color: #2a2440;
+    overflow: hidden;
+}
+
+.tutorial-card__cluster {
+    width: 162px;
+    height: 109px;
+}
+
+.tutorial-card__cluster .tutorial-key {
+    position: absolute;
+}
+
+.tutorial-card__sprite {
+    width: 96px;
+    height: 96px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.tutorial-card__sprite--potion {
+    background-image: url("project://database/Assets/_Project/UI/Textures/Tutorial/T_Tut_HealthPotion.png");
+}
+
+.tutorial-card__sprite--shield {
+    background-image: url("project://database/Assets/_Project/UI/Textures/Tutorial/T_Tut_ShieldRefill.png");
+}
+
+/* 4px and 5px per grid cell, so every cell is a whole number of pixels (the mockup's 56px check is 55px here). */
+.tutorial-card__art--dummy {
+    width: 64px;
+    height: 64px;
+}
+
+.tutorial-card__art--check {
+    width: 55px;
+    height: 55px;
+}
+
+/* Title and message */
+
+.tutorial-card__title {
+    margin-top: 10px;
+    font-size: 24px;
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/PixelifySans-Bold.ttf");
+    color: #f5f3ff;
+    white-space: normal;
+}
+
+.tutorial-card__title--fire {
+    color: #ff8a5c;
+}
+
+.tutorial-card__title--water {
+    color: #6cb8ff;
+}
+
+.tutorial-card__title--earth {
+    color: #c8a46a;
+}
+
+.tutorial-card__message {
+    margin-top: 10px;
+}
+
+.tutorial-card__text,
+.tutorial-card__word {
+    font-size: 15px;
+    color: #d9d4f2;
+}
+
+.tutorial-card__text {
+    white-space: normal;
+}
+
+.tutorial-card__word {
+    white-space: nowrap;
+}
+
+.tutorial-card__word--bold {
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/PixelifySans-Bold.ttf");
+    color: #f5f3ff;
+}
+
+/* The message of a finished step is dimmed; its bold words stay bright. */
+.tutorial-card--done .tutorial-card__text,
+.tutorial-card--done .tutorial-card__word {
+    color: #a8a2c8;
+}
+
+.tutorial-card--done .tutorial-card__word--bold {
+    color: #f5f3ff;
+}
+
+/* A wrapping row of words, key caps and mouse glyphs (UI Toolkit has no inline layout). */
+.tutorial-card__flow {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.tutorial-card__gap {
+    margin-right: 4px;
+}
+
+.tutorial-card__glyph {
+    margin-left: 3px;
+    margin-top: 2px;
+    margin-bottom: 4px;
+}
+
+/* Objectives */
+
+.tutorial-card__objectives {
+    margin-top: 2px;
+}
+
+.tutorial-card__objective {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 8px;
+}
+
+.tutorial-card__objective-text {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.tutorial-card__box {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    margin-right: 8px;
+    border-width: 2px;
+    border-color: #8b7fd0;
+}
+
+.tutorial-card__box--on {
+    background-color: #5eead4;
+    border-color: #5eead4;
+}
+
+.tutorial-card__orb {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    margin-right: 8px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.tutorial-card__orb--fire {
+    background-image: url("project://database/Assets/_Project/UI/Textures/Tutorial/T_Tut_OrbFire.png");
+}
+
+.tutorial-card__orb--water {
+    background-image: url("project://database/Assets/_Project/UI/Textures/Tutorial/T_Tut_OrbWater.png");
+}
+
+.tutorial-card__orb--earth {
+    background-image: url("project://database/Assets/_Project/UI/Textures/Tutorial/T_Tut_OrbEarth.png");
+}
+
+/* A finished objective: dimmed words with a line through them. */
+.tutorial-card__objective--done .tutorial-card__word {
+    color: #a8a2c8;
+}
+
+.tutorial-card__strike {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background-color: #a8a2c8;
+}
+
+/* Note, bars, pips */
+
+.tutorial-card__note {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #a8a2c8;
+    white-space: normal;
+}
+
+.tutorial-card__bar {
+    height: 10px;
+    margin-top: 10px;
+    background-color: #2a2440;
+    border-width: 1px;
+    border-color: #4b4370;
+}
+
+.tutorial-card__fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    background-color: #5eead4;
+}
+
+.tutorial-card__fill--time {
+    background-color: #c4b5fd;
+}
+
+.tutorial-card__amount {
+    flex-direction: row;
+    justify-content: space-between;
+    margin-top: 10px;
+}
+
+.tutorial-card__amount-label,
+.tutorial-card__amount-text {
+    font-size: 13px;
+    color: #a8a2c8;
+}
+
+.tutorial-card__pips {
+    flex-direction: row;
+    margin-top: 12px;
+}
+
+.tutorial-card__pip {
+    width: 22px;
+    height: 8px;
+    flex-shrink: 0;
+    margin-right: 4px;
+    background-color: #2a2440;
+}
+
+.tutorial-card__pip--done {
+    background-color: #5eead4;
+}
+
+.tutorial-card__pip--now {
+    background-color: #f5f3ff;
+    border-width: 1px;
+    border-color: #c4b5fd;
+}
+
+/* Keyboard cap: a hard shadow block under a body that slides down when pressed. */
+
+.tutorial-key {
+    width: 50px;
+    height: 50px;
+    flex-shrink: 0;
+}
+
+.tutorial-key--space {
+    width: 188px;
+    height: 50px;
+}
+
+.tutorial-key__shadow {
+    position: absolute;
+    left: 0;
+    top: 6px;
+    width: 100%;
+    height: 100%;
+    border-radius: 9px;
+    background-color: #110e1e;
+}
+
+.tutorial-key__body {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 9px;
+    border-width: 1px;
+    border-color: #05040a;
+    background-color: #221e40;
+}
+
+.tutorial-key__cap {
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    top: 3px;
+    bottom: 8px;
+    border-radius: 7px;
+    background-color: #4c4476;
+}
+
+.tutorial-key__label {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 7px;
+    -unity-text-align: upper-center;
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/PixelifySans-Bold.ttf");
+    font-size: 17px;
+    color: #ece8ff;
+}
+
+.tutorial-key--space .tutorial-key__label {
+    top: 13px;
+    font-size: 12px;
+    letter-spacing: 2px;
+}
+
+.tutorial-key--inline {
+    width: 32px;
+    height: 32px;
+}
+
+.tutorial-key--inline-wide {
+    width: 58px;
+}
+
+.tutorial-key--inline .tutorial-key__shadow {
+    top: 4px;
+    border-radius: 6px;
+}
+
+.tutorial-key--inline .tutorial-key__body {
+    border-radius: 6px;
+}
+
+.tutorial-key--inline .tutorial-key__cap {
+    left: 3px;
+    right: 3px;
+    top: 2px;
+    bottom: 6px;
+    border-radius: 5px;
+}
+
+.tutorial-key--inline .tutorial-key__label {
+    top: 6px;
+    font-size: 13px;
+}
+
+.tutorial-key--inline-wide .tutorial-key__label {
+    top: 8px;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+.tutorial-key--held .tutorial-key__label {
+    text-shadow: 0 0 8px rgba(94, 234, 212, 0.8);
+}
+
+/* Mouse glyph: 24x36 with a flashing left or right button and a wheel. */
+
+.tutorial-mouse {
+    width: 24px;
+    height: 36px;
+    flex-shrink: 0;
+}
+
+.tutorial-mouse__shadow {
+    position: absolute;
+    left: 0;
+    top: 4px;
+    width: 100%;
+    height: 100%;
+    border-radius: 12px 12px 10px 10px;
+    background-color: #110e1e;
+}
+
+.tutorial-mouse__body {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 12px 12px 10px 10px;
+    border-width: 1px;
+    border-color: #05040a;
+    background-color: #221e40;
+    overflow: hidden;
+}
+
+.tutorial-mouse__left,
+.tutorial-mouse__right {
+    position: absolute;
+    top: 0;
+    width: 50%;
+    height: 44%;
+    background-color: #4c4476;
+    border-bottom-width: 1px;
+    border-color: #05040a;
+}
+
+.tutorial-mouse__left {
+    left: 0;
+    border-right-width: 1px;
+}
+
+.tutorial-mouse__right {
+    right: 0;
+}
+
+.tutorial-mouse__wheel {
+    position: absolute;
+    left: 9px;
+    top: 4px;
+    width: 4px;
+    height: 8px;
+    border-radius: 2px;
+    background-color: #110e1e;
+}

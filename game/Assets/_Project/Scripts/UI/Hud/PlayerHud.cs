@@ -20,7 +20,7 @@ namespace HexFall.UI
         private Label _shield;
         private InkPromptElement _prompt;
         private SpellRingElement _ring;
-        private TutorialPanelElement _tutorial;
+        private TutorialCardElement _card;
         private VisualElement _spellGlyph;
         private VisualElement[] _spellLayers = new VisualElement[0];
         private VisualElement _spellHighlight;
@@ -48,7 +48,7 @@ namespace HexFall.UI
             _shield = root.Q<Label>("player-shield");
             _prompt = root.Q<InkPromptElement>("interact-prompt");
             _ring = root.Q<SpellRingElement>("spell-ring");
-            _tutorial = root.Q<TutorialPanelElement>("tutorial-panel");
+            _card = root.Q<TutorialCardElement>("tutorial-card");
             _spellGlyph = root.Q("spell-indicator-glyph");
             _spellHighlight = root.Q("spell-indicator-highlight");
             _spellLayers = new[]
@@ -113,15 +113,10 @@ namespace HexFall.UI
 
         public void HidePrompt() => _prompt?.Hide();
 
-        // The tutorial card. Until the card element lands this bridges to the one-line panel: the title and the
-        // plain message over the amount, timer or done fill.
-        public void ShowCard(TutorialCardModel card)
-        {
-            var progress = card.State != TutorialCardState.Active ? 1f : card.HasAmount ? card.AmountFill01 : card.HasTimer ? card.TimerFill01 : 0f;
-            _tutorial?.Show(card.Title + ": " + TutorialMarkup.ToPlainText(card.Message), progress);
-        }
+        // The tutorial step card: forwards the model to the card element in the HUD (it only rebuilds on a content change).
+        public void ShowCard(TutorialCardModel card) => _card?.ShowCard(card);
 
-        public void HideCard() => _tutorial?.Hide();
+        public void HideCard() => _card?.HideCard();
 
         // The ring around the crosshair: cooldown, charge or channel of the active spell, in its colour.
         public void SetSpellRing(SpellRingState state, Color color) => _ring?.SetState(state, color);

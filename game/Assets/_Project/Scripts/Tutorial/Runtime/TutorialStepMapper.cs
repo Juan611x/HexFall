@@ -9,6 +9,9 @@ namespace HexFall.Tutorial.Runtime
         private const char IdSeparator = '|';
 
         // "climb_up|climb_over" -> two ids; parts are trimmed and empty parts dropped. Null or empty gives none.
+        // False for a null, empty or whitespace-only id: such an entry is a delay step. A lone separator still counts as a signal id and is rejected by the domain.
+        public static bool HasSignal(string signalId) => !string.IsNullOrWhiteSpace(signalId);
+
         public static IReadOnlyList<string> ParseSignalIds(string signalId)
         {
             var ids = new List<string>();
@@ -51,7 +54,7 @@ namespace HexFall.Tutorial.Runtime
                 return new AllOfCondition(objectives);
             }
 
-            return string.IsNullOrEmpty(entry.signalId)
+            return !HasSignal(entry.signalId)
                 ? new DelayCondition(entry.delaySeconds)
                 : ToSignal(entry.signalId, entry.requiredAmount);
         }

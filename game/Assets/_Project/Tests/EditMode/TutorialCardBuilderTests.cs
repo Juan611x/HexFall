@@ -265,5 +265,25 @@ namespace HexFall.UI.Tests
             Assert.Throws<System.ArgumentOutOfRangeException>(() => TutorialCardBuilder.DoneCard(entries, sequence, -1));
             Assert.Throws<System.ArgumentNullException>(() => TutorialCardBuilder.CompleteCard(null, "t", "m"));
         }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        public void ANoSignalEntryIsAnInfoStepNotCounted(string signalId)
+        {
+            var info = new TutorialStepEntry { id = "info", title = "Info", signalId = signalId, delaySeconds = 4f };
+            Assert.IsFalse(TutorialCardBuilder.IsCounted(info));
+            Assert.AreEqual(0, TutorialCardBuilder.CountedSteps(new List<TutorialStepEntry> { info }));
+        }
+
+        [Test]
+        public void AWhitespaceSignalIdStepBuildsAnIntroCardWithATimer()
+        {
+            var entries = Entries();
+            entries[2].signalId = "  ";
+            var card = TutorialCardBuilder.StepCard(entries, SequenceOf(entries), 2);
+            Assert.AreEqual("Intro", card.Counter);
+            Assert.IsTrue(card.HasTimer);
+        }
     }
 }

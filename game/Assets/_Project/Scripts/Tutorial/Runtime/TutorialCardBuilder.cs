@@ -134,6 +134,6 @@ namespace HexFall.Tutorial.Runtime
 
         // Objectives or a signal make a counted step; anything else is an info (delay) step.
         public static bool IsCounted(TutorialStepEntry entry) =>
-            entry != null && ((entry.objectives != null && entry.objectives.Count > 0) || !string.IsNullOrEmpty(entry.signalId));
+            entry != null && ((entry.objectives != null && entry.objectives.Count > 0) || TutorialStepMapper.HasSignal(entry.signalId));
     }
 }
