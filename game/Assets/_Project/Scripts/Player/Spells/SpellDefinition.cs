@@ -121,6 +121,8 @@ namespace HexFall.Player.Spells
             public Material hitShellMaterial;
         }
 
+        [Tooltip("Stable code identifier (tutorial signals, etc.); never shown to players. Do not rename once shipped.")]
+        [SerializeField] private string id;
         [SerializeField] private string displayName = "Spell";
         [SerializeField] private Color color = Color.white;
         [SerializeField] private CastPattern pattern = CastPattern.Single;
@@ -167,6 +169,7 @@ namespace HexFall.Player.Spells
 
         public Texture2D HudGlyph => hudGlyph;
 
+        public string Id => id;
         public string DisplayName => displayName;
         public Color Color => color;
         public CastPattern Pattern => pattern;

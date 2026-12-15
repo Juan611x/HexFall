@@ -8,7 +8,7 @@ namespace HexFall.Player
     // Receives the Attack and Parry actions from PlayerInput (Send Messages), applies the attack cooldown
     // and the shield rules, and drives the shield VFX. Incoming damage goes through
     // ResolveHit, which says how much of it the shield absorbed.
-    public class PlayerCombat : MonoBehaviour
+    public class PlayerCombat : MonoBehaviour, IHeldSpellSource
     {
         [Header("Spell")]
         [Tooltip("The spell the attack casts; the Base spell by default. Cooldown, damage and projectile speed come from it.")]
@@ -175,11 +175,17 @@ namespace HexFall.Player
         // The spell the attack casts. Null means the Base default of the action machine.
         public SpellDefinition ActiveSpell => activeSpell;
 
+        // Raised by SetSpell when the held spell becomes a different one (a pickup or loadout swap). The
+        // spell assigned in the inspector is not an event: nobody can subscribe before Awake.
+        public event System.Action<SpellDefinition> SpellChanged;
+
         // Swaps the spell; a cast in progress is cancelled.
         public void SetSpell(SpellDefinition spell)
         {
+            var changed = !ReferenceEquals(activeSpell, spell);
             activeSpell = spell;
             if (Machine != null) Machine.SetCaster(CasterFor(spell) ?? new SpellCaster(BaseConfig), Now);
+            if (changed) SpellChanged?.Invoke(spell);
         }
 
         private static readonly CastConfig BaseConfig = new CastConfig

@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e5f28edf59ed525479663adb51295ec0, type: 3}
   m_Name: Spell_Earth
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.Spells.SpellDefinition
+  id: earth
   displayName: Earth
   color: {r: 0.6, g: 0.42, b: 0.18, a: 1}
   pattern: 2
