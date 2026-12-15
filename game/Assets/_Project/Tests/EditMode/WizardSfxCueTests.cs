@@ -30,6 +30,12 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void ASpellChangePlaysTheSwapScrape()
+        {
+            Assert.AreEqual(WizardSfxCue.SpellSwap, WizardSfxCues.ForSpellChange());
+        }
+
+        [Test]
         public void PressesPlayTheBodySounds()
         {
             Assert.AreEqual(WizardSfxCue.Huff, WizardSfxCues.ForAttackPress());
@@ -97,7 +103,7 @@ namespace HexFall.UI.Tests
             var sfx = player.GetComponent<WizardSfx>();
             Assert.IsNotNull(sfx, "PlayerWizard needs a WizardSfx.");
             Assert.IsNotNull(sfx.Library, "WizardSfx needs a library.");
-            foreach (var cue in new[] { WizardSfxCue.Cast, WizardSfxCue.ShieldRaise, WizardSfxCue.ParryDeflect, WizardSfxCue.ParryPerfect, WizardSfxCue.BoltImpact, WizardSfxCue.Snap, WizardSfxCue.Huff, WizardSfxCue.Jump })
+            foreach (var cue in new[] { WizardSfxCue.Cast, WizardSfxCue.ShieldRaise, WizardSfxCue.ParryDeflect, WizardSfxCue.ParryPerfect, WizardSfxCue.BoltImpact, WizardSfxCue.Snap, WizardSfxCue.Huff, WizardSfxCue.Jump, WizardSfxCue.SpellSwap })
             {
                 Assert.IsTrue(sfx.Library.TryGet(cue, out var clip, out var volume), $"{cue} missing from the library.");
                 Assert.IsNotNull(clip, $"{cue} has no clip.");
