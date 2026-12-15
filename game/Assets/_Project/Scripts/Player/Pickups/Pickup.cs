@@ -91,6 +91,8 @@ namespace HexFall.Player
             _respawn.Consume(Time.time);
             PlayCollectFeedback();
             SetHidden(true);
+            // Last, so a listener that throws can never undo the effect or the feedback above.
+            PickupFeed.Report(Kind, collector);
             return true;
         }
 

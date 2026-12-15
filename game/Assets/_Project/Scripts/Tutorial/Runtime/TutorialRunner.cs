@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HexFall.Player;
 using HexFall.Player.Locomotion;
 using HexFall.Tutorial.Translators;
 using HexFall.UI;
@@ -6,24 +7,37 @@ using UnityEngine;
 
 namespace HexFall.Tutorial.Runtime
 {
-    // Plays the authored tutorial for the local player in an offline scene: locomotion signals advance
-    // the sequence and the HUD panel shows the current step.
+    // Plays the authored tutorial for the local player in an offline scene: gameplay signals (locomotion,
+    // spell pickups, dummy hits, vitals) advance the sequence and the HUD panel shows the current step.
     public sealed class TutorialRunner : MonoBehaviour
     {
         [SerializeField] private List<TutorialStepEntry> steps = new List<TutorialStepEntry>();
         [SerializeField] private string completionMessage = "Tutorial complete";
 
         private PlayerMotor _motor;
+        private PlayerCombat _combat;
         private PlayerHud _hud;
         private TutorialSequence _sequence;
         private TutorialPanelPresenter _presenter;
-        private LocomotionTutorialTranslator _translator;
+        private TutorialTranslatorSet _translators;
         private bool _subscribed;
 
         private void Awake()
         {
             _motor = FindAnyObjectByType<PlayerMotor>();
+            _combat = FindLocalCombat(_motor != null ? _motor.gameObject : null);
             _hud = FindAnyObjectByType<PlayerHud>();
+        }
+
+        // The player's casts carry the combat object as their source, so it is the local player for ownership.
+        // Without it the tutorial cannot start, so a missing one is reported instead of failing silently.
+        public static PlayerCombat FindLocalCombat(GameObject player)
+        {
+            if (player == null) return null;
+            var combat = player.GetComponent<PlayerCombat>();
+            if (combat == null)
+                Debug.LogWarning($"TutorialRunner: '{player.name}' has no PlayerCombat next to its PlayerMotor; the tutorial will not start.", player);
+            return combat;
         }
 
         // The motor creates its machine in Awake; bind here, and again in Start in case it was enabled later.
@@ -33,15 +47,19 @@ namespace HexFall.Tutorial.Runtime
 
         private void OnDisable() => Unbind();
 
-        private void Update() => _presenter?.Tick(Time.deltaTime);
+        private void Update()
+        {
+            _translators?.Tick(Time.deltaTime);
+            _presenter?.Tick(Time.deltaTime);
+        }
 
         private void Bind()
         {
             if (_subscribed) return;
-            if (_motor == null || _motor.Machine == null || _hud == null || steps.Count == 0) return;
+            if (_motor == null || _motor.Machine == null || _combat == null || _hud == null || steps.Count == 0) return;
             _sequence = new TutorialSequence(TutorialStepMapper.ToSteps(steps));
             _presenter = new TutorialPanelPresenter(_sequence, _hud, completionMessage);
-            _translator = new LocomotionTutorialTranslator(_motor.Machine, _sequence);
+            _translators = new TutorialTranslatorSet(_motor.Machine, _combat.gameObject, _combat, _sequence);
             _subscribed = true;
             _sequence.Start();
         }
@@ -50,9 +68,9 @@ namespace HexFall.Tutorial.Runtime
         {
             if (!_subscribed) return;
             _subscribed = false;
-            _translator.Dispose();
+            _translators.Dispose();
             _presenter.Dispose();
-            _translator = null;
+            _translators = null;
             _presenter = null;
             _sequence = null;
         }

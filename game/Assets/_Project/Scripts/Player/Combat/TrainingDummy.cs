@@ -48,6 +48,8 @@ namespace HexFall.Player
                 _animator.SetTrigger(HitTrigger);
             }
             Refresh();
+            // Reported last, so a failing listener cannot cancel a hit the dummy already took.
+            DummyHitFeed.Report(hit);
         }
 
         private void Update()
