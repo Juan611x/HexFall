@@ -22,12 +22,14 @@ namespace HexFall.Surfaces
 
         public SurfaceDefinition Resolve(Collider collider, int triangleIndex)
         {
-            return null;
+            return mesh.Resolve(collider, triangleIndex);
         }
 
         public SurfaceDefinition Resolve(Collider collider, int triangleIndex, Vector3 point)
         {
-            return null;
+            return collider is TerrainCollider
+                ? terrain.Resolve(collider, triangleIndex, point)
+                : mesh.Resolve(collider, triangleIndex);
         }
     }
 }

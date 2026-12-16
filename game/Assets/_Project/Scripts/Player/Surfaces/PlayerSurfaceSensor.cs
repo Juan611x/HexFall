@@ -32,7 +32,7 @@ namespace HexFall.Player
             }
 
             _motor = GetComponent<PlayerMotor>();
-            _probe = new GroundSurfaceProbe(new MeshSurfaceResolver(registry), registry, _motor.GroundLayers,
+            _probe = new GroundSurfaceProbe(new GroundSurfaceResolver(registry), registry, _motor.GroundLayers,
                 probeStartHeight, probeLength, transform);
         }
 
