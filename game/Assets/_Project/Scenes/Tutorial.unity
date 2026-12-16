@@ -2583,7 +2583,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 0}
+    m_TransformParent: {fileID: 2050562851}
     m_Modifications:
     - target: {fileID: 6316065749557913226, guid: a2f5ac37bfc859447b1f4d87478db229, type: 3}
       propertyPath: m_LocalPosition.x
@@ -2603,15 +2603,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6316065749557913226, guid: a2f5ac37bfc859447b1f4d87478db229, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 6316065749557913226, guid: a2f5ac37bfc859447b1f4d87478db229, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 6316065749557913226, guid: a2f5ac37bfc859447b1f4d87478db229, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 6316065749557913226, guid: a2f5ac37bfc859447b1f4d87478db229, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -2634,6 +2634,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a2f5ac37bfc859447b1f4d87478db229, type: 3}
+--- !u!4 &373747355 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6316065749557913226, guid: a2f5ac37bfc859447b1f4d87478db229, type: 3}
+  m_PrefabInstance: {fileID: 373747354}
+  m_PrefabAsset: {fileID: 0}
 --- !u!43 &375041933
 Mesh:
   m_ObjectHideFlags: 0
@@ -8414,6 +8419,7 @@ MonoBehaviour:
     delaySeconds: 0
     enterActions:
     - damage_player:40
+    - show:potion
     cardId: 
     title: Heal
     note: 
@@ -10690,6 +10696,7 @@ Transform:
   - {fileID: 1269901992}
   - {fileID: 720630661}
   - {fileID: 1494897256}
+  - {fileID: 2050562851}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!43 &840889098
@@ -18513,6 +18520,52 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &2050562850
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2050562851}
+  - component: {fileID: 2050562852}
+  m_Layer: 0
+  m_Name: potion
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2050562851
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2050562850}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 373747355}
+  m_Father: {fileID: 831099463}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2050562852
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2050562850}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64ad6a2574af00e439048fd9b0d7eb95, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Tutorial.Runtime::HexFall.Tutorial.Runtime.TutorialGroup
+  groupId: potion
 --- !u!1 &2058390094
 GameObject:
   m_ObjectHideFlags: 0
@@ -19667,7 +19720,6 @@ SceneRoots:
   - {fileID: 1762741731}
   - {fileID: 1904523914}
   - {fileID: 3302925086350440615}
-  - {fileID: 373747354}
   - {fileID: 1419628491}
   - {fileID: 1051854548}
   - {fileID: 604778075}
