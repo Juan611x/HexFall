@@ -8266,8 +8266,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: HexFall.Tutorial.Runtime::HexFall.Tutorial.Runtime.TutorialRunner
   steps:
   - id: go_obstacles
-    message: Walk with *W A S D* to the glowing marker on the wall walk. Look around
-      with the mouse.
+    message: Walk with *W A S D* to the glowing marker on the wall walk. Hold [Shift]
+      to run. Look around with the mouse.
     signalId: zone:obstacles
     requiredAmount: 1
     delaySeconds: 0
