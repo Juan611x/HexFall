@@ -86,7 +86,11 @@ namespace HexFall.Player
             // Offline only: every networked copy (server and host included) is a view and returned above, and shows
             // the hit from the server's hit message (NetworkVitals.ShowHit), so a hit is never shown twice.
             if (_feedback == null) _feedback = GetComponent<HitFeedback>();
-            if (_feedback != null) _feedback.Show(hit, result.Taken);
+            if (_feedback != null)
+            {
+                _feedback.Show(hit, result.Taken);
+                if (result.Grade != ParryGrade.None) _feedback.ShowShield(hit);
+            }
             LocalDamageFeed.Report(new LocalDamage(result.Taken, result.Grade, LocalDamage.OriginOf(hit), _health.Max));
             Debug.Log($"[Player] hit {hit.Damage}: {result.Grade}, took {result.Taken}, health {_health.Current}/{_health.Max}");
             if (_health.IsDead)

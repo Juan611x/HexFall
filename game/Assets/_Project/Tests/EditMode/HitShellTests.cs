@@ -339,5 +339,96 @@ namespace HexFall.UI.Tests
             Assert.DoesNotThrow(() => td.TakeHit(Hit(dummy.transform.position, Spell(_material), 10)));
             Assert.Less(td.CurrentHealth, before);
         }
+
+        [Test]
+        public void Renderers_on_inactive_objects_are_not_mirrored()
+        {
+            var beam = new GameObject("Beam");
+            beam.transform.SetParent(_root.transform, false);
+            beam.AddComponent<MeshFilter>().sharedMesh = _staticMesh;
+            beam.AddComponent<MeshRenderer>();
+            beam.SetActive(false);
+
+            _shell.Play(Hit(Vector3.zero, Spell(_material)));
+
+            Assert.AreEqual(2, _shell.ShellRenderers(0).Count, "only the skinned body and the prop");
+            Assert.IsNull(beam.transform.Find("HitShell_0"));
+        }
+
+        [TestCase(typeof(MagicShield))]
+        [TestCase(typeof(SpellBeam))]
+        [TestCase(typeof(HexFall.Player.Spells.ChargeOrb))]
+        public void Effect_visuals_are_never_mirrored_even_when_active_and_enabled(System.Type effect)
+        {
+            var fx = new GameObject("Effect");
+            fx.transform.SetParent(_root.transform, false);
+            fx.AddComponent<MeshFilter>().sharedMesh = _staticMesh;
+            fx.AddComponent<MeshRenderer>();
+            fx.AddComponent(effect);
+            var child = new GameObject("Child");
+            child.transform.SetParent(fx.transform, false);
+            child.AddComponent<MeshFilter>().sharedMesh = _staticMesh;
+            child.AddComponent<MeshRenderer>();
+
+            _shell.Play(Hit(Vector3.zero, Spell(_material)));
+
+            Assert.AreEqual(2, _shell.ShellRenderers(0).Count);
+            Assert.IsNull(fx.transform.Find("HitShell_0"));
+            Assert.IsNull(child.transform.Find("HitShell_0"));
+        }
+
+        [TestCase("Assets/_Project/Prefabs/Characters/PlayerWizard.prefab")]
+        [TestCase("Assets/_Project/Prefabs/Characters/PlayerWizard_Networked.prefab")]
+        public void The_wizards_body_shell_wraps_no_shield_beam_or_orb(string path)
+        {
+            var wizard = Track((GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path)));
+            var body = wizard.GetComponent<HitShell>();
+            body.Play(Hit(Vector3.zero, Spell(_material)));
+
+            Assert.Greater(body.ShellRenderers(0).Count, 0);
+            foreach (var shell in body.ShellRenderers(0))
+            {
+                Assert.IsNull(shell.GetComponentInParent<MagicShield>(true), shell.transform.parent.name);
+                Assert.IsNull(shell.GetComponentInParent<SpellBeam>(true), shell.transform.parent.name);
+                Assert.IsNull(shell.GetComponentInParent<HexFall.Player.Spells.ChargeOrb>(true), shell.transform.parent.name);
+                Assert.IsTrue(shell.gameObject.activeInHierarchy, shell.transform.parent.name);
+            }
+        }
+
+        [Test]
+        public void A_shield_shell_mirrors_only_the_shields_own_sphere_even_while_it_is_hidden()
+        {
+            var sphere = Track(new GameObject("Shield"));
+            sphere.transform.SetParent(_root.transform, false);
+            sphere.AddComponent<MeshFilter>().sharedMesh = _staticMesh;
+            var sphereRenderer = sphere.AddComponent<MeshRenderer>();
+            sphereRenderer.enabled = false;
+            sphere.AddComponent<MagicShield>();
+            var ring = new GameObject("Ring");
+            ring.transform.SetParent(sphere.transform, false);
+            ring.AddComponent<MeshFilter>().sharedMesh = _staticMesh;
+            ring.AddComponent<MeshRenderer>();
+            var shieldShell = sphere.AddComponent<HitShell>();
+            Set(shieldShell, "target", HitShell.ShellTarget.Shield);
+
+            shieldShell.Play(Hit(Vector3.zero, Spell(_material)));
+
+            Assert.AreEqual(1, shieldShell.ShellRenderers(0).Count);
+            Assert.AreSame(sphere.transform, shieldShell.ShellRenderers(0)[0].transform.parent);
+            Assert.AreEqual(1, shieldShell.ActiveSlots);
+        }
+
+        [TestCase("Assets/_Project/Prefabs/Characters/PlayerWizard.prefab")]
+        [TestCase("Assets/_Project/Prefabs/Characters/PlayerWizard_Networked.prefab")]
+        public void The_wizards_shield_carries_its_own_shield_shell(string path)
+        {
+            var wizard = Track((GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path)));
+            var shield = wizard.GetComponentInChildren<MagicShield>(true);
+            var shell = shield.GetComponent<HitShell>();
+
+            Assert.IsNotNull(shell);
+            Assert.AreEqual(HitShell.ShellTarget.Shield, shell.Target);
+            Assert.AreEqual(HitShell.ShellTarget.Body, wizard.GetComponent<HitShell>().Target);
+        }
     }
 }

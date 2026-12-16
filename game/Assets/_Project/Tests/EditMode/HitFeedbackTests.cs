@@ -86,5 +86,36 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(0, _shell.ActiveSlots);
             Assert.IsEmpty(_popups);
         }
+
+        [Test]
+        public void A_blocked_hit_plays_the_shield_shell_and_not_the_body_shell()
+        {
+            var sphere = new GameObject("Shield");
+            _made.Add(sphere);
+            sphere.transform.SetParent(_root.transform, false);
+            var mesh = new Mesh();
+            mesh.vertices = new[] { Vector3.zero, Vector3.right, Vector3.up };
+            mesh.triangles = new[] { 0, 1, 2 };
+            _made.Add(mesh);
+            sphere.AddComponent<MeshFilter>().sharedMesh = mesh;
+            sphere.AddComponent<MeshRenderer>().enabled = false;
+            sphere.AddComponent<MagicShield>();
+            var shieldShell = sphere.AddComponent<HitShell>();
+            typeof(HitShell).GetField("target", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(shieldShell, HitShell.ShellTarget.Shield);
+
+            _feedback.ShowShield(new HitInfo(20, null, Vector3.zero, Vector3.up, _spell));
+
+            Assert.AreEqual(1, shieldShell.ActiveSlots);
+            Assert.AreEqual(0, _shell.ActiveSlots);
+            Assert.IsEmpty(_popups, "the shield's pulse is the feedback, no damage number");
+        }
+
+        [Test]
+        public void A_blocked_hit_on_a_wizard_without_a_shield_shell_does_nothing()
+        {
+            Assert.DoesNotThrow(() => _feedback.ShowShield(new HitInfo(20, null, Vector3.zero, Vector3.up, _spell)));
+            Assert.AreEqual(0, _shell.ActiveSlots);
+        }
     }
 }

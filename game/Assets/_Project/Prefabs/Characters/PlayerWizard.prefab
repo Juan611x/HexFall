@@ -25542,6 +25542,7 @@ GameObject:
   - component: {fileID: 9130773155785985674}
   - component: {fileID: 7550887148289582307}
   - component: {fileID: 2486854249523818887}
+  - component: {fileID: 1939868602547629453}
   m_Layer: 8
   m_Name: MagicShield
   m_TagString: Untagged
@@ -25643,6 +25644,23 @@ MonoBehaviour:
   motes: {fileID: 8575418631798751924}
   burst: {fileID: 3108565900525345847}
   currents: {fileID: 5436987716391347405}
+--- !u!114 &1939868602547629453
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5461458434496943423}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7ab588302c0106a48ba48b92fb016cd5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.HitShell
+  target: 1
+  slots: 3
+  spreadSeconds: 0.15
+  holdSeconds: 0.25
+  fadeSeconds: 0.4
 --- !u!1 &5561976904038287106
 GameObject:
   m_ObjectHideFlags: 0
@@ -31746,6 +31764,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.PlayerVitals
   displayName: Wizard
   maxHealth: 100
+  healthFloor: 0
 --- !u!114 &3225114441506897997
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -32149,6 +32168,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7ab588302c0106a48ba48b92fb016cd5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.HitShell
+  target: 0
   slots: 3
   spreadSeconds: 0.15
   holdSeconds: 0.25
