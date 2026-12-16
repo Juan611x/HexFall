@@ -18,7 +18,17 @@ namespace HexFall.Tutorial
             Id = id;
             Message = message ?? throw new ArgumentNullException(nameof(message));
             Condition = condition ?? throw new ArgumentNullException(nameof(condition));
-            EnterActions = enterActions == null ? Array.Empty<string>() : new List<string>(enterActions).ToArray();
+            EnterActions = Clean(enterActions);
+        }
+
+        // Null and blank actions are dropped: they cannot name a verb.
+        private static string[] Clean(IEnumerable<string> actions)
+        {
+            if (actions == null) return Array.Empty<string>();
+            var kept = new List<string>();
+            foreach (var action in actions)
+                if (!string.IsNullOrWhiteSpace(action)) kept.Add(action);
+            return kept.ToArray();
         }
     }
 }

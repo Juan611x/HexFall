@@ -43,6 +43,7 @@ namespace HexFall.Tutorial.Runtime
 
         private void Run(TutorialStep step, string action)
         {
+            if (string.IsNullOrWhiteSpace(action)) return;
             var split = action.IndexOf(ArgumentSeparator);
             var verb = (split < 0 ? action : action.Substring(0, split)).Trim();
             var argument = split < 0 ? string.Empty : action.Substring(split + 1).Trim();

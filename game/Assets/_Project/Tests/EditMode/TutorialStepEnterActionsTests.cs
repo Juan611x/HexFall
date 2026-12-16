@@ -27,6 +27,13 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void NullAndBlankActionsAreDropped()
+        {
+            var step = StepWith(null, "show:a", "", "   ", "hide:b");
+            CollectionAssert.AreEqual(new[] { "show:a", "hide:b" }, step.EnterActions);
+        }
+
+        [Test]
         public void ActionsKeepTheirOrder()
         {
             var step = StepWith("hide:a", "show:b");

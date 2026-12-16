@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace HexFall.Tutorial.Runtime
@@ -12,7 +13,7 @@ namespace HexFall.Tutorial.Runtime
 
         private ITutorialSignalSink _sink;
         private GameObject _player;
-        private int _inside;
+        private readonly HashSet<Collider> _inside = new HashSet<Collider>();
 
         public string ZoneId => zoneId;
 
@@ -24,15 +25,18 @@ namespace HexFall.Tutorial.Runtime
         {
             _sink = sink ?? throw new ArgumentNullException(nameof(sink));
             _player = player != null ? player : throw new ArgumentNullException(nameof(player));
-            _inside = 0;
+            _inside.Clear();
         }
 
         public void Unbind()
         {
             _sink = null;
             _player = null;
-            _inside = 0;
+            _inside.Clear();
         }
+
+        // A disabled zone or player never sends the exits, so forget who was inside.
+        private void OnDisable() => _inside.Clear();
 
         private void OnTriggerEnter(Collider other) => NotifyEntered(other);
 
@@ -42,13 +46,17 @@ namespace HexFall.Tutorial.Runtime
         public void NotifyEntered(Collider other)
         {
             if (!IsPlayer(other)) return;
-            if (_inside++ == 0) _sink.Raise(new TutorialSignal("zone:" + zoneId));
+            // Colliders destroyed or disabled while inside never exit: prune them before the first-entry check.
+            _inside.RemoveWhere(collider => collider == null || !collider.enabled || !collider.gameObject.activeInHierarchy);
+            var first = _inside.Count == 0;
+            _inside.Add(other);
+            if (first) _sink.Raise(new TutorialSignal("zone:" + zoneId));
         }
 
         public void NotifyExited(Collider other)
         {
-            if (!IsPlayer(other) || _inside == 0) return;
-            _inside--;
+            if (!IsPlayer(other)) return;
+            _inside.Remove(other);
         }
 
         private bool IsPlayer(Collider other) =>

@@ -103,6 +103,33 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void ADestroyedColliderInsideDoesNotBlockTheNextEntry()
+        {
+            _zone.NotifyEntered(_playerBody);
+            Object.DestroyImmediate(_playerBody);
+            _zone.NotifyEntered(_playerFeet);
+            Assert.AreEqual(2, _sink.Signals.Count);
+        }
+
+        [Test]
+        public void ADisabledColliderInsideDoesNotBlockTheNextEntry()
+        {
+            _zone.NotifyEntered(_playerBody);
+            _playerBody.enabled = false;
+            _zone.NotifyEntered(_playerFeet);
+            Assert.AreEqual(2, _sink.Signals.Count);
+        }
+
+        [Test]
+        public void DisablingTheZoneResetsThePresence()
+        {
+            _zone.NotifyEntered(_playerBody);
+            typeof(TutorialZone).GetMethod("OnDisable", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(_zone, null);
+            _zone.NotifyEntered(_playerBody);
+            Assert.AreEqual(2, _sink.Signals.Count);
+        }
+
+        [Test]
         public void AnUnboundZoneRaisesNothing()
         {
             _zone.Unbind();
