@@ -17,6 +17,12 @@ namespace HexFall.Tutorial.Runtime
         public float requiredAmount = 1f;
         public float delaySeconds = 3f;
 
+        // Environment actions run when the step starts ("show:group", "hide:group", "damage_player:30", "drain_shield").
+        public List<string> enterActions = new List<string>();
+
+        // Consecutive entries sharing a non-empty cardId are shown as one HUD card; empty means a card of its own.
+        public string cardId;
+
         public string title;
         public string note;
         public TutorialAccent accent;
