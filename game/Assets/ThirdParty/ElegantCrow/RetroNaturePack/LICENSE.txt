@@ -1,0 +1,9 @@
+Retro PSX Nature Pack by Elegant Crow
+Source: https://elegantcrow.itch.io/retro-psx-nature-pack
+
+The zip ships no license file. The itch.io page states:
+
+"The models on this pack are under CC0 License."
+"Credit is not mandatory but greatly appreciated."
+"Textures come from AmbientCG.com."
+"Images come from Pixabay."
