@@ -13,13 +13,40 @@ namespace HexFall.Tutorial.Runtime
         private const string DoneEyebrow = "Done";
         private const string IntroCounter = "Intro";
 
+        // The number of counted cards: consecutive entries sharing a non-empty cardId are one card, counted when
+        // any of its entries is.
         public static int CountedSteps(IReadOnlyList<TutorialStepEntry> entries)
         {
             if (entries == null) throw new ArgumentNullException(nameof(entries));
             var count = 0;
-            foreach (var entry in entries)
-                if (IsCounted(entry)) count++;
+            for (var i = 0; i < entries.Count; i = CardEnd(entries, i) + 1)
+                if (IsCardCounted(entries, i)) count++;
             return count;
+        }
+
+        // The first and last entry of the card that holds the entry at index.
+        public static int CardStart(IReadOnlyList<TutorialStepEntry> entries, int index)
+        {
+            var start = index;
+            while (start > 0 && SameCard(entries[start - 1], entries[index])) start--;
+            return start;
+        }
+
+        public static int CardEnd(IReadOnlyList<TutorialStepEntry> entries, int index)
+        {
+            var end = index;
+            while (end < entries.Count - 1 && SameCard(entries[end], entries[end + 1])) end++;
+            return end;
+        }
+
+        private static bool SameCard(TutorialStepEntry a, TutorialStepEntry b) =>
+            a != null && b != null && !string.IsNullOrEmpty(a.cardId) && a.cardId == b.cardId;
+
+        public static bool IsCardCounted(IReadOnlyList<TutorialStepEntry> entries, int index)
+        {
+            for (var i = CardStart(entries, index); i <= CardEnd(entries, index); i++)
+                if (IsCounted(entries[i])) return true;
+            return false;
         }
 
         // The card of the step at index while it is in progress.
@@ -58,8 +85,8 @@ namespace HexFall.Tutorial.Runtime
             var condition = sequence.StepAt(index).Condition;
             var counted = CountedSteps(entries);
             var before = 0;
-            for (var i = 0; i < index; i++)
-                if (IsCounted(entries[i])) before++;
+            for (var i = 0; i < CardStart(entries, index); i = CardEnd(entries, i) + 1)
+                if (IsCardCounted(entries, i)) before++;
 
             var card = new TutorialCardModel
             {
@@ -73,7 +100,7 @@ namespace HexFall.Tutorial.Runtime
                 PipCount = counted,
             };
 
-            if (IsCounted(entry))
+            if (IsCardCounted(entries, index))
             {
                 card.Counter = Counter(before + 1, counted);
                 card.PipsDone = done ? before + 1 : before;

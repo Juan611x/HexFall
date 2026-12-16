@@ -55,11 +55,12 @@ namespace HexFall.Tutorial.Runtime
             _view.HideCard();
         }
 
-        // Info steps end quietly; a counted step is held on its done card, restarting any hold still running.
+        // Info cards end quietly; a counted card is held on its done card, restarting any hold still running.
         private void OnStepCompleted(TutorialStep step)
         {
+            // Only the last step of a card ends it; the steps before it hand over to the next entry's card.
             var index = IndexOf(step);
-            if (index < 0 || !TutorialCardBuilder.IsCounted(_entries[index])) return;
+            if (index < 0 || TutorialCardBuilder.CardEnd(_entries, index) != index || !TutorialCardBuilder.IsCardCounted(_entries, index)) return;
             _doneCard = TutorialCardBuilder.DoneCard(_entries, _sequence, index);
             _holdRemaining = _doneHoldSeconds;
         }
