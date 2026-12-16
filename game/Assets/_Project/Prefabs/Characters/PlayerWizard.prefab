@@ -31642,6 +31642,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
       insertIndex: -1
       addedObject: {fileID: 9144390494730397291}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5375845396053495952}
   m_SourcePrefab: {fileID: 100100000, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
 --- !u!1 &164397724255835422 stripped
 GameObject:
@@ -32238,6 +32241,23 @@ MonoBehaviour:
   rightShoulder: {fileID: 0}
   damage: 15
   surfaceDepth: 0.12
+--- !u!114 &5375845396053495952
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 164397724255835422}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8366a21a7282084faedbb0003e48863, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.PlayerHurtVoice
+  clips:
+  - {fileID: 8300000, guid: 7500d69f0fd7aa745bb15de493a11658, type: 3}
+  - {fileID: 8300000, guid: c96f8098696f83d4b8a1fb6870a37dbf, type: 3}
+  volume: 0.8
+  quietSeconds: 0.5
 --- !u!4 &276115209326657620 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 963086819041503259, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
