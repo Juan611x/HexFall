@@ -103,12 +103,23 @@ namespace HexFall.Player
         }
 
         // Damage that skips the shield and parry and never defeats the wizard (health stays at 1 or above). Used by
-        // the tutorial. Ignored by a replicated view, like every local health change.
+        // the tutorial. Ignored by a replicated view, like every local health change. So it does not go unnoticed it
+        // is shown as a projectile hit from a distance (StagedHit): body feedback and the local damage signal.
         public void TakeUnblockableDamage(int amount)
         {
             if (_view) return;
-            _health.TakeNonLethal(amount);
+            var taken = _health.TakeNonLethal(amount);
+            if (taken > 0) ShowStagedHit(taken);
             Push();
+        }
+
+        private void ShowStagedHit(int taken)
+        {
+            var shot = StagedHit.Of(transform.position, transform.forward, transform.right);
+            var hit = new HitInfo(taken, null, shot.Point, shot.Normal);
+            if (_feedback == null) _feedback = GetComponent<HitFeedback>();
+            if (_feedback != null) _feedback.Show(hit, taken);
+            LocalDamageFeed.Report(new LocalDamage(taken, ParryGrade.None, shot.Origin, _health.Max));
         }
 
         // Restores up to `amount` health. False when nothing was healed (already full).

@@ -138,6 +138,102 @@ namespace HexFall.UI.Tests
             }
         }
 
+        // Unblockable damage is staged as a projectile hit so the player notices it: the local damage signal
+        // (indicator, vignette, camera shake) and the body feedback (damage number, shell, recoil).
+        private static System.Collections.Generic.List<LocalDamage> RecordLocalDamage(out System.Action stop)
+        {
+            var seen = new System.Collections.Generic.List<LocalDamage>();
+            System.Action<LocalDamage> record = seen.Add;
+            LocalDamageFeed.Received += record;
+            stop = () => LocalDamageFeed.Received -= record;
+            return seen;
+        }
+
+        [Test]
+        public void UnblockableDamageIsReportedAsAHitFromAwayFromTheWizard()
+        {
+            var (go, _, vitals) = Wizard();
+            var seen = RecordLocalDamage(out var stop);
+            try
+            {
+                vitals.TakeUnblockableDamage(40);
+                Assert.AreEqual(1, seen.Count);
+                Assert.AreEqual(40, seen[0].Taken);
+                Assert.AreEqual(ParryGrade.None, seen[0].Grade, "a staged hit is never a shield block");
+                Assert.AreEqual(100, seen[0].MaxHealth);
+                Assert.Greater(Vector3.Distance(seen[0].Origin, go.transform.position), 3f, "the shot comes from a distance");
+            }
+            finally
+            {
+                stop();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void UnblockableDamageShowsItsNumberAtTheWizardsChest()
+        {
+            var (go, _, vitals) = Wizard();
+            go.transform.position = new Vector3(5f, 2f, -3f);
+            var dealt = new System.Collections.Generic.List<(Vector3, int)>();
+            System.Action<Vector3, int> record = (at, amount) => dealt.Add((at, amount));
+            DamageFeed.Dealt += record;
+            go.AddComponent<HitFeedback>();
+            try
+            {
+                vitals.TakeUnblockableDamage(40);
+                Assert.AreEqual(1, dealt.Count);
+                var (at, amount) = dealt[0];
+                Assert.AreEqual(40, amount);
+                Assert.AreEqual(3.3f, at.y, 0.2f, "chest height above the wizard's feet");
+                var flat = at - go.transform.position;
+                flat.y = 0f;
+                Assert.Less(flat.magnitude, 0.5f, "on the body");
+            }
+            finally
+            {
+                DamageFeed.Dealt -= record;
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void TheStagedHitReportsOnlyTheDamageThatLanded()
+        {
+            var (go, _, vitals) = Wizard();
+            var seen = RecordLocalDamage(out var stop);
+            try
+            {
+                vitals.TakeUnblockableDamage(1000);
+                vitals.TakeUnblockableDamage(10);
+                Assert.AreEqual(1, seen.Count, "at the last health point nothing lands, so nothing is shown");
+                Assert.AreEqual(99, seen[0].Taken);
+            }
+            finally
+            {
+                stop();
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void AReplicatedViewStagesNoHit()
+        {
+            var (go, _, vitals) = Wizard();
+            var seen = RecordLocalDamage(out var stop);
+            try
+            {
+                vitals.UseReplicatedState(true);
+                vitals.TakeUnblockableDamage(40);
+                Assert.AreEqual(0, seen.Count);
+            }
+            finally
+            {
+                stop();
+                Object.DestroyImmediate(go);
+            }
+        }
+
         private static void Invoke(object target, string method) =>
             target.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(target, null);
     }
