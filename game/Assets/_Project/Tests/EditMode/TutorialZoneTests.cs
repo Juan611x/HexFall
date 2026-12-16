@@ -103,6 +103,22 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void StayingInsideRaisesTheSignalAgainForAStepThatStartedLater()
+        {
+            _zone.NotifyEntered(_playerBody);
+            _zone.NotifyStayed(_playerBody);
+            Assert.AreEqual(2, _sink.Signals.Count);
+            Assert.AreEqual("zone:courtyard", _sink.Signals[1].Id);
+        }
+
+        [Test]
+        public void SomeoneElseStayingInsideRaisesNothing()
+        {
+            _zone.NotifyStayed(_strangerBody);
+            Assert.AreEqual(0, _sink.Signals.Count);
+        }
+
+        [Test]
         public void ADestroyedColliderInsideDoesNotBlockTheNextEntry()
         {
             _zone.NotifyEntered(_playerBody);

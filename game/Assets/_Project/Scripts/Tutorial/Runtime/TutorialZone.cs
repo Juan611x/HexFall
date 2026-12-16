@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace HexFall.Tutorial.Runtime
 {
-    // A trigger volume that raises "zone:<zoneId>" once when the local player enters it. Always live: it is
-    // bound by the runner, not shown or hidden by a group.
+    // A trigger volume that raises "zone:<zoneId>" when the local player enters it, and again while they stay.
+    // Always live: it is bound by the runner, not shown or hidden by a group.
     [RequireComponent(typeof(Collider))]
     public sealed class TutorialZone : MonoBehaviour
     {
@@ -41,6 +41,16 @@ namespace HexFall.Tutorial.Runtime
         private void OnTriggerEnter(Collider other) => NotifyEntered(other);
 
         private void OnTriggerExit(Collider other) => NotifyExited(other);
+
+        private void OnTriggerStay(Collider other) => NotifyStayed(other);
+
+        // A step that starts while the player already stands here still hears the zone: staying re-raises it.
+        // Only the step waiting on this zone listens, so the repeats are harmless.
+        public void NotifyStayed(Collider other)
+        {
+            if (!IsPlayer(other)) return;
+            _sink.Raise(new TutorialSignal("zone:" + zoneId));
+        }
 
         // The player has several colliders, so only the first one in raises the signal.
         public void NotifyEntered(Collider other)
