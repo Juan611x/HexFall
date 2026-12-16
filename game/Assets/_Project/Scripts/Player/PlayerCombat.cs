@@ -384,6 +384,9 @@ namespace HexFall.Player
         // Restores every shield charge. False when the shield was already full.
         public bool RefillShield() => Machine.RefillShield(Now);
 
+        // Empties the shield (the tutorial uses it so the refill pickup is not a no-op).
+        public void DrainShield() => Machine.DrainShield(Now);
+
         public HitResult ResolveHit(int damage) => Machine.ResolveHit(damage, Now);
     }
 }

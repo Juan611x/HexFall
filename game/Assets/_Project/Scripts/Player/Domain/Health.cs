@@ -26,6 +26,15 @@ namespace HexFall.Player
             return applied;
         }
 
+        // Like TakeDamage, but never leaves less than 1 health (or the floor, if higher). Returns what was applied.
+        public int TakeNonLethal(int amount)
+        {
+            if (amount <= 0) return 0;
+            var lowest = Floor > 1 ? Floor : 1;
+            var room = Current > lowest ? Current - lowest : 0;
+            return TakeDamage(amount > room ? room : amount);
+        }
+
         // Returns the health actually restored (never above max). The dead are not revived.
         public int Heal(int amount)
         {

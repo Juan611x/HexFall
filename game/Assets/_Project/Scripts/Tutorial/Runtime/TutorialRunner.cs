@@ -21,6 +21,8 @@ namespace HexFall.Tutorial.Runtime
         private TutorialSequence _sequence;
         private TutorialCardPresenter _presenter;
         private TutorialTranslatorSet _translators;
+        private TutorialActionDispatcher _actions;
+        private TutorialZone[] _zones = new TutorialZone[0];
         private bool _subscribed;
 
         // A copy of the authored list: the presenter indexes it by step, so editing the Inspector list at runtime must not shift it.
@@ -65,14 +67,31 @@ namespace HexFall.Tutorial.Runtime
             _sequence = new TutorialSequence(TutorialStepMapper.ToSteps(entries));
             _presenter = new TutorialCardPresenter(_sequence, entries, _hud, completionTitle, completionMessage);
             _translators = new TutorialTranslatorSet(_motor.Machine, _combat.gameObject, _combat, _sequence);
+            BindEnvironment();
             _subscribed = true;
             _sequence.Start();
+        }
+
+        // Every group starts hidden and the dispatcher is ready before Start, which runs the first step's actions.
+        private void BindEnvironment()
+        {
+            var groups = new TutorialGroupSet(FindObjectsByType<TutorialGroup>(FindObjectsInactive.Include, FindObjectsSortMode.None));
+            groups.HideAll();
+            _actions = new TutorialActionDispatcher(_sequence, message => Debug.LogWarning(message, this));
+            TutorialEnvironmentActions.Register(_actions, groups, _combat.GetComponent<PlayerVitals>(), _combat);
+            _zones = FindObjectsByType<TutorialZone>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var zone in _zones) zone.Bind(_sequence, _combat.gameObject);
         }
 
         private void Unbind()
         {
             if (!_subscribed) return;
             _subscribed = false;
+            foreach (var zone in _zones)
+                if (zone != null) zone.Unbind();
+            _zones = new TutorialZone[0];
+            _actions.Dispose();
+            _actions = null;
             _translators.Dispose();
             _presenter.Dispose();
             _translators = null;

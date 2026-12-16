@@ -75,6 +75,13 @@ namespace HexFall.Player
             return true;
         }
 
+        // Removes every charge at once; they come back one at a time from `now`.
+        public void Drain(float now)
+        {
+            _charges = 0;
+            _rechargeFrom = now;
+        }
+
         // True while at least one charge is available, whether or not a guard is still running.
         public bool HasCharge(float now) => Charges(now) > 0;
 

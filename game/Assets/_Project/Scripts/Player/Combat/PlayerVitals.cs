@@ -98,6 +98,15 @@ namespace HexFall.Player
             Push();
         }
 
+        // Damage that skips the shield and parry and never defeats the wizard (health stays at 1 or above). Used by
+        // the tutorial. Ignored by a replicated view, like every local health change.
+        public void TakeUnblockableDamage(int amount)
+        {
+            if (_view) return;
+            _health.TakeNonLethal(amount);
+            Push();
+        }
+
         // Restores up to `amount` health. False when nothing was healed (already full).
         public bool Heal(int amount)
         {
