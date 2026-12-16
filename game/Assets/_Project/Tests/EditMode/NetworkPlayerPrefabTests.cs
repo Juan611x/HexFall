@@ -197,6 +197,7 @@ namespace HexFall.UI.Tests
                 AssertAll<PlayerFootsteps>(go, false);
                 AssertAll<PlayerLandings>(go, false);
                 AssertAll<PlayerSlideScrape>(go, false);
+                AssertAll<PlayerHurtVoice>(go, false);
                 Assert.IsFalse(go.GetComponent<PlayerIKDriver>().AimsWithLocalCamera);
                 // The animator and IK keep running: they show the mirrored state.
                 AssertAll<PlayerAnimatorBridge>(go, true);
@@ -216,6 +217,7 @@ namespace HexFall.UI.Tests
                 AssertAll<PlayerFootsteps>(go, true);
                 AssertAll<PlayerLandings>(go, true);
                 AssertAll<PlayerSlideScrape>(go, true);
+                AssertAll<PlayerHurtVoice>(go, true);
                 Assert.IsTrue(go.GetComponent<PlayerIKDriver>().AimsWithLocalCamera);
             }
             finally

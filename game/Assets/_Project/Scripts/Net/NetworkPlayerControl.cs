@@ -115,6 +115,8 @@ namespace HexFall.Net
             SetAllEnabled<PlayerFootsteps>(runs);
             SetAllEnabled<PlayerLandings>(runs);
             SetAllEnabled<PlayerSlideScrape>(runs);
+            // The hurt voice listens to the static local damage feed; a remote copy would grunt for the local player too.
+            SetAllEnabled<PlayerHurtVoice>(runs);
         }
 
         private void SetAllEnabled<T>(bool enabled) where T : Behaviour
