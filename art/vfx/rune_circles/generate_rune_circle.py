@@ -1,10 +1,11 @@
 """Generate a glowing rune circle texture (RGB, black background) for the rune circle shader.
 
 Deterministic: the same seed and colors always give the same image.
-Usage: python generate_rune_circle.py OUT.png [--seed N] [--core RRGGBB] [--glow RRGGBB] [--size 512] [--fit 0.86]
+Usage: python generate_rune_circle.py OUT.png [--layout heptagram|beacon] [--seed N] [--core RRGGBB] [--glow RRGGBB] [--size 512] [--fit 0.86]
 The layout is scaled to fit inside --fit of the half-size and the image fades to pure black toward the edge,
 because the shader distorts UVs over a clamped texture and any bright border pixel would smear outward.
 Shipped texture: game/Assets/_Project/VFX/RuneCircles/Textures/T_RuneCircle_Teleport.png (--seed 7 --core f3e8ff --glow 9333ea --size 512 --fit 0.86).
+Zone marker texture: game/Assets/_Project/VFX/RuneCircles/Textures/T_ZoneMarker_Circle.png (--layout beacon --seed 23 --core ffffff --glow cbd5e1 --size 512 --fit 0.86).
 """
 import argparse
 import math
@@ -120,6 +121,64 @@ def line_mask(size, seed, fit=0.86):
     return img.resize((size, size), Image.LANCZOS)
 
 
+def beacon_mask(size, seed, fit=0.86):
+    """Zone marker layout: triple ring, rune band, dotted ring, outward compass rays, interlaced squares, hexagon core."""
+    big = size * SS
+    c = big / 2
+    s = big / 512.0 * fit
+    img = Image.new("L", (big, big), 0)
+    d = ImageDraw.Draw(img)
+    rng = random.Random(seed)
+    thick, mid, thin = int(5 * s), int(3 * s), int(2 * s)
+    up = -math.pi / 2
+
+    # outer frame: triple ring, rune band, dotted ring
+    ring(d, c, 246 * s, thick)
+    ring(d, c, 240 * s, thin)
+    rune_band(d, c, 226 * s, 32, 16 * s, rng, thin)
+    ring(d, c, 211 * s, mid)
+    for i in range(48):
+        a = 2 * math.pi * i / 48
+        x, y = polar(c, 203 * s, a)
+        r = (3.5 if i % 6 == 0 else 2) * s
+        d.ellipse([x - r, y - r, x + r, y + r], fill=255)
+
+    # compass: 8 rays pointing outward (cardinal ones longer)
+    for i in range(8):
+        a = up + i * math.pi / 4
+        length = 195 if i % 2 == 0 else 150
+        w = 15 if i % 2 == 0 else 10
+        tip = polar(c, length * s, a)
+        left = polar(c, 60 * s, a - w / 60)
+        right = polar(c, 60 * s, a + w / 60)
+        d.polygon([tip, left, polar(c, 40 * s, a), right], outline=255, width=mid if i % 2 == 0 else thin)
+        d.line([polar(c, 62 * s, a), polar(c, (length - 14) * s, a)], fill=255, width=thin)
+
+    # two interlaced squares and a ring through their corners
+    polygon(d, c, 140 * s, 4, up, thin)
+    polygon(d, c, 140 * s, 4, up + math.pi / 4, thin)
+    ring(d, c, 140 * s, thin)
+    # runes in the gaps between rays
+    for i in range(8):
+        a = up + math.pi / 8 + i * math.pi / 4
+        x, y = polar(c, 172 * s, a)
+        rune(d, x, y, 15 * s, a, rng, thin)
+
+    # core: clear, double ring, hexagon (HexFall), centre dot
+    r = 58 * s
+    d.ellipse([c - r, c - r, c + r, c + r], fill=0)
+    ring(d, c, 58 * s, mid)
+    ring(d, c, 50 * s, thin)
+    polygon(d, c, 38 * s, 6, up, mid)
+    ring(d, c, 18 * s, thin)
+    r = 7 * s
+    d.ellipse([c - r, c - r, c + r, c + r], fill=255)
+    return img.resize((size, size), Image.LANCZOS)
+
+
+LAYOUTS = {"heptagram": line_mask, "beacon": beacon_mask}
+
+
 def colorize(mask, core, glow):
     """Core lines tinted toward white over a wide coloured bloom, on black."""
     wide = mask.filter(ImageFilter.GaussianBlur(mask.width / 40))
@@ -155,13 +214,14 @@ def edge_fade(img):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
+    ap.add_argument("--layout", choices=sorted(LAYOUTS), default="heptagram", help="line art layout")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--core", default="f3e8ff")
     ap.add_argument("--glow", default="9333ea")
     ap.add_argument("--size", type=int, default=512)
     ap.add_argument("--fit", type=float, default=0.86, help="fraction of the half-size the layout is scaled to fit in")
     args = ap.parse_args()
-    mask = line_mask(args.size, args.seed, args.fit)
+    mask = LAYOUTS[args.layout](args.size, args.seed, args.fit)
     edge_fade(colorize(mask, hex_rgb(args.core), hex_rgb(args.glow))).save(args.out, optimize=True)
 
 
