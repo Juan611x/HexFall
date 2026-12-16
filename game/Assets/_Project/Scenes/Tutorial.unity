@@ -8283,7 +8283,7 @@ MonoBehaviour:
     objectives: []
   - id: crouch
     message: Press [C] to crouch and stay low behind cover.
-    signalId: crouch
+    signalId: crouch|slide
     requiredAmount: 1
     delaySeconds: 0
     enterActions:
