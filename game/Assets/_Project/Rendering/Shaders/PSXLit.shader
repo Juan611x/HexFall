@@ -20,6 +20,10 @@ Shader "HexFall/PSX Lit"
         _DissolveEdge("Dissolve Edge Width", Float) = 0.08
         [HDR] _DissolveColor("Dissolve Edge Color", Color) = (1, 1, 1, 1)
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
+        // Alpha clip (foliage cards): texels with base alpha below _Cutoff are discarded in every pass, shadows included.
+        // Off by default, so materials that do not enable it render exactly as before.
+        [Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clip", Float) = 0
+        _Cutoff("Alpha Cutoff", Range(0, 1)) = 0.5
     }
 
     SubShader
@@ -40,6 +44,7 @@ Shader "HexFall/PSX Lit"
             float _DissolveY;
             float _DissolveEdge;
             half4 _DissolveColor;
+            half _Cutoff;
         CBUFFER_END
 
         // Snaps the post-divide xy position to a virtual low-resolution grid.
@@ -69,6 +74,7 @@ Shader "HexFall/PSX Lit"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -148,6 +154,9 @@ Shader "HexFall/PSX Lit"
                 float2 uvAffine = input.uvAffine.xy / input.uvAffine.z;
                 float2 uv = lerp(input.uv, uvAffine, _AffineStrength);
                 half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor;
+            #if defined(_ALPHATEST_ON)
+                clip(albedo.a - _Cutoff);
+            #endif
 
                 half suitMask = SAMPLE_TEXTURE2D(_SuitMask, sampler_BaseMap, uv).r;
                 half luminance = dot(albedo.rgb, half3(0.2126, 0.7152, 0.0722));
@@ -186,22 +195,28 @@ Shader "HexFall/PSX Lit"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             float3 _LightDirection;
             float3 _LightPosition;
 
+            TEXTURE2D(_BaseMap);
+            SAMPLER(sampler_BaseMap);
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
             };
 
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float positionY : TEXCOORD0;
+                float2 uv : TEXCOORD1;
             };
 
             Varyings vert(Attributes input)
@@ -209,6 +224,7 @@ Shader "HexFall/PSX Lit"
                 Varyings output;
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionY = positionWS.y;
+                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
             #if _CASTING_PUNCTUAL_LIGHT_SHADOW
                 float3 lightDirectionWS = normalize(_LightPosition - positionWS);
@@ -224,6 +240,9 @@ Shader "HexFall/PSX Lit"
             half4 frag(Varyings input) : SV_Target
             {
                 clip(_DissolveY - input.positionY);
+            #if defined(_ALPHATEST_ON)
+                clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a - _Cutoff);
+            #endif
                 return 0;
             }
             ENDHLSL
@@ -241,16 +260,22 @@ Shader "HexFall/PSX Lit"
             #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
+
+            TEXTURE2D(_BaseMap);
+            SAMPLER(sampler_BaseMap);
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
+                float2 uv : TEXCOORD0;
             };
 
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float positionY : TEXCOORD0;
+                float2 uv : TEXCOORD1;
             };
 
             Varyings vert(Attributes input)
@@ -258,12 +283,16 @@ Shader "HexFall/PSX Lit"
                 Varyings output;
                 output.positionCS = PSXSnap(TransformObjectToHClip(input.positionOS.xyz));
                 output.positionY = TransformObjectToWorld(input.positionOS.xyz).y;
+                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 return output;
             }
 
             half frag(Varyings input) : SV_Target
             {
                 clip(_DissolveY - input.positionY);
+            #if defined(_ALPHATEST_ON)
+                clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a - _Cutoff);
+            #endif
                 return input.positionCS.z;
             }
             ENDHLSL

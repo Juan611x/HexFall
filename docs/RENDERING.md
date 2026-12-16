@@ -17,6 +17,8 @@ HexFall targets a PlayStation 1 look (see DD-003). Three layers produce it.
 | `_BaseMap` / `_BaseColor` | - | Albedo texture and tint. |
 | `_EmissionColor` (HDR) | black | Added after lighting; unaffected by lights. |
 | `_Cull` | Back | Face culling mode. |
+| `_AlphaClip` (toggle, keyword `_ALPHATEST_ON`) | Off | Discards texels whose base alpha (`_BaseMap` x `_BaseColor`) is below `_Cutoff`, in the lit, shadow and depth passes. Foliage cards use it together with `_Cull` = Off. |
+| `_Cutoff` | 0.5 | Alpha threshold used when `_AlphaClip` is on. |
 
 Lighting is Gouraud: ambient (SH), main light and additional lights are evaluated per vertex. Only the main light shadow is sampled per pixel. Because lights are per vertex, point/spot lights only show on a surface as far as its mesh density allows. WebGL 2 compatible; no extra keywords beyond URP's lighting set.
 
