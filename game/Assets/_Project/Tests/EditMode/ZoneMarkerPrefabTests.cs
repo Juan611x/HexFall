@@ -26,10 +26,10 @@ namespace HexFall.UI.Tests
             : c.constant;
 
         [Test]
-        public void HasCircleBeamsColumnAndSilverMotesChildren()
+        public void HasCircleBeamsColumnSilverMotesAndSilverStarsChildren()
         {
             CollectionAssert.AreEquivalent(
-                new[] { "Circle", "Beams", "Column", "SilverMotes" },
+                new[] { "Circle", "Beams", "Column", "SilverMotes", "SilverStars" },
                 Prefab().transform.Cast<Transform>().Select(t => t.name).ToArray());
         }
 
@@ -77,6 +77,7 @@ namespace HexFall.UI.Tests
         [TestCase("Beams")]
         [TestCase("Column")]
         [TestCase("SilverMotes")]
+        [TestCase("SilverStars")]
         public void ParticlesLoopAndPlayOnAwake(string child)
         {
             var main = Ps(child).main;
@@ -85,23 +86,40 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(ParticleSystemSimulationSpace.World, main.simulationSpace);
         }
 
-        [TestCase("Beams", 60)]
+        [TestCase("Beams", 110)]
         [TestCase("Column", 20)]
-        [TestCase("SilverMotes", 150)]
+        [TestCase("SilverMotes", 280)]
+        [TestCase("SilverStars", 130)]
         public void ParticleCountsStayWithinTheWebGlBudget(string child, int budget)
         {
             Assert.LessOrEqual(Ps(child).main.maxParticles, budget);
         }
 
-        [TestCase("Beams")]
-        [TestCase("SilverMotes")]
-        public void ParticlesRiseAtLeastTwelveMeters(string child)
+        [Test]
+        public void TotalMaxParticlesStayUnderFiveHundredFifty()
+        {
+            var total = Prefab().GetComponentsInChildren<ParticleSystem>(true).Sum(p => p.main.maxParticles);
+            Assert.LessOrEqual(total, 550);
+        }
+
+        [TestCase("Beams", 48f)]
+        [TestCase("SilverMotes", 40f)]
+        [TestCase("SilverStars", 15f)]
+        public void ParticlesAreDenseEnough(string child, float floor)
+        {
+            Assert.GreaterOrEqual(Mid(Ps(child).emission.rateOverTime), floor);
+        }
+
+        [TestCase("Beams", 12f)]
+        [TestCase("SilverMotes", 12f)]
+        [TestCase("SilverStars", 10f)]
+        public void ParticlesRiseHigh(string child, float minRise)
         {
             var t = Prefab().transform.Find(child);
             Assert.Greater(Vector3.Dot(t.forward, Vector3.up), 0.99f, "The emitter's forward axis points up.");
             var main = Ps(child).main;
             float rise = Mid(main.startSpeed) * Mid(main.startLifetime);
-            Assert.GreaterOrEqual(rise, 12f, $"{child} stop at {rise:0.0} m.");
+            Assert.GreaterOrEqual(rise, minRise, $"{child} stop at {rise:0.0} m.");
         }
 
         [Test]
@@ -136,6 +154,40 @@ namespace HexFall.UI.Tests
         public void MotesGlintThroughTheirLifetime()
         {
             Assert.IsTrue(Ps("SilverMotes").sizeOverLifetime.enabled, "Size flicker gives the glint.");
+        }
+
+        private const string StarTexture = "Assets/_Project/VFX/RuneCircles/Textures/T_ZoneMarker_Star.png";
+
+        [Test]
+        public void StarsUseTheStarMaterialWithTheStarTexture()
+        {
+            var r = Prefab().transform.Find("SilverStars").GetComponent<ParticleSystemRenderer>();
+            Assert.AreEqual(Materials + "/M_ZoneMarker_Star.mat", AssetDatabase.GetAssetPath(r.sharedMaterial));
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(StarTexture);
+            Assert.IsNotNull(texture);
+            Assert.AreEqual(texture, r.sharedMaterial.GetTexture("_BaseMap"));
+        }
+
+        [Test]
+        public void StarsAreSilverAndBiggerThanMotesSoTheSpikesRead()
+        {
+            var stars = Ps("SilverStars").main;
+            Assert.AreEqual(ParticleSystemGradientMode.RandomColor, stars.startColor.mode);
+            foreach (var k in stars.startColor.gradient.colorKeys)
+            {
+                var c = k.color;
+                Assert.That(Mathf.Min(c.r, c.g, c.b), Is.GreaterThan(0.45f));
+                Assert.That(c.b - c.r, Is.InRange(0f, 0.15f));
+            }
+            Assert.GreaterOrEqual(Mid(stars.startSize), 0.15f);
+            Assert.Greater(Mid(stars.startSize), Mid(Ps("SilverMotes").main.startSize));
+        }
+
+        [Test]
+        public void StarsTwinkle()
+        {
+            Assert.IsTrue(Ps("SilverStars").sizeOverLifetime.enabled);
+            Assert.IsTrue(Ps("SilverStars").colorOverLifetime.enabled);
         }
     }
 }
