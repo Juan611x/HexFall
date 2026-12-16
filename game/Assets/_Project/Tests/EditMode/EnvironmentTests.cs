@@ -44,6 +44,27 @@ namespace HexFall.UI.Tests
         {
             Assert.AreEqual(GroundMist.Anchor(new Vector3(3f, 0f, 4f), 0.5f), GroundMist.Anchor(new Vector3(3f, 30f, 4f), 0.5f));
         }
+
+        // Unity logs "Particle Orbital Velocity curves must all be in the same mode" when the linear and
+        // orbital velocity curves of an enabled velocity module disagree on their mode.
+        [Test]
+        public void NightMistVelocityCurvesShareOneMode()
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Project/Prefabs/Environment/Environment_Night.prefab");
+            Assert.IsNotNull(prefab, "Environment_Night prefab");
+            var mist = prefab.GetComponentInChildren<GroundMist>(true);
+            Assert.IsNotNull(mist, "GroundMist in Environment_Night");
+            var particles = mist.GetComponentInChildren<ParticleSystem>(true);
+            Assert.IsNotNull(particles, "mist particle system");
+            var v = particles.velocityOverLifetime;
+            Assert.IsTrue(v.enabled);
+            Assert.AreEqual(v.x.mode, v.y.mode, "x/y");
+            Assert.AreEqual(v.y.mode, v.z.mode, "y/z");
+            Assert.AreEqual(v.x.mode, v.orbitalX.mode, "linear and orbital x");
+            Assert.AreEqual(v.x.mode, v.orbitalY.mode, "linear and orbital y");
+            Assert.AreEqual(v.x.mode, v.orbitalZ.mode, "linear and orbital z");
+        }
     }
 
     public class EnvironmentApplierTests
