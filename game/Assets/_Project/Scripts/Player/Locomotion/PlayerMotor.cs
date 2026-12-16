@@ -13,7 +13,7 @@ namespace HexFall.Player.Locomotion
         [Header("Ground check")]
         [SerializeField] private float groundedOffset = -0.14f;
         [SerializeField] private float groundedRadius = 0.28f;
-        [SerializeField] private LayerMask groundLayers = 1;
+        [SerializeField] private LayerMask groundLayers = 1 | (1 << CollisionLayers.PlayerBlocker);
         [Header("Capsule")]
         [Tooltip("Height change per second when crouching or standing up.")]
         [SerializeField] private float capsuleResizeSpeed = 8f;

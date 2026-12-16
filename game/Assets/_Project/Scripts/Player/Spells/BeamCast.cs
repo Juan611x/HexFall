@@ -13,7 +13,7 @@ namespace HexFall.Player
             if (direction == Vector3.zero || !(range > 0f)) return BeamTrace.Resolve(origin, direction, range, null);
 
             float? distance = null;
-            foreach (var hit in Physics.RaycastAll(origin, direction, range, ~0, QueryTriggerInteraction.Ignore))
+            foreach (var hit in Physics.RaycastAll(origin, direction, range, CollisionLayers.SpellHitMask, QueryTriggerInteraction.Ignore))
             {
                 if (OwnerFilter.Owns(owner, hit.collider.transform)) continue;
                 if (distance != null && hit.distance >= distance.Value) continue;

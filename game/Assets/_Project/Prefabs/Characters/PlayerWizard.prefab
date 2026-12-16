@@ -31841,7 +31841,7 @@ MonoBehaviour:
   groundedRadius: 0.28
   groundLayers:
     serializedVersion: 2
-    m_Bits: 1
+    m_Bits: 513
   capsuleResizeSpeed: 8
 --- !u!114 &7711523911463705737
 MonoBehaviour:
