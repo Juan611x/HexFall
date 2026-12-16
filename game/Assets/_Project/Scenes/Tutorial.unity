@@ -8301,7 +8301,7 @@ MonoBehaviour:
     message: Run at the ledge and jump with *Space*. Low walls you vault over, high
       ones you pull yourself up.
     signalId: climb_up|climb_over
-    requiredAmount: 1
+    requiredAmount: 2
     delaySeconds: 0
     enterActions: []
     cardId: 
