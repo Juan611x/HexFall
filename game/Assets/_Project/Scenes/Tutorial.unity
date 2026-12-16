@@ -8395,6 +8395,7 @@ MonoBehaviour:
     signalId: 
     requiredAmount: 1
     delaySeconds: 0
+    endDelaySeconds: 2
     enterActions: []
     cardId: 
     title: Earth spell
