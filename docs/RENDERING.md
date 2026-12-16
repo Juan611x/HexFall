@@ -22,6 +22,12 @@ HexFall targets a PlayStation 1 look (see DD-003). Three layers produce it.
 
 Lighting is Gouraud: ambient (SH), main light and additional lights are evaluated per vertex. Only the main light shadow is sampled per pixel. Because lights are per vertex, point/spot lights only show on a surface as far as its mesh density allows. WebGL 2 compatible; no extra keywords beyond URP's lighting set.
 
+## PSX Terrain (`M_Terrain_PSX`)
+
+`HexFall/PSX Terrain` gives a Unity Terrain the PSX Lit look: vertex snapping, affine UVs, per-vertex lighting and fog, with shadow and depth passes. It blends up to four terrain layers by the splat map: `_Control` (RGBA weights, normalised) and `_Splat0`..`_Splat3` with their `_SplatN_ST` tiling, which the Terrain fills at runtime from its `TerrainLayer`s. `_SnapResolution` and `_AffineStrength` behave as in PSX Lit. No normal maps, height blending or more than four layers (paint extra layers and the first four are used).
+
+Requirement: the Terrain must have **Draw Instanced off** (Terrain settings, Basic Terrain). The shader has no terrain instancing support, so with instancing on, the terrain would not receive its geometry and splat data correctly. Assign `M_Terrain_PSX` as the Terrain's material (Custom material).
+
 ## PSX Post parameters (`M_PSXPost`)
 
 | Property | Default | Effect |
@@ -50,6 +56,7 @@ The cast listens to `PointerDownEvent` (trickle-down on the panel root), not `Cl
 
 | Shader | Materials |
 |---|---|
+| PSX Terrain | `M_Terrain_PSX` |
 | PSX Lit | `M_Wizard`, `M_WizardStaff`, `M_ArenaFloor`, `M_ArenaStone`, `M_ArenaRune` |
 | URP Unlit (additive) | Moonbeam materials (banded by PSX Post only) |
 
