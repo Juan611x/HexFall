@@ -147,5 +147,14 @@ namespace HexFall.UI.Tests
             Assert.IsTrue(TutorialStepMapper.HasSignal("jump"));
             Assert.IsTrue(TutorialStepMapper.HasSignal(" jump | climb_up "));
         }
+
+        [Test]
+        public void TheEndDelayIsPassedToTheStep()
+        {
+            var entry = Signal("a", "A", "x");
+            entry.endDelaySeconds = 2f;
+            Assert.AreEqual(2f, TutorialStepMapper.ToSteps(new[] { entry })[0].EndDelaySeconds);
+            Assert.AreEqual(0f, TutorialStepMapper.ToSteps(new[] { Signal("b", "B", "y") })[0].EndDelaySeconds);
+        }
     }
 }

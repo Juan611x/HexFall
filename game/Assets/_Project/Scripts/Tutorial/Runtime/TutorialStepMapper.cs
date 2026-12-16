@@ -32,7 +32,7 @@ namespace HexFall.Tutorial.Runtime
             for (var i = 0; i < steps.Length; i++)
             {
                 var entry = entries[i] ?? throw new ArgumentException("Entries must not contain null.", nameof(entries));
-                steps[i] = new TutorialStep(entry.id, entry.message ?? string.Empty, ToCondition(entry), ToActions(entry));
+                steps[i] = new TutorialStep(entry.id, entry.message ?? string.Empty, ToCondition(entry), ToActions(entry), entry.endDelaySeconds);
             }
 
             return steps;

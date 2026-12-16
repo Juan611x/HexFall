@@ -11,6 +11,8 @@ namespace HexFall.Tutorial
         private bool _finished;
         private bool _dispatching;
         private bool _restartPending;
+        private bool _waiting;
+        private float _waitRemaining;
         private readonly Queue<Input> _pending = new Queue<Input>();
 
         public TutorialSequence(IReadOnlyList<TutorialStep> steps)
@@ -39,6 +41,9 @@ namespace HexFall.Tutorial
         public bool IsRunning => _index >= 0 && !_finished;
         public bool IsFinished => _finished;
 
+        // True while the completed current step waits out its end delay before the next step starts.
+        public bool IsWaiting => _waiting;
+
         // Called from a handler while the sequence is not running (e.g. Finished), the restart is deferred
         // until the current dispatch ends; while running it is a no-op.
         public void Start()
@@ -60,6 +65,8 @@ namespace HexFall.Tutorial
         {
             foreach (var step in _steps) step.Condition.Reset();
             _finished = false;
+            _waiting = false;
+            _waitRemaining = 0f;
             _index = 0;
             _pending.Clear();
             _restartPending = false;
@@ -134,6 +141,12 @@ namespace HexFall.Tutorial
 
         private void Apply(Input input)
         {
+            if (_waiting)
+            {
+                if (!input.IsSignal && input.DeltaSeconds > 0f) _waitRemaining -= input.DeltaSeconds;
+                return;
+            }
+
             var condition = _steps[_index].Condition;
             if (input.IsSignal) condition.OnSignal(input.Signal);
             else condition.Tick(input.DeltaSeconds);
@@ -154,21 +167,45 @@ namespace HexFall.Tutorial
         }
 
         // A loop, not recursion: a next step that is already met on start completes in the same call.
+        // A completed step with an end delay holds here until its wait is ticked away.
         private void AdvanceWhileMet()
         {
-            while (IsRunning && _steps[_index].Condition.IsMet)
+            while (IsRunning)
             {
-                StepCompleted?.Invoke(_steps[_index]);
-                if (_index == _steps.Length - 1)
+                if (_waiting)
                 {
-                    _finished = true;
-                    Finished?.Invoke();
+                    if (_waitRemaining > 0f) return;
+                    _waiting = false;
+                    MoveToNext();
+                    continue;
+                }
+
+                if (!_steps[_index].Condition.IsMet) return;
+                StepCompleted?.Invoke(_steps[_index]);
+                var delay = _steps[_index].EndDelaySeconds;
+                if (delay > 0f)
+                {
+                    _waiting = true;
+                    _waitRemaining = delay;
                     return;
                 }
 
-                _index++;
-                StepStarted?.Invoke(_steps[_index]);
+                MoveToNext();
             }
+        }
+
+        // Starts the step after the current one, or finishes when the current one was the last.
+        private void MoveToNext()
+        {
+            if (_index == _steps.Length - 1)
+            {
+                _finished = true;
+                Finished?.Invoke();
+                return;
+            }
+
+            _index++;
+            StepStarted?.Invoke(_steps[_index]);
         }
     }
 }

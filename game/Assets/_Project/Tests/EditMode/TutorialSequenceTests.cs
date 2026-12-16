@@ -489,5 +489,151 @@ namespace HexFall.UI.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => sequence.StepAt(2));
             Assert.Throws<ArgumentOutOfRangeException>(() => sequence.StepAt(-1));
         }
+
+        private static TutorialStep Delayed(string id, string signal, float endDelay) =>
+            new TutorialStep(id, id, new SignalCondition(signal, 1f), null, endDelay);
+
+        [Test]
+        public void EndDelay_HoldsTheNextStepUntilItElapsesAcrossTicks()
+        {
+            var sequence = new TutorialSequence(new[] { Delayed("a", "x", 2f), Signal("b", "y") });
+            var log = Record(sequence);
+            sequence.Start();
+
+            sequence.Raise(new TutorialSignal("x"));
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a" }, log);
+            Assert.IsTrue(sequence.IsWaiting);
+            Assert.IsTrue(sequence.IsRunning);
+            Assert.AreEqual("a", sequence.Current.Id);
+            Assert.AreEqual(0, sequence.CurrentIndex);
+
+            sequence.Tick(0.9f);
+            sequence.Tick(0.9f);
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a" }, log);
+            Assert.IsTrue(sequence.IsWaiting);
+
+            sequence.Tick(0.3f);
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a", "start:b" }, log);
+            Assert.IsFalse(sequence.IsWaiting);
+            Assert.AreEqual("b", sequence.Current.Id);
+        }
+
+        [Test]
+        public void EndDelay_IgnoresSignalsDuringTheWait()
+        {
+            var sequence = new TutorialSequence(new[] { Delayed("a", "x", 1f), Signal("b", "y") });
+            var log = Record(sequence);
+            sequence.Start();
+            sequence.Raise(new TutorialSignal("x"));
+
+            sequence.Raise(new TutorialSignal("y"));
+            sequence.Raise(new TutorialSignal("x"));
+            Assert.IsTrue(sequence.IsWaiting);
+
+            sequence.Tick(1f);
+            Assert.IsFalse(sequence.IsWaiting);
+            Assert.AreEqual("b", sequence.Current.Id);
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a", "start:b" }, log);
+        }
+
+        [Test]
+        public void ZeroEndDelay_AdvancesImmediately()
+        {
+            var sequence = new TutorialSequence(new[] { Delayed("a", "x", 0f), Signal("b", "y") });
+            var log = Record(sequence);
+            sequence.Start();
+            sequence.Raise(new TutorialSignal("x"));
+
+            Assert.IsFalse(sequence.IsWaiting);
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a", "start:b" }, log);
+        }
+
+        [Test]
+        public void EndDelay_OnTheLastStepFinishesOnlyAfterTheDelay()
+        {
+            var sequence = new TutorialSequence(new[] { Delayed("a", "x", 1.5f) });
+            var log = Record(sequence);
+            sequence.Start();
+            sequence.Raise(new TutorialSignal("x"));
+
+            Assert.IsTrue(sequence.IsWaiting);
+            Assert.IsTrue(sequence.IsRunning);
+            Assert.IsFalse(sequence.IsFinished);
+            sequence.Tick(1f);
+            Assert.IsFalse(sequence.IsFinished);
+
+            sequence.Tick(0.5f);
+            Assert.IsTrue(sequence.IsFinished);
+            Assert.IsFalse(sequence.IsWaiting);
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a", "finished" }, log);
+        }
+
+        [Test]
+        public void EndDelay_NeverCompletesAStepTwice()
+        {
+            var sequence = new TutorialSequence(new[] { Delayed("a", "x", 1f), Signal("b", "y") });
+            var log = Record(sequence);
+            sequence.Start();
+            sequence.Raise(new TutorialSignal("x"));
+            sequence.Tick(0.4f);
+            sequence.Raise(new TutorialSignal("x"));
+            sequence.Tick(0.6f);
+
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a", "start:b" }, log);
+        }
+
+        [Test]
+        public void EndDelay_ChainsThroughAnAlreadyMetNextStep()
+        {
+            var sequence = new TutorialSequence(new[] { Delayed("a", "x", 1f), Delay("b", 0f), Signal("c", "z") });
+            var log = Record(sequence);
+            sequence.Start();
+            sequence.Raise(new TutorialSignal("x"));
+            sequence.Tick(1f);
+
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a", "start:b", "done:b", "start:c" }, log);
+        }
+
+        [Test]
+        public void InvalidEndDelays_ClampToZero()
+        {
+            foreach (var bad in new[] { -1f, float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+            {
+                var step = Delayed("a", "x", bad);
+                Assert.AreEqual(0f, step.EndDelaySeconds);
+            }
+
+            Assert.AreEqual(2.5f, Delayed("a", "x", 2.5f).EndDelaySeconds);
+            Assert.AreEqual(0f, Signal("a", "x").EndDelaySeconds);
+        }
+
+        [Test]
+        public void Start_AfterFinishingWithADelayClearsTheWait()
+        {
+            var sequence = new TutorialSequence(new[] { Delayed("a", "x", 1f) });
+            sequence.Start();
+            sequence.Raise(new TutorialSignal("x"));
+            sequence.Tick(1f);
+            Assert.IsTrue(sequence.IsFinished);
+
+            sequence.Start();
+            Assert.IsFalse(sequence.IsWaiting);
+            Assert.IsTrue(sequence.IsRunning);
+            Assert.AreEqual(0, sequence.CurrentIndex);
+        }
+
+        [Test]
+        public void Start_WhileWaitingIsIgnoredAndTheWaitContinues()
+        {
+            var sequence = new TutorialSequence(new[] { Delayed("a", "x", 1f), Signal("b", "y") });
+            var log = Record(sequence);
+            sequence.Start();
+            sequence.Raise(new TutorialSignal("x"));
+            sequence.Start();
+
+            Assert.IsTrue(sequence.IsWaiting);
+            sequence.Tick(1f);
+            CollectionAssert.AreEqual(new[] { "start:a", "done:a", "start:b" }, log);
+        }
     }
 }
