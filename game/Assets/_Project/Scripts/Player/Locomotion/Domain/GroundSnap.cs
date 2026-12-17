@@ -34,7 +34,7 @@ namespace HexFall.Player.Locomotion
 
         // Whether the snap move actually put the body on the ground (contact below, or the controller reports
         // grounded); only then does the tick count as grounded.
-        public static bool Landed(bool contactBelow, bool controllerGrounded) => true;
+        public static bool Landed(bool contactBelow, bool controllerGrounded) => contactBelow || controllerGrounded;
 
         // The distance to move the body straight down, or 0 for no snap. Snaps only a body that
         // stood on the ground when the tick began, is in a grounded state after it (never Jump, Fall or

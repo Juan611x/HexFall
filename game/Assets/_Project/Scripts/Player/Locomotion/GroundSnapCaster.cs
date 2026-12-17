@@ -33,7 +33,8 @@ namespace HexFall.Player.Locomotion
             if (Physics.Raycast(hit.point + Vector3.up * 0.1f, Vector3.down, out var face, 0.3f, layers, QueryTriggerInteraction.Ignore)
                 && (ownRoot == null || !face.collider.transform.IsChildOf(ownRoot)))
                 normal = face.normal;
-            return new GroundSnapProbe(hit.distance + Inset, Vector3.Angle(normal, Vector3.up));
+            // The sphere is narrower and its bottom sits Inset above the feet, so the feet are Inset closer to the ground than the cast travelled.
+            return new GroundSnapProbe(hit.distance - Inset, Vector3.Angle(normal, Vector3.up));
         }
     }
 }

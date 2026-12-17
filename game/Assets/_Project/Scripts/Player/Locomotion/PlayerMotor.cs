@@ -153,7 +153,8 @@ namespace HexFall.Player.Locomotion
                 ProbeGroundBelow(settings.groundSnapDistance), settings.groundSnapDistance, _controller.slopeLimit);
             if (drop <= 0f) return;
 
-            _controller.Move(Vector3.down * drop);
+            var flags = _controller.Move(Vector3.down * drop);
+            if (!GroundSnap.Landed((flags & CollisionFlags.Below) != 0, _controller.isGrounded)) return;
             Machine.MarkGrounded();
             IsGrounded = true;
         }
