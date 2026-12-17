@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b0ebb7175e8824e4ea25d30015d4bbc9, type: 3}
   m_Name: EP_TutorialFog
   m_EditorClassIdentifier: HexFall.World::HexFall.World.EnvironmentProfile
-  sky: {fileID: 0}
-  fallbackSky: {fileID: 2100000, guid: 4ef090f2ff3e97e4392099bbfe77d7ce, type: 2}
+  sky: {fileID: 2100000, guid: 54dcb3389a4ac554bba3199ba4f2b875, type: 2}
+  fallbackSky: {fileID: 2100000, guid: 7a73a08f70d10a64fa67aac6fa0d136c, type: 2}
   skyRotation: 103
   moonU: 0.8147
   moonV: 0.7339
