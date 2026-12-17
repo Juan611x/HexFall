@@ -29,7 +29,12 @@ PAD = ROPE_RADIUS * 0.95
 PLANK_THICKNESS = 0.06
 PLANK_WIDTH = 0.26
 SEED = 4242
-DEPTH = 0.25   # deepest a butt or brace foot may sink into the masonry (parapet is 0.5 m thick)
+# Butts and brace feet may sink into the masonry, but never reach the wall walk: points inside both
+# parapets past this depth (x and z > DEPTH, below the parapet top) would show from the walk (0.5 m thick).
+DEPTH = 0.45
+# The diagonal log only grazed the corner edge (user feedback 2026-12-17): its butt runs this much further
+# back into the corner along its own axis, so the visible log, planks, ropes and stakes keep their place.
+B_BUTT_EXTENSION = 0.45
 
 # (name, butt (x, y, z), horizontal angle in the xz plane (deg), elevation (deg), length, radius, tip length)
 # Butts sit on the wall face (A, C) or around the corner edge (B), partly sunk into the masonry, so every
@@ -41,7 +46,7 @@ SPIKES = (
 )
 BRACES = (   # (spike, bottom point sunk into the wall face, distance along the spike where it is lashed)
     ("A", (0.02, -2.3, 1.0), 1.6),
-    ("B", (0.02, -2.5, 0.02), 1.65),
+    ("B", (0.16, -2.5, 0.16), 1.65),
     ("C", (1.0, -2.3, 0.02), 1.6),
 )
 PLANKS = (("A", "B", 1.0), ("B", "C", 1.05))   # spikes and the distance from the butts where the plank lies
@@ -62,11 +67,15 @@ def direction(horizontal_deg, elevation_deg):
 class Spike:
     """A sharpened log: Unity butt point, unit direction, frame data for the rope bands."""
 
-    def __init__(self, bm, rng, p0, d, length, radius, tip_length, sides=kit.SIDES):
+    def __init__(self, bm, rng, p0, d, length, radius, tip_length, sides=kit.SIDES, back=0.0):
+        """`back` extends the butt behind p0 along the axis; distances along the log stay measured from p0."""
         self.p0, self.d, self.length, self.radius, self.sides = Vector(p0), d.normalized(), length, radius, sides
-        a0 = kit.to_blender(*self.p0)
+        start = kit.to_blender(*(self.p0 - self.d * back))
         a1 = kit.to_blender(*(self.p0 + self.d * length))
-        axis = (a1 - a0).normalized()
+        axis = (a1 - start).normalized()
+        self.ref0 = kit.to_blender(*self.p0)
+        a0 = start
+        length = length + back
         ref = Vector((0, 0, 1)) if abs(axis.z) < 0.9 else Vector((1, 0, 0))
         side_a = axis.cross(ref).normalized()
         side_b = axis.cross(side_a)
@@ -137,7 +146,7 @@ class Spike:
             tb = kit.to_blender(*top)
             top_phi = math.atan2(tb.dot(self.side_b), tb.dot(self.side_a))
         for turn in range(turns):
-            centre = self.a0 + self.axis * (s + (turn - (turns - 1) / 2) * pitch)
+            centre = self.ref0 + self.axis * (s + (turn - (turns - 1) / 2) * pitch)
             phase = rng.uniform(0, 2 * math.pi) if rng else 0.0
             pts = []
             for i in range(count):
@@ -188,7 +197,8 @@ def build():
     bm = kit.new_bmesh()
     spikes = {}
     for name, p0, h, e, length, radius, tip in SPIKES:
-        spikes[name] = Spike(bm, rng, p0, direction(h, e), length, radius, tip)
+        back = B_BUTT_EXTENSION if name == "B" else 0.0
+        spikes[name] = Spike(bm, rng, p0, direction(h, e), length, radius, tip, back=back)
     up = Vector((0, 1, 0))
 
     # Braces: thin logs from the wall face up to the middle of each spike, lashed there.
