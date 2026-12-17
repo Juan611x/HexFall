@@ -53608,6 +53608,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Tutorial.Runtime::HexFall.Tutorial.Runtime.TutorialGroup
   groupId: marker_obstacles_end
+  appearClip: {fileID: 0}
+  appearVolume: 0.8
 --- !u!1001 &544804741
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -61149,7 +61151,6 @@ MonoBehaviour:
     endDelaySeconds: 0
     enterActions:
     - hide:marker_courtyard
-    - show:orbs
     - show:dummies_idle
     cardId: spell_base
     title: Base spell
@@ -61165,7 +61166,8 @@ MonoBehaviour:
     requiredAmount: 1
     delaySeconds: 0
     endDelaySeconds: 0
-    enterActions: []
+    enterActions:
+    - show:orbs
     cardId: 
     title: Fire spell
     note: Charge up to 1.2 s; a full charge hits twice as hard.
@@ -68688,6 +68690,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Tutorial.Runtime::HexFall.Tutorial.Runtime.TutorialGroup
   groupId: dummies_shooter
+  appearClip: {fileID: 8300000, guid: a8d7a098e369b8a4e9175193f4ea6e0e, type: 3}
+  appearVolume: 0.8
 --- !u!1001 &721664128
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -100238,6 +100242,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Tutorial.Runtime::HexFall.Tutorial.Runtime.TutorialGroup
   groupId: orbs
+  appearClip: {fileID: 8300000, guid: a8d7a098e369b8a4e9175193f4ea6e0e, type: 3}
+  appearVolume: 0.8
 --- !u!1001 &921538161
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -138651,6 +138657,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Tutorial.Runtime::HexFall.Tutorial.Runtime.TutorialGroup
   groupId: marker_courtyard
+  appearClip: {fileID: 0}
+  appearVolume: 0.8
 --- !u!1001 &1252750737
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -144593,6 +144601,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Tutorial.Runtime::HexFall.Tutorial.Runtime.TutorialGroup
   groupId: dummies_idle
+  appearClip: {fileID: 8300000, guid: a8d7a098e369b8a4e9175193f4ea6e0e, type: 3}
+  appearVolume: 0.8
 --- !u!1001 &1270508184
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -160080,6 +160090,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Tutorial.Runtime::HexFall.Tutorial.Runtime.TutorialGroup
   groupId: marker_obstacles
+  appearClip: {fileID: 0}
+  appearVolume: 0.8
 --- !u!1001 &1472011979
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -161165,6 +161177,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Tutorial.Runtime::HexFall.Tutorial.Runtime.TutorialGroup
   groupId: shield_pickup
+  appearClip: {fileID: 8300000, guid: a8d7a098e369b8a4e9175193f4ea6e0e, type: 3}
+  appearVolume: 0.8
 --- !u!1001 &1497108850
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -262847,6 +262861,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HexFall.Tutorial.Runtime::HexFall.Tutorial.Runtime.TutorialGroup
   groupId: potion
+  appearClip: {fileID: 8300000, guid: a8d7a098e369b8a4e9175193f4ea6e0e, type: 3}
+  appearVolume: 0.8
 --- !u!1001 &2054101939
 PrefabInstance:
   m_ObjectHideFlags: 0
