@@ -37,7 +37,7 @@ def main():
         for face in (-1, 1):
             z = face * (BOX[2] / 2 - POST_RADIUS)
             height = rng.uniform(2.38, 2.5)
-            kit.add_log(bm, (x + rng.uniform(-0.02, 0.02), 0.0, z), (x, height, z), POST_RADIUS * rng.uniform(0.9, 1.0), rng, sides=10)
+            kit.add_log(bm, (x + rng.uniform(-0.02, 0.02), 0.0, z), (x, height, z), POST_RADIUS * rng.uniform(0.9, 1.0), rng, sides=6)
 
     kit.finish("SM_LogWall", bm, BOX)
 

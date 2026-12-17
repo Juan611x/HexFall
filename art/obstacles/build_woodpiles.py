@@ -64,7 +64,7 @@ def build_wall():
     kit.add_pile(bm, rng, row_z, row_y, radius, 1.42, 0.04, box[1])
     for sign in (-1, 1):
         height = rng.uniform(0.78, 0.85)
-        kit.add_log(bm, (sign * 1.455, 0.0, 0.0), (sign * 1.455, height, 0.0), 0.04, rng, sides=10)
+        kit.add_log(bm, (sign * 1.455, 0.0, 0.0), (sign * 1.455, height, 0.0), 0.04, rng, sides=6)
     bands(bm, (-0.9, 0.0, 0.9), box[1], box[2] / 2, 0.06)
     kit.add_knot(bm, (0.9, box[1] - 0.034, 0.0), 0.03, rng)
     kit.finish("SM_Woodpile_Wall", bm, box, tolerance=0.01)

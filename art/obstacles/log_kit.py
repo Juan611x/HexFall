@@ -20,7 +20,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ART_DIR = os.path.join(ROOT, "art", "obstacles")
 GAME_DIR = os.path.join(ROOT, "game", "Assets", "_Project", "Art", "Environment", "Obstacles", "Models")
 
-SIDES = 12
+SIDES = 8
 BARK, LOG_END, ROPE, PLANKS = range(4)
 MATERIAL_NAMES = ("M_Obstacle_Bark", "M_Obstacle_LogEnd", "M_Obstacle_Rope", "M_Obstacle_Planks")
 TEXTURES = (
@@ -31,9 +31,9 @@ TEXTURES = (
 )
 FALLBACK_COLORS = ((0.30, 0.20, 0.12, 1), (0.55, 0.40, 0.25, 1), (0.60, 0.50, 0.30, 1), (0.50, 0.35, 0.20, 1))
 
-BARK_TILE_CIRCUMFERENCE = 0.94   # a 0.3 m diameter log wraps the bark tile once
-BARK_TILE_LENGTH = 1.0
-PLANK_TILE = 1.0
+BARK_TILE_CIRCUMFERENCE = 1.9    # a 0.6 m diameter log wraps the bark tile once (large, low-tiling bark)
+BARK_TILE_LENGTH = 2.0
+PLANK_TILE = 2.0
 ROPE_TILE_LENGTH = 0.22          # the rope tile is 2:1, so a 0.035 m rope keeps square texels
 CAP_UV_RADIUS = 0.45             # TreeEnd002 rings fill the image minus a margin
 
