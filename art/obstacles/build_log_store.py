@@ -1,9 +1,9 @@
-"""Builds SM_LogStore: a firewood rack for the south-west corner of the tutorial courtyard (3 x 1.6 x 1.5 m).
+"""Builds SM_LogStore: a firewood rack for the south-west corner of the tutorial courtyard (3.6 x 1.6 x 1.5 m).
 
 Seen from the courtyard the rack stands against the south wall (z = -15) with its west end touching the west
-wall (x = -15). A light log frame like the stair scaffold (four posts, rails along both long sides, cross pieces
-at the ends, one X brace across the front, rope lashings) holds a hex-packed stack of dark logs (5 + 4 + 3) whose
-ring ends face the courtyard (+z). Local frame (Unity axes): origin at world (-13.5, 0, -14.35); place the prefab
+wall (x = -15). A light log frame like the stair scaffold (four posts, rails along both long sides, bottom cross pieces
+at the ends, one X brace across the front, rope lashings) holds a hex-packed stack of dark logs (6 + 5 + 4) whose
+ring ends face the courtyard (+z). Local frame (Unity axes): origin at world (-13.2, 0, -14.35); place the prefab
 there. The model has one box collider on the prefab root.
 
     blender -b --factory-startup --python art/obstacles/build_log_store.py
@@ -19,22 +19,22 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import log_kit as kit  # noqa: E402
 
-OX, OZ = -13.5, -14.35           # world position of the model origin
+OX, OZ = -13.2, -14.35           # world position of the model origin
 SEED = 2929
-LIMITS = ((-1.50, -0.01, -0.65), (1.50, 1.66, 0.85))
+LIMITS = ((-1.80, -0.01, -0.65), (1.80, 1.66, 0.85))
 
 DARK_BARK, DARK_END = 4, 5       # extra material slots: M_Obstacle_Bark_Dark, M_Obstacle_LogEnd_Dark
-POST_X = (-14.88, -12.12)
+POST_X = (-14.88, -11.52)
 POST_Z = (-14.88, -13.68)        # back, front
 POST_R, POST_TOP = 0.07, 1.6
 RAIL_R = 0.05
 RAIL_Y = (0.10, 1.55)
 ROPE_R = 0.02
 
-LOG_R = 0.25
-PITCH = 0.51
+LOG_R = 0.26
+PITCH = 0.535
 LOG_Z0, LOG_Z1 = -14.90, -13.76
-ROWS = ((-14.54, 5, 0.27), (-14.285, 4, 0.70), (-14.03, 3, 1.15))   # first x, count, y
+ROWS = ((-14.54, 6, 0.28), (-14.2725, 5, 0.74), (-14.005, 4, 1.19))   # first x, count, y
 
 
 def L(x, y, z):
@@ -84,7 +84,7 @@ def build():
     for y in RAIL_Y:
         for z in POST_Z:                                             # long rails, front and back
             b.frame_log((x_w - 0.01, y, z), (x_e + 0.01, y, z), RAIL_R)
-        for x in POST_X:                                             # cross pieces linking front and back
+        for x in POST_X if y == RAIL_Y[0] else ():                   # bottom end pieces only; the top ones were dropped
             b.frame_log((x, y, z_b + 0.01), (x, y, z_f - 0.01), RAIL_R)
 
     # One long X brace across the front face, in front of the posts.
