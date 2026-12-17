@@ -87,10 +87,12 @@ def build():
         for x in POST_X if y == RAIL_Y[0] else ():                   # bottom end pieces only; the top ones were dropped
             b.frame_log((x, y, z_b + 0.01), (x, y, z_f - 0.01), RAIL_R)
 
-    # One long X brace across the front face, in front of the posts.
-    bx0, bx1 = x_w + 0.05, x_e - 0.05
-    b.frame_log((bx0, 0.2, z_f + 0.075), (bx1, 1.5, z_f + 0.075), 0.04, jitter=0.003)
-    b.frame_log((bx0, 1.5, z_f + 0.135), (bx1, 0.2, z_f + 0.135), 0.04, jitter=0.003)
+    # One long X brace in the plane of the front face. Each leg runs from the centre of one front post/rail
+    # joint to the opposite one (bottom rail on one post to top rail on the other), so both ends sit inside the
+    # joints and are held by the joints' rope lashings. The legs cross at the middle of the face.
+    za, zb = z_f + 0.01, z_f - 0.01
+    b.frame_log((x_w, RAIL_Y[0], za), (x_e, RAIL_Y[1], za), 0.04, jitter=0.0)
+    b.frame_log((x_w, RAIL_Y[1], zb), (x_e, RAIL_Y[0], zb), 0.04, jitter=0.0)
 
     for x in POST_X:                                                 # lashings at the main joints
         for z in POST_Z:
