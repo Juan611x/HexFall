@@ -18,6 +18,7 @@ namespace HexFall.World
         private static readonly int NoiseScale = Shader.PropertyToID("_HexFogNoiseScale");
         private static readonly int NoiseStrength = Shader.PropertyToID("_HexFogNoiseStrength");
         private static readonly int Wind = Shader.PropertyToID("_HexFogWind");
+        private static readonly int HeightColor = Shader.PropertyToID("_HexFogHeightColor");
 
         [SerializeField] private EnvironmentProfile profile;
         [SerializeField] private Light moonLight;
@@ -47,13 +48,14 @@ namespace HexFall.World
             RenderSettings.fogEndDistance = profile.fogEnd;
             RenderSettings.fogDensity = profile.fogDensity;
 
-            // Height + noise fog, read per pixel by PSXFog.hlsl.
+            // Ground fog layer (own color, noise), read per pixel by PSXFog.hlsl.
             Shader.SetGlobalFloat(HeightDensity, profile.heightFogDensity);
             Shader.SetGlobalFloat(HeightBase, profile.heightFogBase);
             Shader.SetGlobalFloat(HeightFalloff, profile.heightFogFalloff);
             Shader.SetGlobalFloat(NoiseScale, profile.noiseScale);
             Shader.SetGlobalFloat(NoiseStrength, profile.noiseStrength);
             Shader.SetGlobalVector(Wind, profile.windVelocity);
+            Shader.SetGlobalColor(HeightColor, profile.heightFogColor);
 
             if (moon == null) return;
             moon.type = LightType.Directional;

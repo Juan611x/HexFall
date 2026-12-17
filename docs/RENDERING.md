@@ -30,15 +30,18 @@ Requirement: the Terrain must have **Draw Instanced off** (Terrain settings, Bas
 
 ## Fog
 
-Fog is Unity's distance fog (linear by default, set from `EnvironmentProfile`) plus two optional per-pixel layers that give it volume. Both PSX shaders share `Rendering/Shaders/PSXFog.hlsl`; the distance part still comes from the per-vertex fog factor, so with the extras off the result is identical to the old fog. `EnvironmentApplier` publishes the extras as global shader values.
+Fog is Unity's distance fog (linear by default, set from `EnvironmentProfile`) plus an optional ground fog layer. Both PSX shaders share `Rendering/Shaders/PSXFog.hlsl`. The distance part still comes from the per-vertex fog factor and is mixed last, so far away everything fades to the fog color; with the layer off the result is identical to the old fog. `EnvironmentApplier` publishes the layer's settings as global shader values.
+
+The ground layer is computed per pixel from the world-space height: full thickness at `heightFogBase`, smoothly gone `1/heightFogFalloff` metres above it. Walls, treetops, characters' upper bodies and the sky stay clear; only the floor and feet get the mist. It has its own color, thickens with view distance (light close by, heavy far away) and is the only part modulated by the noise.
 
 | Profile field | Global | Default | Effect |
 |---|---|---|---|
-| `heightFogDensity` | `_HexFogHeightDensity` | 0 (off) | Extra fog thickness at and below the base height, integrated over the view distance. |
+| `heightFogDensity` | `_HexFogHeightDensity` | 0 (off) | Ground layer thickness per metre of view distance. |
+| `heightFogColor` | `_HexFogHeightColor` | (0.6, 0.65, 0.72) | Color of the ground layer (independent from `fogColor`). |
 | `heightFogBase` | `_HexFogHeightBase` | 0 | World height (y) with full thickness. |
-| `heightFogFalloff` | `_HexFogHeightFalloff` | 0.5 | Thinning per metre above the base (exponential). Higher = a thinner layer. |
+| `heightFogFalloff` | `_HexFogHeightFalloff` | 0.5 | The layer is gone 1/falloff metres above the base (0.5 = 2 m). Higher = a thinner layer. |
 | `noiseScale` | `_HexFogNoiseScale` | 0.1 | Noise frequency in 1/m (0.1 = banks about 10 m wide). |
-| `noiseStrength` | `_HexFogNoiseStrength` | 0 (off) | 0 = uniform fog, 1 = banks can clear completely. |
+| `noiseStrength` | `_HexFogNoiseStrength` | 0 (off) | 0 = uniform layer, 1 = banks can clear completely. |
 | `windVelocity` | `_HexFogWind` | (0.3, 0, 0.1) | Drift of the banks in m/s. |
 
 The noise is two octaves of procedural 3D value noise in world space (no texture), scrolled by the wind over time. Turning fog off in the profile still disables all of it.

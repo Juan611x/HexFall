@@ -1,16 +1,18 @@
 // Shared fog for the PSX shaders: Unity's distance fog (kept per vertex, PS1-style) plus a per-pixel
-// height fog and drifting noise banks that give the fog volume. The _HexFog* globals are published by
-// EnvironmentApplier from the EnvironmentProfile. With height density 0 and noise strength 0 the result
-// equals MixFog, so scenes that do not use the extra fog look exactly as before.
+// ground fog layer with its own color. The layer hugs the floor (world-space height) and drifting noise
+// banks modulate only it, so walls, trees and the sky above stay clear. The _HexFog* globals are
+// published by EnvironmentApplier from the EnvironmentProfile. With height density 0 the result equals
+// MixFog, so scenes that do not use the layer look exactly as before.
 #ifndef HEXFALL_PSX_FOG_INCLUDED
 #define HEXFALL_PSX_FOG_INCLUDED
 
-float _HexFogHeightDensity;   // extra thickness at/below the base height; 0 = off
+float _HexFogHeightDensity;   // ground fog thickness per metre of view distance; 0 = off
 float _HexFogHeightBase;      // world height with full thickness
-float _HexFogHeightFalloff;   // thinning per metre above the base
+float _HexFogHeightFalloff;   // layer is gone 1/falloff metres above the base
 float _HexFogNoiseScale;      // noise frequency (1/m)
 float _HexFogNoiseStrength;   // 0 = uniform, 1 = banks can clear completely
 float4 _HexFogWind;           // xyz = drift in m/s
+float4 _HexFogHeightColor;    // rgb = ground fog color
 
 float PSXFogHash(float3 p)
 {
@@ -41,26 +43,30 @@ float PSXFogValueNoise(float3 p)
 half3 PSXMixFog(half3 color, float3 positionWS, half vertexFogFactor)
 {
 #if defined(FOG_LINEAR) || defined(FOG_EXP) || defined(FOG_EXP2)
-    // Plain distance fog: identical to MixFog.
-    float fog = 1.0 - ComputeFogIntensity(vertexFogFactor);
-
-    if (_HexFogHeightDensity > 0.0 || _HexFogNoiseStrength > 0.0)
+    if (_HexFogHeightDensity > 0.0)
     {
-        float3 toPixel = positionWS - _WorldSpaceCameraPos;
-        float dist = length(toPixel);
+        // Layer weight by pixel height: 1 at the base, smoothly 0 at 1/falloff metres above it (no hard
+        // edge on walls). Pixels above the layer get no ground fog at all.
+        float up = saturate(max(positionWS.y - _HexFogHeightBase, 0.0) * _HexFogHeightFalloff);
+        float layer = 1.0 - up * up * (3.0 - 2.0 * up);
 
-        // Thicker near the base height, thinning exponentially above it, integrated over the view distance.
-        float height = _HexFogHeightDensity * exp(-max(positionWS.y - _HexFogHeightBase, 0.0) * _HexFogHeightFalloff);
-        float extra = 1.0 - exp(-height * dist);
-        fog = fog + extra * (1.0 - fog);
+        if (layer > 0.0)
+        {
+            // Thicker with view distance: near ground is light, far ground heavy.
+            float dist = length(positionWS - _WorldSpaceCameraPos);
+            float ground = 1.0 - exp(-_HexFogHeightDensity * layer * dist);
 
-        // Two octaves of world-space noise scrolled by the wind; mean ~1 so banks thicken and thin the fog.
-        float3 p = (positionWS - _HexFogWind.xyz * _Time.y) * _HexFogNoiseScale;
-        float n = PSXFogValueNoise(p) * 0.65 + PSXFogValueNoise(p * 2.03 + 17.0) * 0.35;
-        fog = saturate(fog * lerp(1.0, n * 2.0, _HexFogNoiseStrength));
+            // Two octaves of world-space noise scrolled by the wind; mean ~1 so banks thicken and thin the layer.
+            float3 p = (positionWS - _HexFogWind.xyz * _Time.y) * _HexFogNoiseScale;
+            float n = PSXFogValueNoise(p) * 0.65 + PSXFogValueNoise(p * 2.03 + 17.0) * 0.35;
+            ground = saturate(ground * lerp(1.0, n * 2.0, _HexFogNoiseStrength));
+
+            color = lerp(color, _HexFogHeightColor.rgb, half(ground));
+        }
     }
 
-    return lerp(color, unity_FogColor.rgb, half(fog));
+    // Distance fog on top: identical to MixFog, so far away still fades to the fog color.
+    return MixFog(color, vertexFogFactor);
 #else
     return color;
 #endif
