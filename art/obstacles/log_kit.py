@@ -262,12 +262,13 @@ def _preview_material(index, material):
     material.diffuse_color = FALLBACK_COLORS[index]
 
 
-def finish(name, bm, box, tolerance=0.001, rope_allowance=0.0, limits=None):
+def finish(name, bm, box, tolerance=0.001, rope_allowance=0.0, limits=None, extra_materials=()):
     """Writes the mesh object, checks the bounds, exports the FBX, then textures it and saves the .blend.
 
     box: (x, y, z) full size of the model box in Unity axes, origin at the bottom centre.
     limits: optional ((x, y, z) min, (x, y, z) max) in Unity axes, replacing the box check for models
     whose origin is not at the bottom centre.
+    extra_materials: optional names appended after the four wood materials (indices 4, 5, ...).
     """
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new(name)
@@ -280,6 +281,8 @@ def finish(name, bm, box, tolerance=0.001, rope_allowance=0.0, limits=None):
         material.use_nodes = True
         material.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = FALLBACK_COLORS[materials.index(material)]
         mesh.materials.append(material)
+    for extra in extra_materials:
+        mesh.materials.append(bpy.data.materials.new(extra))
 
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
