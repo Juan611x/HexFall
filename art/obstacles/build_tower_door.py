@@ -1,7 +1,7 @@
 """Builds SM_TowerDoor: the storehouse door (dark planks, arched stone voussoir frame) as a shallow reusable panel.
 
 Local frame (Unity axes): origin at the foot of the door on the wall face, +x points out of the wall, y up, z along
-the wall. The wall face is the plane x = 0; the frame stands 0.15 m proud of it and sinks 0.05 m into it, the
+the wall. The wall face is the plane x = 0; the frame stands 0.18 m proud of it and sinks 0.05 m into it, the
 planks sit between. Rotate the prefab about y to put it on another face: yaw 0 faces +x, 270 faces +z, 90 faces -z,
 180 faces -x. 2.95 m clear height under the arch, 1.3 m clear width, 1.8 m with the frame.
 
@@ -22,14 +22,14 @@ import log_kit as kit  # noqa: E402
 DOOR, RECESS = 4, 5
 EXTRA_MATERIALS = ("M_Obstacle_Planks_Dark", "M_CastleStone_Recess")
 SEED = 6021
-LIMITS = ((-0.06, 0.0, -0.93), (0.16, 3.22, 0.93))
+LIMITS = ((-0.06, 0.0, -0.93), (0.19, 3.22, 0.93))
 
 DOOR_HALF = 0.65
 SPRING = 2.3
 FRAME_WIDTH = 0.25
-FRAME_FRONT, FRAME_BACK = 0.15, -0.05
+FRAME_FRONT, FRAME_BACK = 0.18, -0.05
 VOUSSOIRS = 9
-DOOR_X = (0.01, 0.08)
+DOOR_X = (0.04, 0.11)           # clear of the wall plane (x = 0) to avoid z-fighting
 DOOR_PLANKS = 5
 
 

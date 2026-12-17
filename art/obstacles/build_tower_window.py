@@ -1,4 +1,4 @@
-"""Builds SM_TowerWindow: a tall arched window in a stone frame (1.3 x 2.2 m, 0.2 m deep) whose pane glows candle orange.
+"""Builds SM_TowerWindow: a tall arched window in a stone frame (1.3 x 2.2 m, 0.25 m deep) whose pane glows candle orange.
 
 Same local frame as SM_TowerDoor: origin at the bottom centre of the window on the wall face, +x out of the wall,
 y up, z along the wall; the face is the plane x = 0. Frame and sill (M_CastleStone_Recess) around a 0.9 m wide opening
@@ -22,13 +22,13 @@ import build_tower_door as door  # noqa: E402
 GLOW = 6
 EXTRA_MATERIALS = ("M_Obstacle_Planks_Dark", "M_CastleStone_Recess", "M_TowerWindow_Glow")
 SEED = 7342
-LIMITS = ((-0.06, 0.0, -0.66), (0.18, 2.21, 0.66))
+LIMITS = ((-0.06, 0.0, -0.66), (0.21, 2.21, 0.66))
 HALF = 0.45                     # half the clear opening; also the arch radius
 SPRING = 1.55                   # arch springing line
 FRAME = 0.2
 SILL_TOP = 0.12
-BACK, FRONT, SILL_FRONT = -0.05, 0.10, 0.17
-PANE_X = (0.0, 0.03)
+BACK, FRONT, SILL_FRONT = -0.05, 0.14, 0.20
+PANE_X = (0.04, 0.07)            # clear of the wall plane (x = 0) to avoid z-fighting
 VOUSSOIRS = 7
 
 
