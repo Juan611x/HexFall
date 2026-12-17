@@ -141,6 +141,27 @@ namespace HexFall.UI.Tests
             });
         }
 
+        // The flight collides as a smooth ramp through the step nosings (rise 0.25 / run 0.35, first nosing at z -0.39),
+        // so a body walking down it follows the slope instead of bouncing off every step.
+        [Test]
+        public void TheStairFlightCollidesAsARampThroughTheStepNosings()
+        {
+            WithScene(scene =>
+            {
+                var flight = Find(scene, "Stairs_ToCourtyard").GetComponent<Collider>();
+                var slopeLimit = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefab).GetComponentInChildren<CharacterController>(true).slopeLimit;
+                for (var k = 0; k < 24; k++)
+                {
+                    var z = -0.39f + 0.35f * k + 0.001f;
+                    var nosing = 0.25f * (k + 1);
+                    var ray = new Ray(new Vector3(-13.5f, 12f, z), Vector3.down);
+                    Assert.IsTrue(flight.Raycast(ray, out var hit, 20f), $"No ramp under nosing {k}.");
+                    Assert.AreEqual(nosing, hit.point.y, 0.02f, $"Ramp misses nosing {k}.");
+                    Assert.LessOrEqual(Vector3.Angle(hit.normal, Vector3.up), slopeLimit, $"Ramp at nosing {k} is not walkable.");
+                }
+            });
+        }
+
         // The hidden stair colliders carry a plank material so the resolver reads their steps as wood.
         [TestCase("Stairs_ToCourtyard")]
         [TestCase("Stairs_Landing")]
