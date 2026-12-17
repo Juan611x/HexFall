@@ -1,8 +1,9 @@
-"""Builds SM_TowerDoor: the storehouse door (dark planks, arched stone voussoir frame) as a shallow reusable panel.
+"""Builds SM_TowerDoor: the storehouse door (dark planks, arched stone voussoir frame) set in a deep stone reveal.
 
 Local frame (Unity axes): origin at the foot of the door on the wall face, +x points out of the wall, y up, z along
-the wall. The wall face is the plane x = 0; the frame stands 0.18 m proud of it and sinks 0.05 m into it, the
-planks sit between. Rotate the prefab about y to put it on another face: yaw 0 faces +x, 270 faces +z, 90 faces -z,
+the wall. The wall face is the plane x = 0; the frame stands 0.35 m proud of it and sinks 0.05 m into it, the
+planks sit back at x 0.22..0.29 inside the reveal (nothing visible within 0.2 m of the wall plane: PSX vertex snapping
+shifts the big wall triangles by decimetres at a distance and would flicker). A threshold stone reaches x 0.40. Rotate the prefab about y to put it on another face: yaw 0 faces +x, 270 faces +z, 90 faces -z,
 180 faces -x. 2.95 m clear height under the arch, 1.3 m clear width, 1.8 m with the frame.
 
     blender -b --factory-startup --python art/obstacles/build_tower_door.py
@@ -22,14 +23,16 @@ import log_kit as kit  # noqa: E402
 DOOR, RECESS = 4, 5
 EXTRA_MATERIALS = ("M_Obstacle_Planks_Dark", "M_CastleStone_Recess")
 SEED = 6021
-LIMITS = ((-0.06, 0.0, -0.93), (0.19, 3.22, 0.93))
+LIMITS = ((-0.06, 0.0, -0.93), (0.41, 3.22, 0.93))
 
 DOOR_HALF = 0.65
 SPRING = 2.3
 FRAME_WIDTH = 0.25
-FRAME_FRONT, FRAME_BACK = 0.18, -0.05
+FRAME_FRONT, FRAME_BACK = 0.35, -0.05
+THRESHOLD = (0.05, 0.40)        # threshold stone: height, front
 VOUSSOIRS = 9
-DOOR_X = (0.04, 0.11)           # clear of the wall plane (x = 0) to avoid z-fighting
+DOOR_X = (0.22, 0.29)           # planks set back inside a deep reveal, 0.22 m off the wall plane: the PSX vertex snapping
+                                # shifts the huge wall triangles by decimetres at a distance, so nothing may sit near x = 0
 DOOR_PLANKS = 5
 
 
@@ -71,6 +74,7 @@ def add_prism(bm, poly, x0, x1, material=RECESS):
 
 def build_frame(bm):
     outer = DOOR_HALF + FRAME_WIDTH
+    add_prism(bm, [(-outer, 0.0), (outer, 0.0), (outer, THRESHOLD[0]), (-outer, THRESHOLD[0])], FRAME_BACK, THRESHOLD[1])
     for sign in (-1, 1):
         z0, z1 = sorted((sign * DOOR_HALF, sign * outer))
         add_prism(bm, [(z0, 0.0), (z1, 0.0), (z1, SPRING), (z0, SPRING)], FRAME_BACK, FRAME_FRONT)
