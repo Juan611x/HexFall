@@ -25,6 +25,7 @@ namespace HexFall.Player.Locomotion
         private LedgeProbe _ledgeProbe;
         private float _feetOffset;
         private float _height;
+        private readonly RaycastHit[] _snapHits = new RaycastHit[8];
 
         // Raised after the body was placed discontinuously (rune circle, spawn placement) with its new pose,
         // so a network layer can teleport the synced transform instead of interpolating across the jump.
@@ -128,8 +129,62 @@ namespace HexFall.Player.Locomotion
             ApplyCapsule(deltaTime);
 
             if (Machine.Current == LocomotionStateId.Climb) FollowClimbPath();
-            else _controller.Move(Machine.Context.Velocity * deltaTime);
+            else
+            {
+                var wasGrounded = IsGrounded;
+                _controller.Move(Machine.Context.Velocity * deltaTime);
+                SnapToGround(wasGrounded);
+            }
             transform.rotation = Quaternion.Euler(0f, Machine.Context.FacingYaw, 0f);
+        }
+
+        // Stairs and steep descents are steeper than the grounded stick speed follows, so the move leaves
+        // the surface; probe down and pull the body back on (see GroundSnap for the rules). The tick then
+        // counts as grounded, so the descent never turns into a Fall.
+        private void SnapToGround(bool wasGroundedAtStart)
+        {
+            var ctx = Machine.Context;
+            var grounded = _controller.isGrounded;
+            // Only cast when the rules could allow a snap: skips the cast on flat ground and in the air.
+            if (settings.groundSnapDistance <= 0f
+                || !GroundSnap.IsCandidate(Machine.Current, wasGroundedAtStart, grounded, ctx.Velocity.y)) return;
+
+            var drop = GroundSnap.Distance(Machine.Current, wasGroundedAtStart, grounded, ctx.Velocity.y,
+                ProbeGroundBelow(settings.groundSnapDistance), settings.groundSnapDistance, _controller.slopeLimit);
+            if (drop <= 0f) return;
+
+            _controller.Move(Vector3.down * drop);
+            Machine.MarkGrounded();
+            IsGrounded = true;
+        }
+
+        // Casts the controller's lower sphere straight down, ignoring the body's own colliders; the distance
+        // is the gap from the feet to the ground, the slope the angle of the surface found.
+        private GroundSnapProbe ProbeGroundBelow(float maxDistance)
+        {
+            const float inset = 0.02f;
+            var radius = _controller.radius;
+            var center = transform.TransformPoint(_controller.center);
+            var lower = center + Vector3.down * (_controller.height * 0.5f - radius);
+            var count = Physics.SphereCastNonAlloc(lower, radius - inset, Vector3.down, _snapHits,
+                maxDistance + inset + 0.05f, groundLayers, QueryTriggerInteraction.Ignore);
+
+            var best = -1;
+            for (var i = 0; i < count; i++)
+            {
+                if (_snapHits[i].collider.transform.IsChildOf(transform)) continue;
+                if (_snapHits[i].distance <= 0f) continue; // started inside it: not ground below
+                if (best < 0 || _snapHits[i].distance < _snapHits[best].distance) best = i;
+            }
+            if (best < 0) return GroundSnapProbe.None;
+
+            var hit = _snapHits[best];
+            // The sphere's contact normal on an edge (a stair nosing) leans; the face under the point is the walkable surface.
+            var normal = hit.normal;
+            if (Physics.Raycast(hit.point + Vector3.up * 0.1f, Vector3.down, out var face, 0.3f, groundLayers, QueryTriggerInteraction.Ignore)
+                && !face.collider.transform.IsChildOf(transform))
+                normal = face.normal;
+            return new GroundSnapProbe(hit.distance + inset, Vector3.Angle(normal, Vector3.up));
         }
 
         // The ledge only matters when a jump press could start a climb (see ClimbEntry.ShouldProbe).

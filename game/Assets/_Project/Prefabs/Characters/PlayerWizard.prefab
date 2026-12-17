@@ -31822,6 +31822,7 @@ MonoBehaviour:
     gravity: -15
     terminalVelocity: -53
     groundedStickSpeed: -2
+    groundSnapDistance: 0.45
     coyoteSeconds: 0.12
     jumpBufferSeconds: 0.1
     jumpCooldownSeconds: 0.2

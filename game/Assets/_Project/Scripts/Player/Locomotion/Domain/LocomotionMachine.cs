@@ -48,6 +48,10 @@ namespace HexFall.Player.Locomotion
             StateChanged?.Invoke(from, next);
         }
 
+        // The body was pulled onto the ground after the move (see GroundSnap): the tick counts as grounded,
+        // so a descent that snaps every frame never ages into the coyote limit and a Fall.
+        public void MarkGrounded() => Context.TimeSinceGrounded = 0f;
+
         // Throws the body upward: enters Jump with the given vertical speed instead of the jump-height
         // speed, keeping the planar velocity. Works from any state but Climb; returns false when ignored.
         public bool Launch(float verticalSpeed)
