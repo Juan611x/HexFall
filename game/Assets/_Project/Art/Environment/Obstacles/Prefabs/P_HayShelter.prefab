@@ -51,10 +51,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.1
-  m_Height: 2.5
+  m_Radius: 0.14
+  m_Height: 4.76
   m_Direction: 1
-  m_Center: {x: 0, y: 1.25, z: 0}
+  m_Center: {x: 0, y: 2.3800008, z: 0}
 --- !u!1 &6685839848277164092
 GameObject:
   m_ObjectHideFlags: 0
@@ -106,10 +106,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.1
-  m_Height: 2.5
+  m_Radius: 0.14
+  m_Height: 4.76
   m_Direction: 1
-  m_Center: {x: 0, y: 1.25, z: 0}
+  m_Center: {x: 0, y: 2.3800008, z: 0}
 --- !u!1001 &8964287699289898299
 PrefabInstance:
   m_ObjectHideFlags: 0

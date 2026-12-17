@@ -1,4 +1,4 @@
-"""Builds SM_HayShelter: a lean-to shelter for the tutorial courtyard's south-east corner (3.2 x 3.3 x 2.4 m).
+"""Builds SM_HayShelter: a lean-to shelter for the tutorial courtyard's south-east corner (3.2 x 5.6 x 2.4 m).
 
 Local frame (Unity axes): origin at the bottom centre of the footprint, +x east, +z north (open front),
 y up. The back (z = -1.2) leans on the south wall and the east side (x = +1.6) touches the east wall,
@@ -22,23 +22,23 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import log_kit as kit  # noqa: E402
 
-BOX = (3.2, 3.3, 2.4)
+BOX = (3.2, 5.6, 2.4)
 HALF_X = BOX[0] / 2
 BACK_Z = -BOX[2] / 2
 POST_X = 1.4
 POST_Z = 0.95
-POST_RADIUS = 0.1
-POST_TOP = 2.46
-BEAM_Y = 2.45
-BEAM_RADIUS = 0.08
+POST_RADIUS = 0.13
+POST_TOP = 4.76
+BEAM_Y = 4.75
+BEAM_RADIUS = 0.1
 BEAM_HALF = POST_X + 0.15
-BRACE_RADIUS = 0.05
-BRACE_TOP = 2.38
-BRACE_BOTTOM = 1.62
-LEDGER_Y = 2.90
+BRACE_RADIUS = 0.06
+BRACE_TOP = 4.66
+BRACE_BOTTOM = 3.55
+LEDGER_Y = 5.20     # user (2026-12-17): the back of the roof reaches just under the wall walk (~5.5 m)
 LEDGER_Z = -1.12
-LEDGER_RADIUS = 0.08
-RAFTER_RADIUS = 0.05
+LEDGER_RADIUS = 0.1
+RAFTER_RADIUS = 0.06
 RAFTER_X = (-1.35, -0.675, 0.0, 0.675, 1.35)
 FRONT_OVERHANG = 0.25
 PLANKS = 7
