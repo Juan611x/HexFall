@@ -15,18 +15,18 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.1, g: 0.12, b: 0.17, a: 1}
+  m_FogColor: {r: 0.3, g: 0.34, b: 0.4, a: 1}
   m_FogMode: 1
   m_FogDensity: 0.035
-  m_LinearFogStart: 8
-  m_LinearFogEnd: 45
-  m_AmbientSkyColor: {r: 0.1, g: 0.12, b: 0.2, a: 1}
-  m_AmbientEquatorColor: {r: 0.06, g: 0.07, b: 0.12, a: 1}
-  m_AmbientGroundColor: {r: 0.025, g: 0.025, b: 0.04, a: 1}
+  m_LinearFogStart: 2.5
+  m_LinearFogEnd: 22
+  m_AmbientSkyColor: {r: 0.16, g: 0.19, b: 0.27, a: 1}
+  m_AmbientEquatorColor: {r: 0.1, g: 0.12, b: 0.19, a: 1}
+  m_AmbientGroundColor: {r: 0.04, g: 0.045, b: 0.07, a: 1}
   m_AmbientIntensity: 1
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 2100000, guid: 54dcb3389a4ac554bba3199ba4f2b875, type: 2}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 4ef090f2ff3e97e4392099bbfe77d7ce, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -153172,9 +153172,33 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 7591678271510408335, guid: 22abc2c7b4822ad41b3351980baaf990, type: 3}
+      propertyPath: profile
+      value: 
+      objectReference: {fileID: 11400000, guid: 0daab4f171993f041bd3f73f5756860f, type: 2}
     - target: {fileID: 8112432058916857697, guid: 22abc2c7b4822ad41b3351980baaf990, type: 3}
       propertyPath: m_Name
       value: Environment_Night
+      objectReference: {fileID: 0}
+    - target: {fileID: 8231032027325838394, guid: 22abc2c7b4822ad41b3351980baaf990, type: 3}
+      propertyPath: InitialModule.startColor.maxColor.a
+      value: 0.12
+      objectReference: {fileID: 0}
+    - target: {fileID: 8231032027325838394, guid: 22abc2c7b4822ad41b3351980baaf990, type: 3}
+      propertyPath: InitialModule.startColor.maxColor.b
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 8231032027325838394, guid: 22abc2c7b4822ad41b3351980baaf990, type: 3}
+      propertyPath: InitialModule.startColor.maxColor.g
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 8231032027325838394, guid: 22abc2c7b4822ad41b3351980baaf990, type: 3}
+      propertyPath: InitialModule.startColor.maxColor.r
+      value: 0.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 8231032027325838394, guid: 22abc2c7b4822ad41b3351980baaf990, type: 3}
+      propertyPath: InitialModule.startColor.minMaxState
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
