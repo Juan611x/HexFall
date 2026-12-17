@@ -123,11 +123,13 @@ def add_slab(bm, lo, hi, rng, segments, wobble, face_materials, clamp_x=None):
                 y = min(max(y, lo[1] - wobble), hi[1])
                 if clamp_x is not None:
                     x = min(max(x, clamp_x[0]), clamp_x[1])
-                ring[(sx, sy)] = ((x, y, z), ((lo[0], hi[0])[sx], (lo[1], hi[1])[sy], z))
+                # Shared vertex per ring corner: the slab is one closed shell, so recalc_face_normals can
+                # tell outside from inside (isolated faces got random orientations).
+                ring[(sx, sy)] = ((x, y, z), ((lo[0], hi[0])[sx], (lo[1], hi[1])[sy], z), bm.verts.new(to_blender(x, y, z)))
         rings.append(ring)
 
     def emit(name, keys):
-        verts = [bm.verts.new(to_blender(*key[0])) for key in keys]
+        verts = [key[2] for key in keys]
         face = bm.faces.new(verts)
         material = face_materials.get(name, PLANKS)
         face.material_index = material
@@ -153,53 +155,6 @@ def add_slab(bm, lo, hi, rng, segments, wobble, face_materials, clamp_x=None):
     first, last = rings[0], rings[-1]
     emit("-z", (first[(0, 0)], first[(0, 1)], first[(1, 1)], first[(1, 0)]))
     emit("+z", (last[(0, 0)], last[(1, 0)], last[(1, 1)], last[(0, 1)]))
-
-
-def add_box(bm, lo, hi, rng, jitter, face_materials, clamp_x=None):
-    """Rough-hewn box (flat faces, own vertices per face) between two Unity-space corners.
-
-    face_materials: dict with keys '+x', '-x', '+y', '-y', '+z', '-z' (defaults to PLANKS).
-    The plank grain runs along z: v follows z on the top, bottom and sides.
-    """
-    corners = {}
-    for sx in (0, 1):
-        for sy in (0, 1):
-            for sz in (0, 1):
-                x = (lo[0], hi[0])[sx]
-                y = (lo[1], hi[1])[sy]
-                z = (lo[2], hi[2])[sz]
-                jx, jy, jz = (rng.uniform(-jitter, jitter) for _ in range(3))
-                px = x + jx
-                if clamp_x is not None:
-                    px = min(max(px, clamp_x[0]), clamp_x[1])
-                corners[(sx, sy, sz)] = ((px, y + jy * 0.5, z + jz), (x, y, z))
-
-    faces = {
-        "-x": ((0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0)),
-        "+x": ((1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)),
-        "-y": ((0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)),
-        "+y": ((0, 1, 0), (0, 1, 1), (1, 1, 1), (1, 1, 0)),
-        "-z": ((0, 0, 0), (0, 1, 0), (1, 1, 0), (1, 0, 0)),
-        "+z": ((0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)),
-    }
-    for name, keys in faces.items():
-        verts = [bm.verts.new(to_blender(*corners[k][0])) for k in keys]
-        face = bm.faces.new(verts)
-        material = face_materials.get(name, PLANKS)
-        face.material_index = material
-        face.smooth = False
-        uvs = []
-        for k in keys:
-            x, y, z = corners[k][1]
-            if name in ("+y", "-y"):
-                u, v = x, z
-            elif name in ("+x", "-x"):
-                u, v = y, z
-            else:
-                u, v = x, y
-            scale = BARK_TILE_CIRCUMFERENCE if material == BARK else PLANK_TILE
-            uvs.append((u / scale, v / (BARK_TILE_LENGTH if material == BARK else PLANK_TILE)))
-        _set_uvs(bm, face, uvs)
 
 
 def add_rope_loop(bm, points, radius, sides=7):
