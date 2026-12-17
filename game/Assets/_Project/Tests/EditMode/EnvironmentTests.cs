@@ -209,8 +209,10 @@ namespace HexFall.UI.Tests
             _profile.noiseStrength = 0.7f;
             _profile.windVelocity = new Vector3(0.4f, 0f, -0.2f);
             _profile.heightFogColor = new Color(0.5f, 0.6f, 0.7f);
+            _profile.heightFogMaxOpacity = 0.65f;
             EnvironmentApplier.Apply(_profile, Moon);
 
+            Assert.AreEqual(0.65f, Shader.GetGlobalFloat("_HexFogHeightMaxOpacity"), 0.0001f);
             Assert.AreEqual(0.6f, Shader.GetGlobalFloat("_HexFogHeightDensity"), 0.0001f);
             Assert.AreEqual(1.5f, Shader.GetGlobalFloat("_HexFogHeightBase"), 0.0001f);
             Assert.AreEqual(0.8f, Shader.GetGlobalFloat("_HexFogHeightFalloff"), 0.0001f);
@@ -225,6 +227,7 @@ namespace HexFall.UI.Tests
         {
             Assert.AreEqual(0f, _profile.heightFogDensity);
             Assert.AreEqual(0f, _profile.noiseStrength);
+            Assert.AreEqual(1f, _profile.heightFogMaxOpacity);
             EnvironmentApplier.Apply(_profile, Moon);
             Assert.AreEqual(0f, Shader.GetGlobalFloat("_HexFogHeightDensity"));
             Assert.AreEqual(0f, Shader.GetGlobalFloat("_HexFogNoiseStrength"));

@@ -15,6 +15,7 @@ namespace HexFall.World
         private static readonly int HeightDensity = Shader.PropertyToID("_HexFogHeightDensity");
         private static readonly int HeightBase = Shader.PropertyToID("_HexFogHeightBase");
         private static readonly int HeightFalloff = Shader.PropertyToID("_HexFogHeightFalloff");
+        private static readonly int HeightMaxOpacity = Shader.PropertyToID("_HexFogHeightMaxOpacity");
         private static readonly int NoiseScale = Shader.PropertyToID("_HexFogNoiseScale");
         private static readonly int NoiseStrength = Shader.PropertyToID("_HexFogNoiseStrength");
         private static readonly int Wind = Shader.PropertyToID("_HexFogWind");
@@ -52,6 +53,7 @@ namespace HexFall.World
             Shader.SetGlobalFloat(HeightDensity, profile.heightFogDensity);
             Shader.SetGlobalFloat(HeightBase, profile.heightFogBase);
             Shader.SetGlobalFloat(HeightFalloff, profile.heightFogFalloff);
+            Shader.SetGlobalFloat(HeightMaxOpacity, profile.heightFogMaxOpacity);
             Shader.SetGlobalFloat(NoiseScale, profile.noiseScale);
             Shader.SetGlobalFloat(NoiseStrength, profile.noiseStrength);
             Shader.SetGlobalVector(Wind, profile.windVelocity);

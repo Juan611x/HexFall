@@ -32,14 +32,15 @@ Requirement: the Terrain must have **Draw Instanced off** (Terrain settings, Bas
 
 Fog is Unity's distance fog (linear by default, set from `EnvironmentProfile`) plus an optional ground fog layer. Both PSX shaders share `Rendering/Shaders/PSXFog.hlsl`. The distance part still comes from the per-vertex fog factor and is mixed last, so far away everything fades to the fog color; with the layer off the result is identical to the old fog. `EnvironmentApplier` publishes the layer's settings as global shader values.
 
-The ground layer is computed per pixel from the world-space height: full thickness at `heightFogBase`, smoothly gone `1/heightFogFalloff` metres above it. Walls, treetops, characters' upper bodies and the sky stay clear; only the floor and feet get the mist. It has its own color, thickens with view distance (light close by, heavy far away) and is the only part modulated by the noise.
+The ground layer is exponential height fog computed per pixel: density is `heightFogDensity` at `heightFogBase` and halves every `0.69/heightFogFalloff` metres above it, with no cutoff, so it fades out smoothly instead of ending on a line. The shader integrates the density along the camera-to-pixel ray, so the fog depends on the pixel's world height and follows hills. It has its own color, thickens with view distance, is capped by `heightFogMaxOpacity`, and is the only part modulated by the noise.
 
 | Profile field | Global | Default | Effect |
 |---|---|---|---|
 | `heightFogDensity` | `_HexFogHeightDensity` | 0 (off) | Ground layer thickness per metre of view distance. |
 | `heightFogColor` | `_HexFogHeightColor` | (0.6, 0.65, 0.72) | Color of the ground layer (independent from `fogColor`). |
 | `heightFogBase` | `_HexFogHeightBase` | 0 | World height (y) with full thickness. |
-| `heightFogFalloff` | `_HexFogHeightFalloff` | 0.5 | The layer is gone 1/falloff metres above the base (0.5 = 2 m). Higher = a thinner layer. |
+| `heightFogFalloff` | `_HexFogHeightFalloff` | 0.5 | Exponential rate per metre: density halves every 0.69/falloff m (0.5 = 1.4 m). Higher = a thinner, lower layer. |
+| `heightFogMaxOpacity` | `_HexFogHeightMaxOpacity` | 1 (no cap) | Most the layer can cover a pixel (0..1). |
 | `noiseScale` | `_HexFogNoiseScale` | 0.1 | Noise frequency in 1/m (0.1 = banks about 10 m wide). |
 | `noiseStrength` | `_HexFogNoiseStrength` | 0 (off) | 0 = uniform layer, 1 = banks can clear completely. |
 | `windVelocity` | `_HexFogWind` | (0.3, 0, 0.1) | Drift of the banks in m/s. |

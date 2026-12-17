@@ -44,8 +44,10 @@ namespace HexFall.World
         [Min(0f)] public float heightFogDensity;
         [Tooltip("World height (y) where the height fog is at full thickness.")]
         public float heightFogBase;
-        [Tooltip("Thins the layer above its base: it is gone 1/Falloff metres up. Higher = a thinner layer.")]
+        [Tooltip("Exponential rate per metre: the layer's density halves every 0.69/Falloff metres above the base and never cuts off. Higher = a thinner, lower layer.")]
         [Min(0f)] public float heightFogFalloff = 0.5f;
+        [Tooltip("Most the ground layer can cover a pixel (0..1). Lower it so the floor never turns opaque.")]
+        [Range(0f, 1f)] public float heightFogMaxOpacity = 1f;
         [Tooltip("Size of the drifting banks: noise frequency in 1/metres (0.1 = banks about 10 m wide).")]
         [Min(0f)] public float noiseScale = 0.1f;
         [Tooltip("How much the noise breaks the ground fog into banks. 0 = uniform fog, 1 = banks can clear completely.")]
