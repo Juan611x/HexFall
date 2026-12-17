@@ -1,0 +1,113 @@
+using System.Collections.Generic;
+using System.Linq;
+using HexFall.Player.Locomotion;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace HexFall.UI.Tests
+{
+    // The tutorial's west wall walk: the two climb obstacles must need a climb (above the jump reach, within the climb
+    // reach), and every thin top the player could then grab from the air is covered by an invisible PlayerBlocker guard.
+    public class TutorialObstacleSceneTests
+    {
+        private const string ScenePath = "Assets/_Project/Scenes/Tutorial.unity";
+        private const string PlayerPrefab = "Assets/_Project/Prefabs/Characters/PlayerWizard.prefab";
+        private const float WalkFloor = 6f;
+        private const int PlayerBlockerLayer = 9;
+
+        private static float Setting(string path)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefab);
+            var motor = prefab.GetComponentInChildren<PlayerMotor>(true);
+            var prop = new SerializedObject(motor).FindProperty(path);
+            Assert.IsNotNull(prop, $"{path} not serialized.");
+            return prop.floatValue;
+        }
+
+        private static float StepOffset() => AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefab)
+            .GetComponentInChildren<CharacterController>(true).stepOffset;
+
+        private static void WithScene(System.Action<Scene> check)
+        {
+            var scene = SceneManager.GetSceneByPath(ScenePath);
+            var openedHere = !scene.isLoaded;
+            if (openedHere) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            try { check(scene); }
+            finally { if (openedHere) EditorSceneManager.CloseScene(scene, true); }
+        }
+
+        private static Transform Find(Scene scene, string name)
+        {
+            var found = scene.GetRootGameObjects()
+                .SelectMany(r => r.GetComponentsInChildren<Transform>(true))
+                .FirstOrDefault(t => t.name == name);
+            Assert.IsNotNull(found, $"{name} not found in the tutorial scene.");
+            return found;
+        }
+
+        private static Bounds BoundsOf(Scene scene, string name)
+        {
+            var collider = Find(scene, name).GetComponent<Collider>();
+            Assert.IsNotNull(collider, $"{name} has no collider.");
+            return collider.bounds;
+        }
+
+        private static List<BoxCollider> Guards(Scene scene) =>
+            Find(scene, "Wall_Guards").GetComponentsInChildren<BoxCollider>(true)
+                .Where(c => c.gameObject.layer == PlayerBlockerLayer).ToList();
+
+        [TestCase("Climb_UpBlock")]
+        [TestCase("Climb_OverWall")]
+        public void ClimbObstacleNeedsAClimbAndIsWithinItsReach(string name)
+        {
+            WithScene(scene =>
+            {
+                var rise = BoundsOf(scene, name).max.y - WalkFloor;
+                Assert.Greater(rise, Setting("settings.jumpHeight") + StepOffset(), "Jumpable.");
+                Assert.LessOrEqual(rise, Setting("settings.climb.climbMaxHeight"), "Beyond the climb reach.");
+            });
+        }
+
+        // The player can stand on a 0.5 m deep top from the air at jump peak + climb reach; a guard must rise past that.
+        [TestCase("Parapet_South_Outer", true)]
+        [TestCase("Parapet_West_Outer", false)]
+        [TestCase("Route_Barrier", false)]
+        public void ThinTopsOnTheWalkAreGuardedAboveTheAirGrabReach(string name, bool alongX)
+        {
+            WithScene(scene =>
+            {
+                var top = BoundsOf(scene, name);
+                var reach = WalkFloor + Setting("settings.jumpHeight") + Setting("settings.climb.climbMaxHeight");
+                var guards = Guards(scene);
+                var length = alongX ? top.size.x : top.size.z;
+                var start = alongX ? top.min.x : top.min.z;
+                for (var d = 0.01f; d < length + 0.005f; d += 0.5f)
+                {
+                    var along = start + Mathf.Min(d, length - 0.01f);
+                    var point = alongX ? new Vector3(along, top.max.y, top.center.z) : new Vector3(top.center.x, top.max.y, along);
+                    Assert.IsTrue(guards.Any(g => Covers(g.bounds, point, reach)),
+                        $"{name} is not guarded up to y {reach} at {point}.");
+                }
+            });
+        }
+
+        private static bool Covers(Bounds guard, Vector3 pointOnTop, float reach) =>
+            guard.min.x <= pointOnTop.x && pointOnTop.x <= guard.max.x
+            && guard.min.z <= pointOnTop.z && pointOnTop.z <= guard.max.z
+            && guard.min.y <= pointOnTop.y + 0.001f && guard.max.y >= reach;
+
+        [Test]
+        public void GuardsDoNotIntrudeIntoTheWalkLane()
+        {
+            WithScene(scene =>
+            {
+                var lane = new Bounds(new Vector3(-17f, (WalkFloor + 8.6f) / 2f, 0f), new Vector3(2.98f, 8.6f - WalkFloor - 0.02f, 38f));
+                foreach (var g in Guards(scene))
+                    Assert.IsFalse(g.bounds.Intersects(lane), $"{g.name} intrudes into the wall-walk lane.");
+            });
+        }
+    }
+}
