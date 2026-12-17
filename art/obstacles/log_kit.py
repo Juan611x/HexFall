@@ -262,10 +262,12 @@ def _preview_material(index, material):
     material.diffuse_color = FALLBACK_COLORS[index]
 
 
-def finish(name, bm, box, tolerance=0.001, rope_allowance=0.0):
+def finish(name, bm, box, tolerance=0.001, rope_allowance=0.0, limits=None):
     """Writes the mesh object, checks the bounds, exports the FBX, then textures it and saves the .blend.
 
     box: (x, y, z) full size of the model box in Unity axes, origin at the bottom centre.
+    limits: optional ((x, y, z) min, (x, y, z) max) in Unity axes, replacing the box check for models
+    whose origin is not at the bottom centre.
     """
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new(name)
@@ -288,9 +290,13 @@ def finish(name, bm, box, tolerance=0.001, rope_allowance=0.0):
     lo = (min(xs), min(ys), min(zs))
     hi = (max(xs), max(ys), max(zs))
     limit = (box[0] / 2, box[1], box[2] / 2)
-    ok = (lo[0] >= -limit[0] - tolerance - rope_allowance and hi[0] <= limit[0] + tolerance + rope_allowance
-          and lo[1] >= -tolerance - rope_allowance and hi[1] <= limit[1] + tolerance + rope_allowance
-          and lo[2] >= -limit[2] - tolerance - rope_allowance and hi[2] <= limit[2] + tolerance + rope_allowance)
+    if limits is not None:
+        ok = (all(lo[i] >= limits[0][i] - tolerance for i in range(3))
+              and all(hi[i] <= limits[1][i] + tolerance for i in range(3)))
+    else:
+        ok = (lo[0] >= -limit[0] - tolerance - rope_allowance and hi[0] <= limit[0] + tolerance + rope_allowance
+              and lo[1] >= -tolerance - rope_allowance and hi[1] <= limit[1] + tolerance + rope_allowance
+              and lo[2] >= -limit[2] - tolerance - rope_allowance and hi[2] <= limit[2] + tolerance + rope_allowance)
     print("BOUNDS %s min=(%.3f, %.3f, %.3f) max=(%.3f, %.3f, %.3f) box=%s" % (name, *lo, *hi, box))
     if not ok:
         print("BOUNDS_VIOLATION", name)
