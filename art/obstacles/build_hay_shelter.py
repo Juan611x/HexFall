@@ -1,8 +1,8 @@
-"""Builds SM_HayShelter: a lean-to shelter for the tutorial courtyard's south-east corner (3.2 x 5.6 x 2.4 m).
+"""Builds SM_HayShelter: a lean-to shelter for the tutorial courtyard's south-east corner (3.2 x 5.6 x 3.2 m).
 
 Local frame (Unity axes): origin at the bottom centre of the footprint, +x east, +z north (open front),
-y up. The back (z = -1.2) leans on the south wall and the east side (x = +1.6) touches the east wall,
-so everything stays inside x <= 1.6 and z >= -1.2.
+y up. The back (z = -1.6) leans on the south wall and the east side (x = +1.6) touches the east wall,
+so everything stays inside x <= 1.6 and z >= -1.6.
 
 Two front posts carry a beam with a crossed-brace X under it; thin rafters run from a ledger at the wall
 down over the beam, and rough-hewn planks lie on top, sloped like a lean-to. The lighter wood tint is a
@@ -22,21 +22,21 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import log_kit as kit  # noqa: E402
 
-BOX = (3.2, 5.6, 2.4)
+BOX = (3.2, 5.6, 3.2)   # user (2026-12-17): reaches further into the courtyard
 HALF_X = BOX[0] / 2
 BACK_Z = -BOX[2] / 2
 POST_X = 1.4
-POST_Z = 0.95
+POST_Z = 1.35
 POST_RADIUS = 0.13
-POST_TOP = 4.76
-BEAM_Y = 4.75
+POST_TOP = 4.63
+BEAM_Y = 4.62
 BEAM_RADIUS = 0.1
 BEAM_HALF = POST_X + 0.15
 BRACE_RADIUS = 0.06
-BRACE_TOP = 4.66
-BRACE_BOTTOM = 3.55
+BRACE_TOP = 4.53
+BRACE_BOTTOM = 3.42
 LEDGER_Y = 5.20     # user (2026-12-17): the back of the roof reaches just under the wall walk (~5.5 m)
-LEDGER_Z = -1.12
+LEDGER_Z = -1.52
 LEDGER_RADIUS = 0.1
 RAFTER_RADIUS = 0.06
 RAFTER_X = (-1.35, -0.675, 0.0, 0.675, 1.35)
