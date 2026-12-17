@@ -1,9 +1,9 @@
-"""Builds SM_LogStore: a firewood rack for the south-west corner of the tutorial courtyard (3.6 x 1.6 x 1.5 m).
+"""Builds SM_LogStore: a firewood rack for the south-west corner of the tutorial courtyard (4.1 x 1.6 x 1.5 m).
 
 Seen from the courtyard the rack stands against the south wall (z = -15) with its west end touching the west
 wall (x = -15). A light log frame like the stair scaffold (four posts, rails along both long sides, bottom cross pieces
-at the ends, one X brace across the front, rope lashings) holds a hex-packed stack of dark logs (6 + 5 + 4) whose
-ring ends face the courtyard (+z). Local frame (Unity axes): origin at world (-13.2, 0, -14.35); place the prefab
+at the ends, one X brace across the front, rope lashings) holds a hex-packed stack of dark logs (7 + 6 + 5) whose
+ring ends face the courtyard (+z). Local frame (Unity axes): origin at world (-12.95, 0, -14.35); place the prefab
 there. The model has one box collider on the prefab root.
 
     blender -b --factory-startup --python art/obstacles/build_log_store.py
@@ -19,12 +19,12 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import log_kit as kit  # noqa: E402
 
-OX, OZ = -13.2, -14.35           # world position of the model origin
+OX, OZ = -12.95, -14.35           # world position of the model origin
 SEED = 2929
-LIMITS = ((-1.80, -0.01, -0.65), (1.80, 1.66, 0.85))
+LIMITS = ((-2.05, -0.01, -0.65), (2.05, 1.66, 0.85))
 
 DARK_BARK, DARK_END = 4, 5       # extra material slots: M_Obstacle_Bark_Dark, M_Obstacle_LogEnd_Dark
-POST_X = (-14.88, -11.52)
+POST_X = (-14.88, -11.02)
 POST_Z = (-14.88, -13.68)        # back, front
 POST_R, POST_TOP = 0.07, 1.6
 RAIL_R = 0.05
@@ -32,9 +32,9 @@ RAIL_Y = (0.10, 1.55)
 ROPE_R = 0.02
 
 LOG_R = 0.26
-PITCH = 0.535
+PITCH = 0.525
 LOG_Z0, LOG_Z1 = -14.90, -13.76
-ROWS = ((-14.54, 6, 0.28), (-14.2725, 5, 0.74), (-14.005, 4, 1.19))   # first x, count, y
+ROWS = ((-14.54, 7, 0.28), (-14.2775, 6, 0.74), (-14.015, 5, 1.19))   # first x, count, y
 
 
 def L(x, y, z):
