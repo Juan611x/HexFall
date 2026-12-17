@@ -31838,7 +31838,7 @@ MonoBehaviour:
     slideSteering: 0.25
     climb:
       climbMinHeight: 0.5
-      climbMaxHeight: 1.2
+      climbMaxHeight: 1.6
       standDepth: 0.5
       overMaxThickness: 0.6
       minHeadroom: 1.8

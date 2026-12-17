@@ -12,8 +12,8 @@ namespace HexFall.Player.Locomotion
         [Header("Classification (metres above the feet / along the approach)")]
         // Ledge tops below this are left to the step offset and a normal jump. Inclusive.
         public float climbMinHeight = 0.5f;
-        // Ledge tops above this cannot be climbed yet. Inclusive.
-        public float climbMaxHeight = 1.2f;
+        // Ledge tops above this cannot be climbed yet. Inclusive. Keep it above jumpHeight + the controller step offset so a ledge that needs a climb cannot be jumped onto.
+        public float climbMaxHeight = 1.6f;
         // Top depth needed to stay on top. Inclusive.
         public float standDepth = 0.5f;
         // Tops up to this thick can be climbed over to the far side. Inclusive.

@@ -122,9 +122,9 @@ namespace HexFall.UI.Tests
         [Test]
         public void BeamLowOverAThinWallLeavesTooLittleHeadroomToClimbOver()
         {
-            Block(1f, 0.2f);
-            // Beam from just before the wall to past it, bottom 0.6 m above the top; the landing stays free.
-            Box("Beam", new Vector3(0f, 1.6f + 0.1f, 0.675f), new Vector3(4f, 0.2f, 0.45f));
+            Block(1.1f, 0.2f);
+            // Beam from just before the wall to past it, bottom 0.6 m above the top and above the climb band; the landing stays free.
+            Box("Beam", new Vector3(0f, 1.7f + 0.1f, 0.675f), new Vector3(4f, 0.2f, 0.45f));
 
             var ledge = Measure(Vector3.forward);
 
@@ -250,7 +250,7 @@ namespace HexFall.UI.Tests
         [Test]
         public void SlabWhoseTopIsAboveTheMaximumHasNoLedge()
         {
-            Slab(1.1f, 1.4f, 1.5f);
+            Slab(1.5f, 1.8f, 1.5f);
 
             Assert.IsFalse(Measure(Vector3.forward).HasLedge);
         }
@@ -258,7 +258,7 @@ namespace HexFall.UI.Tests
         [Test]
         public void SlabWhoseFaceIsEntirelyAboveTheClimbableBandHasNoLedge()
         {
-            Slab(1.3f, 1.45f, 1.5f);
+            Slab(1.7f, 1.85f, 1.5f);
 
             Assert.IsFalse(Measure(Vector3.forward).HasLedge);
         }
