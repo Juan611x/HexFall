@@ -112,7 +112,9 @@ Shader "HexFall/PSX Terrain"
             #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX) || USE_CLUSTER_LIGHT_LOOP
                 InputData inputData = (InputData)0;
                 inputData.positionWS = vp.positionWS;
-                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(vp.positionCS);
+                // The Forward+ cluster is looked up by screen position. GetNormalizedScreenSpaceUV expects SV_Position
+                // pixel coordinates (fragment stage); here in the vertex stage use the vertex's own NDC instead.
+                inputData.normalizedScreenSpaceUV = vp.positionNDC.xy / vp.positionNDC.w;
 
                 uint lightCount = GetAdditionalLightsCount();
                 #if USE_CLUSTER_LIGHT_LOOP
