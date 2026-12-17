@@ -32,7 +32,7 @@ Requirement: the Terrain must have **Draw Instanced off** (Terrain settings, Bas
 
 Fog is Unity's distance fog (linear by default, set from `EnvironmentProfile`) plus an optional ground fog layer. Both PSX shaders share `Rendering/Shaders/PSXFog.hlsl`. The distance part still comes from the per-vertex fog factor and is mixed last, so far away everything fades to the fog color; with the layer off the result is identical to the old fog. `EnvironmentApplier` publishes the layer's settings as global shader values.
 
-The ground layer is exponential height fog computed per pixel: density is `heightFogDensity` at `heightFogBase` and halves every `0.69/heightFogFalloff` metres above it, with no cutoff, so it fades out smoothly instead of ending on a line. The shader integrates the density along the camera-to-pixel ray, so the fog depends on the pixel's world height and follows hills. It has its own color, thickens with view distance, is capped by `heightFogMaxOpacity`, and is the only part modulated by the noise.
+The ground layer is exponential height fog computed per pixel: density is `heightFogDensity` at `heightFogBase` and halves every `0.69/heightFogFalloff` metres above it, with no cutoff, so it fades out smoothly instead of ending on a line. The shader raymarches the camera-to-pixel ray through the layer: the ray is clipped to the part under the layer top (where density drops below ~2%, `3.9/heightFogFalloff` m above the base), and 8 fixed steps accumulate density times the noise sampled at each step. Sampling the noise through the volume, not only at the surface, is what makes banks read as 3D with parallax instead of a pattern on the floor. Each pixel offsets its sample positions with interleaved gradient noise (from the screen position) to hide the stepping. The fog depends on world height, so it follows hills. It has its own color, thickens with view distance, is capped by `heightFogMaxOpacity`, and is the only part modulated by the noise. Cost: 8 steps x 2 noise octaves per PSX Lit/Terrain pixel while the layer is on; density 0 skips it.
 
 | Profile field | Global | Default | Effect |
 |---|---|---|---|
@@ -45,7 +45,7 @@ The ground layer is exponential height fog computed per pixel: density is `heigh
 | `noiseStrength` | `_HexFogNoiseStrength` | 0 (off) | 0 = uniform layer, 1 = banks can clear completely. |
 | `windVelocity` | `_HexFogWind` | (0.3, 0, 0.1) | Drift of the banks in m/s. |
 
-The noise is two octaves of procedural 3D value noise in world space (no texture), scrolled by the wind over time. Turning fog off in the profile still disables all of it.
+The noise is two octaves of procedural 3D value noise in world space (no texture), scrolled by the wind over time (a small vertical wind component makes the banks roll). Turning fog off in the profile still disables all of it.
 
 ## PSX Post parameters (`M_PSXPost`)
 

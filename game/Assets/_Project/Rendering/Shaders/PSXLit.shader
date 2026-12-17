@@ -178,7 +178,7 @@ Shader "HexFall/PSX Lit"
                 // A bright band right under the cut line.
                 half dissolveGlow = step(_DissolveY - _DissolveEdge, input.positionWS.y);
                 color = lerp(color, _DissolveColor.rgb, dissolveGlow);
-                color = PSXMixFog(color, input.positionWS, input.fogFactor);
+                color = PSXMixFog(color, input.positionWS, input.fogFactor, input.positionCS.xy);
                 return half4(color, 1);
             }
             ENDHLSL

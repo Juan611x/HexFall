@@ -154,7 +154,7 @@ Shader "HexFall/PSX Terrain"
                 half shadow = MainLightRealtimeShadow(shadowCoord);
 
                 half3 lighting = input.ambientAdd + input.mainDiffuse * shadow;
-                half3 color = PSXMixFog(albedo * lighting, input.positionWS, input.fogFactor);
+                half3 color = PSXMixFog(albedo * lighting, input.positionWS, input.fogFactor, input.positionCS.xy);
                 return half4(color, 1);
             }
             ENDHLSL

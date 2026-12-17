@@ -30,11 +30,11 @@ MonoBehaviour:
   fogStart: 8
   fogEnd: 45
   fogDensity: 0.035
-  heightFogDensity: 0.05
+  heightFogDensity: 0.075
   heightFogBase: 0
-  heightFogFalloff: 0.7
-  noiseScale: 0.25
-  noiseStrength: 0.7
-  windVelocity: {x: 0.5, y: 0, z: 0.2}
+  heightFogFalloff: 0.8
+  noiseScale: 0.2
+  noiseStrength: 1
+  windVelocity: {x: 0.5, y: 0.06, z: 0.2}
   heightFogColor: {r: 0.45, g: 0.5, b: 0.58, a: 1}
   heightFogMaxOpacity: 0.7
