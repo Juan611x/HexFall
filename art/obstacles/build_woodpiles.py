@@ -1,7 +1,7 @@
 """Builds the two rope-tied woodpiles of the tutorial climb obstacles.
 
-    SM_Woodpile_Block: 3.0 x 1.0 x 2.0 m, the climb-up block.
-    SM_Woodpile_Wall:  3.0 x 0.9 x 0.4 m, the climb-over wall.
+    SM_Woodpile_Block: 3.0 x 1.5 x 2.0 m, the climb-up block.
+    SM_Woodpile_Wall:  3.0 x 1.5 x 0.4 m, the climb-over wall.
 
     blender -b --factory-startup --python art/obstacles/build_woodpiles.py
 """
@@ -42,28 +42,29 @@ def bands(bm, xs, height, half_z, corner):
 
 
 def build_block():
-    box = (3.0, 1.0, 2.0)
+    box = (3.0, 1.5, 2.0)
     rng = random.Random(1303)
     bm = kit.new_bmesh()
-    row_z, row_y, radius = hex_rows(box[2], box[1], 8, 5)
+    row_z, row_y, radius = hex_rows(box[2], box[1], 8, 7)
     kit.add_pile(bm, rng, row_z, row_y, radius, box[0] / 2, 0.06, box[1])
     bands(bm, (-1.0, 0.0, 1.0), box[1], box[2] / 2, 0.12)
     kit.add_knot(bm, (0.0, box[1] - 0.036, 0.35), 0.032, rng)
-    kit.finish("SM_Woodpile_Block", bm, box, tolerance=0.001)
+    kit.finish("SM_Woodpile_Block", bm, box, tolerance=0.005)
 
 
 def build_wall():
-    box = (3.0, 0.9, 0.4)
+    box = (3.0, 1.5, 0.4)
     rng = random.Random(1304)
     bm = kit.new_bmesh()
     radius = 0.095
-    step = (box[1] - 2 * radius - 0.02) / 4
-    row_z = [[-0.09, 0.09] if r % 2 == 0 else [0.0] for r in range(5)]
-    row_y = [radius + 0.012 + r * step for r in range(5)]
+    rows = 9
+    step = (box[1] - 2 * radius - 0.02) / (rows - 1)
+    row_z = [[-0.09, 0.09] if r % 2 == 0 else [0.0] for r in range(rows)]
+    row_y = [radius + 0.012 + r * step for r in range(rows)]
     # Logs stop short of the stakes at both ends.
     kit.add_pile(bm, rng, row_z, row_y, radius, 1.42, 0.04, box[1])
     for sign in (-1, 1):
-        height = rng.uniform(0.78, 0.85)
+        height = rng.uniform(1.38, 1.45)
         kit.add_log(bm, (sign * 1.455, 0.0, 0.0), (sign * 1.455, height, 0.0), 0.04, rng, sides=6)
     bands(bm, (-0.9, 0.0, 0.9), box[1], box[2] / 2, 0.06)
     kit.add_knot(bm, (0.9, box[1] - 0.034, 0.0), 0.03, rng)

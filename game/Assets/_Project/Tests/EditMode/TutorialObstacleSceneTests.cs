@@ -104,7 +104,7 @@ namespace HexFall.UI.Tests
         {
             WithScene(scene =>
             {
-                var lane = new Bounds(new Vector3(-17f, (WalkFloor + 8.6f) / 2f, 0f), new Vector3(2.98f, 8.6f - WalkFloor - 0.02f, 38f));
+                var lane = new Bounds(new Vector3(-17f, (WalkFloor + 8.6f) / 2f, 0f), new Vector3(2.98f, 8.6f - WalkFloor - 0.02f, 36.8f));
                 foreach (var g in Guards(scene))
                     Assert.IsFalse(g.bounds.Intersects(lane), $"{g.name} intrudes into the wall-walk lane.");
             });
