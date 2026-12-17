@@ -138,3 +138,6 @@ infra/modules/**/.terraform.lock.hcl
 
 # Local runtime config read by the Editor (see RuntimeConfig.LocalPathFor)
 /game/config.json
+
+# Blender auto-save backups
+*.blend1
