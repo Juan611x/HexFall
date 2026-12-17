@@ -161,11 +161,13 @@ def add_slab(bm, lo, hi, rng, segments, wobble, face_materials, clamp_x=None):
     emit("+z", (last[(0, 0)], last[(1, 0)], last[(1, 1)], last[(0, 1)]))
 
 
-def add_rope_loop(bm, points, radius, sides=7):
-    """Closed rope tube along a planar loop of Unity-space points lying in a plane x = const."""
+def add_rope_loop(bm, points, radius, sides=7, plane_normal=None):
+    """Closed rope tube along a planar loop of Unity-space points.
+
+    The loop lies in a plane x = const unless plane_normal (Unity axes) says otherwise."""
     pts = [to_blender(*p) for p in points]
     count = len(pts)
-    normal = Vector((1, 0, 0))
+    normal = Vector((1, 0, 0)) if plane_normal is None else to_blender(*plane_normal).normalized()
     lengths = [(pts[(i + 1) % count] - pts[i]).length for i in range(count)]
     total = sum(lengths)
     tiles = max(1, round(total / ROPE_TILE_LENGTH))
