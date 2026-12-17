@@ -49,9 +49,9 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void AClaimedGroundedDropWithNoGroundUnderTheBodyStillCountsAsAirborne()
+        public void AClaimedGroundedRiseWithNoGroundUnderTheBodyIsRejected()
         {
-            // A snap is not a license to sink: with nothing under the body the grounded claim is not confirmed.
+            // With nothing under the body the grounded claim is not confirmed, so a climb without ground is a hover/fly.
             var validator = new MovementValidator(Limits(), new NoGroundProbe());
             var position = new Vector3(0f, 6f, 0f);
             validator.Validate(position, 0d, LocomotionStateId.Grounded);
@@ -62,6 +62,46 @@ namespace HexFall.UI.Tests
             {
                 time += 0.05d;
                 position += new Vector3(0f, 0.2f, 0f);
+                rejected = !validator.Validate(position, time, LocomotionStateId.Grounded).Accepted;
+            }
+
+            Assert.IsTrue(rejected);
+        }
+
+        [Test]
+        public void AClaimedGroundedDescentOverNoGroundIsJudgedByTheDescentSpeedLimitAlone()
+        {
+            // Documented rule: falling is never an advantage, so a grounded claim sinking over no ground is
+            // not rejected for the claim itself; only the descent speed budget bounds it.
+            var limits = Limits();
+            var validator = new MovementValidator(limits, new NoGroundProbe());
+            var position = new Vector3(0f, 600f, 0f);
+            validator.Validate(position, 0d, LocomotionStateId.Grounded);
+
+            var time = 0d;
+            for (var i = 0; i < 100; i++)
+            {
+                time += 0.05d;
+                position += new Vector3(0f, -limits.MaxDescentSpeed * 0.5f * 0.05f, 0f);
+                var verdict = validator.Validate(position, time, LocomotionStateId.Grounded);
+                Assert.IsTrue(verdict.Accepted, "sample " + i + " " + verdict.Violation);
+            }
+        }
+
+        [Test]
+        public void AClaimedGroundedDescentOverNoGroundFasterThanTheDescentLimitIsRejected()
+        {
+            var limits = Limits();
+            var validator = new MovementValidator(limits, new NoGroundProbe());
+            var position = new Vector3(0f, 600f, 0f);
+            validator.Validate(position, 0d, LocomotionStateId.Grounded);
+
+            var rejected = false;
+            var time = 0d;
+            for (var i = 0; i < 100 && !rejected; i++)
+            {
+                time += 0.05d;
+                position += new Vector3(0f, -limits.MaxDescentSpeed * 3f * 0.05f, 0f);
                 rejected = !validator.Validate(position, time, LocomotionStateId.Grounded).Accepted;
             }
 

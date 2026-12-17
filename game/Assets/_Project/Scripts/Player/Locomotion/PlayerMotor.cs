@@ -158,34 +158,10 @@ namespace HexFall.Player.Locomotion
             IsGrounded = true;
         }
 
-        // Casts the controller's lower sphere straight down, ignoring the body's own colliders; the distance
-        // is the gap from the feet to the ground, the slope the angle of the surface found.
-        private GroundSnapProbe ProbeGroundBelow(float maxDistance)
-        {
-            const float inset = 0.02f;
-            var radius = _controller.radius;
-            var center = transform.TransformPoint(_controller.center);
-            var lower = center + Vector3.down * (_controller.height * 0.5f - radius);
-            var count = Physics.SphereCastNonAlloc(lower, radius - inset, Vector3.down, _snapHits,
-                maxDistance + inset + 0.05f, groundLayers, QueryTriggerInteraction.Ignore);
-
-            var best = -1;
-            for (var i = 0; i < count; i++)
-            {
-                if (_snapHits[i].collider.transform.IsChildOf(transform)) continue;
-                if (_snapHits[i].distance <= 0f) continue; // started inside it: not ground below
-                if (best < 0 || _snapHits[i].distance < _snapHits[best].distance) best = i;
-            }
-            if (best < 0) return GroundSnapProbe.None;
-
-            var hit = _snapHits[best];
-            // The sphere's contact normal on an edge (a stair nosing) leans; the face under the point is the walkable surface.
-            var normal = hit.normal;
-            if (Physics.Raycast(hit.point + Vector3.up * 0.1f, Vector3.down, out var face, 0.3f, groundLayers, QueryTriggerInteraction.Ignore)
-                && !face.collider.transform.IsChildOf(transform))
-                normal = face.normal;
-            return new GroundSnapProbe(hit.distance + inset, Vector3.Angle(normal, Vector3.up));
-        }
+        // The gap from the feet to the ground below and the slope found (see GroundSnapCaster).
+        private GroundSnapProbe ProbeGroundBelow(float maxDistance) =>
+            GroundSnapCaster.Probe(transform.TransformPoint(_controller.center), _controller.height, _controller.radius,
+                maxDistance, groundLayers, transform, _snapHits);
 
         // The ledge only matters when a jump press could start a climb (see ClimbEntry.ShouldProbe).
         // Skipping the casts otherwise keeps the probe off the hot path.
