@@ -27,8 +27,8 @@ SIDES = 12
 ANGLE_OFFSET = math.radians(15)   # puts a vertex on each diagonal, over the shaft corners
 EAVE_THICKNESS = 0.15
 # Slope profile from the eave up: (radius, height). The low ring is a gentle kick, the rest a steep spire.
-PROFILE = ((6.0, EAVE_THICKNESS), (4.9, 1.35), (0.0, 10.0))
-TILES_AROUND = 18                 # whole tiles around the eave, so the texture wraps without a seam
+PROFILE = ((7.8, EAVE_THICKNESS), (6.4, 1.35), (0.0, 10.0))
+TILES_AROUND = 24                 # whole tiles around the eave, so the texture wraps without a seam
 TILE = 2.0                        # metres per texture tile along the slope and on the soffit
 
 
