@@ -29,20 +29,23 @@ PAD = ROPE_RADIUS * 0.95
 PLANK_THICKNESS = 0.06
 PLANK_WIDTH = 0.26
 SEED = 4242
+DEPTH = 0.25   # deepest a butt or brace foot may sink into the masonry (parapet is 0.5 m thick)
 
 # (name, butt (x, y, z), horizontal angle in the xz plane (deg), elevation (deg), length, radius, tip length)
+# Butts sit on the wall face (A, C) or around the corner edge (B), partly sunk into the masonry, so every
+# log visibly bears on the wall (user feedback 2026-12-17: they floated just off it).
 SPIKES = (
-    ("A", (-0.085, -0.40, 0.60), 170.0, 32.0, 3.2, 0.14, 0.55),
-    ("B", (-0.13, -0.45, -0.13), 226.0, 38.0, 3.4, 0.15, 0.60),
-    ("C", (0.60, -0.40, -0.085), 280.0, 33.0, 3.1, 0.14, 0.55),
+    ("A", (0.0, -0.55, 0.80), 170.0, 32.0, 3.3, 0.28, 0.75),
+    ("B", (0.0, -0.60, 0.0), 226.0, 38.0, 3.5, 0.30, 0.80),
+    ("C", (0.80, -0.55, 0.0), 280.0, 33.0, 3.2, 0.28, 0.75),
 )
-BRACES = (   # (spike, bottom point on the wall face, distance along the spike where it is lashed)
-    ("A", (-0.09, -2.2, 0.75), 1.5),
-    ("B", (-0.10, -2.4, -0.10), 1.55),
-    ("C", (0.65, -2.2, -0.09), 1.5),
+BRACES = (   # (spike, bottom point sunk into the wall face, distance along the spike where it is lashed)
+    ("A", (0.02, -2.3, 1.0), 1.6),
+    ("B", (0.02, -2.5, 0.02), 1.65),
+    ("C", (1.0, -2.3, 0.02), 1.6),
 )
 PLANKS = (("A", "B", 1.0), ("B", "C", 1.05))   # spikes and the distance from the butts where the plank lies
-BRACE_RADIUS = 0.07
+BRACE_RADIUS = 0.14
 BRACE_SIDES = 6
 
 
@@ -170,7 +173,13 @@ def add_box(bm, centre, u, w, n, half):
             for loop, key in zip(face.loops, keys):
                 rel = verts[key][1] - centre
                 coords = (rel.dot(u), rel.dot(w), rel.dot(n))
-                loop[layer].uv = (coords[others[0]] / kit.PLANK_TILE, coords[others[1]] / kit.PLANK_TILE)
+                # The grain of the plank texture runs along V: map the plank's length (axis 0) to V.
+                if 0 in others:
+                    across = others[1] if others[0] == 0 else others[0]
+                    uv = (coords[across], coords[0])
+                else:
+                    uv = (coords[others[0]], coords[others[1]])
+                loop[layer].uv = (uv[0] / kit.PLANK_TILE, uv[1] / kit.PLANK_TILE)
 
 
 def build():
@@ -191,7 +200,7 @@ def build():
 
     # Second band nearer each tip.
     for spike in spikes.values():
-        spike.lash(bm, spike.length - 0.55 - 0.22, turns=2, pitch=0.05, rng=rng)
+        spike.lash(bm, spike.length - 0.75 - 0.25, turns=2, pitch=0.05, rng=rng)
 
     # Planks across neighbouring spikes, lashed at both crossings.
     plank_frames = []
@@ -225,17 +234,17 @@ def build():
         stake = Spike(bm, rng, base - d * 0.05, d, length, rng.uniform(0.05, 0.07), length * 0.42, sides=6)
         stake.lash(bm, 0.26, turns=1, rng=rng)
 
-    box_lo, box_hi = (-4.0, -2.6, -4.0), (1.3, 2.5, 1.3)
+    box_lo, box_hi = (-4.0, -2.8, -4.0), (1.6, 2.5, 1.6)
     check(bm)
     kit.finish("SM_CornerSpikes", bm, (0, 0, 0), tolerance=0.005, limits=(box_lo, box_hi))
 
 
 def check(bm):
-    """Nothing may sit in the masonry quadrant (x > 0.05 and z > 0.05 and y < 0.05)."""
+    """Butts and brace feet may sink a little into the masonry, but nothing deeper than DEPTH."""
     bad = []
     for v in bm.verts:
         x, y, z = -v.co.x, v.co.z, -v.co.y
-        if x > 0.05 and z > 0.05 and y < 0.05:
+        if x > DEPTH and z > DEPTH and y < 0.05:
             bad.append((round(x, 3), round(y, 3), round(z, 3)))
     print("MASONRY_VERTS", len(bad), bad[:6])
     if bad:
