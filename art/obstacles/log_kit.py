@@ -81,10 +81,14 @@ def add_log(bm, p0, p1, radius, rng, sides=SIDES):
         u0 = u_offset + i * du
         _set_uvs(bm, face, ((u0, 0), (u0 + du, 0), (u0 + du, v_end), (u0, v_end)))
 
-    for center, direction in ((a0, -1), (a1, 1)):
-        cap_ring = ring(center)
-        if direction < 0:
-            cap_ring.reverse()
+    # Caps reuse the bark rings so each log is one closed shell: recalc_face_normals can then orient
+    # them (isolated cap faces got random orientations and some logs looked hollow from the end).
+    # The cap rim is marked sharp so the caps stay flat while the bark stays smooth.
+    for center, cap_ring in ((a0, list(ring0)), (a1, list(ring1))):
+        for i in range(sides):
+            edge = bm.edges.get((cap_ring[i], cap_ring[(i + 1) % sides]))
+            if edge is not None:
+                edge.smooth = False
         face = bm.faces.new(cap_ring)
         face.material_index = LOG_END
         face.smooth = False
