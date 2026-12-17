@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using HexFall.Player.Locomotion;
+using HexFall.Surfaces;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -107,6 +108,23 @@ namespace HexFall.UI.Tests
                 var lane = new Bounds(new Vector3(-17f, (WalkFloor + 8.6f) / 2f, 0f), new Vector3(2.98f, 8.6f - WalkFloor - 0.02f, 36.8f));
                 foreach (var g in Guards(scene))
                     Assert.IsFalse(g.bounds.Intersects(lane), $"{g.name} intrudes into the wall-walk lane.");
+            });
+        }
+
+        // The hidden stair colliders carry a plank material so the resolver reads their steps as wood.
+        [TestCase("Stairs_ToCourtyard")]
+        [TestCase("Stairs_Landing")]
+        public void StairStepsSoundLikeWood(string name)
+        {
+            var registry = AssetDatabase.LoadAssetAtPath<SurfaceRegistry>("Assets/_Project/Surfaces/SurfaceRegistry.asset");
+            var wood = AssetDatabase.LoadAssetAtPath<SurfaceDefinition>("Assets/_Project/Surfaces/Surface_Wood.asset");
+            Assert.IsNotNull(registry, "SurfaceRegistry not found.");
+            Assert.IsNotNull(wood, "Surface_Wood not found.");
+            WithScene(scene =>
+            {
+                var collider = Find(scene, name).GetComponent<Collider>();
+                Assert.IsNotNull(collider, $"{name} has no collider.");
+                Assert.AreEqual(wood, new MeshSurfaceResolver(registry).Resolve(collider, -1));
             });
         }
     }

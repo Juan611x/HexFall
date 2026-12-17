@@ -20,6 +20,8 @@ namespace HexFall.UI.Tests
         private const string CastleWallTexturePath = "Assets/ThirdParty/ScreamingBrainStudios/TinyTexturePack1/Bricks_01-128x128.png";
         private const string CastleFloorTexturePath = "Assets/ThirdParty/ScreamingBrainStudios/TinyTexturePack2/Tile_05-128x128.png";
         private const string HayTexturePath = "Assets/ThirdParty/TextureCan/Ground0018/ground_0018_color_1k.jpg";
+        private const string WoodPath = "Assets/_Project/Surfaces/Surface_Wood.asset";
+        private const string PlanksTexturePath = "Assets/ThirdParty/ScreamingBrainStudios/TinyTexturePack2/Wood_07-128x128.png";
         private const string PrefabPath = "Assets/_Project/Prefabs/Characters/PlayerWizard.prefab";
 
         private static SurfaceRegistry Registry()
@@ -62,6 +64,16 @@ namespace HexFall.UI.Tests
             var hay = AssetDatabase.LoadAssetAtPath<SurfaceDefinition>(HayPath);
             Assert.IsNotNull(hay, "Surface_Hay not found.");
             Assert.AreEqual(hay, Registry().Resolve(texture));
+        }
+
+        [Test]
+        public void RegistryMapsThePlanksTextureToWood()
+        {
+            var texture = AssetDatabase.LoadAssetAtPath<Texture>(PlanksTexturePath);
+            Assert.IsNotNull(texture, "Wood_07 texture not found.");
+            var wood = AssetDatabase.LoadAssetAtPath<SurfaceDefinition>(WoodPath);
+            Assert.IsNotNull(wood, "Surface_Wood not found.");
+            Assert.AreEqual(wood, Registry().Resolve(texture));
         }
 
         [TestCase(SurfaceImpact.Footstep)]
