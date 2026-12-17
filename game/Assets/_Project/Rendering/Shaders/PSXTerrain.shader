@@ -64,6 +64,7 @@ Shader "HexFall/PSX Terrain"
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "PSXFog.hlsl"
 
             TEXTURE2D(_Control);
             SAMPLER(sampler_Control);
@@ -153,7 +154,7 @@ Shader "HexFall/PSX Terrain"
                 half shadow = MainLightRealtimeShadow(shadowCoord);
 
                 half3 lighting = input.ambientAdd + input.mainDiffuse * shadow;
-                half3 color = MixFog(albedo * lighting, input.fogFactor);
+                half3 color = PSXMixFog(albedo * lighting, input.positionWS, input.fogFactor);
                 return half4(color, 1);
             }
             ENDHLSL

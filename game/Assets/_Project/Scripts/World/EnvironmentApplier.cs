@@ -12,6 +12,13 @@ namespace HexFall.World
         private static readonly int MainTex = Shader.PropertyToID("_MainTex");
         private static readonly int Rotation = Shader.PropertyToID("_Rotation");
 
+        private static readonly int HeightDensity = Shader.PropertyToID("_HexFogHeightDensity");
+        private static readonly int HeightBase = Shader.PropertyToID("_HexFogHeightBase");
+        private static readonly int HeightFalloff = Shader.PropertyToID("_HexFogHeightFalloff");
+        private static readonly int NoiseScale = Shader.PropertyToID("_HexFogNoiseScale");
+        private static readonly int NoiseStrength = Shader.PropertyToID("_HexFogNoiseStrength");
+        private static readonly int Wind = Shader.PropertyToID("_HexFogWind");
+
         [SerializeField] private EnvironmentProfile profile;
         [SerializeField] private Light moonLight;
 
@@ -39,6 +46,14 @@ namespace HexFall.World
             RenderSettings.fogStartDistance = profile.fogStart;
             RenderSettings.fogEndDistance = profile.fogEnd;
             RenderSettings.fogDensity = profile.fogDensity;
+
+            // Height + noise fog, read per pixel by PSXFog.hlsl.
+            Shader.SetGlobalFloat(HeightDensity, profile.heightFogDensity);
+            Shader.SetGlobalFloat(HeightBase, profile.heightFogBase);
+            Shader.SetGlobalFloat(HeightFalloff, profile.heightFogFalloff);
+            Shader.SetGlobalFloat(NoiseScale, profile.noiseScale);
+            Shader.SetGlobalFloat(NoiseStrength, profile.noiseStrength);
+            Shader.SetGlobalVector(Wind, profile.windVelocity);
 
             if (moon == null) return;
             moon.type = LightType.Directional;

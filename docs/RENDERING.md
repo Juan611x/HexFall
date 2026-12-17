@@ -28,6 +28,21 @@ Lighting is Gouraud: ambient (SH), main light and additional lights are evaluate
 
 Requirement: the Terrain must have **Draw Instanced off** (Terrain settings, Basic Terrain). The shader has no terrain instancing support, so with instancing on, the terrain would not receive its geometry and splat data correctly. Assign `M_Terrain_PSX` as the Terrain's material (Custom material).
 
+## Fog
+
+Fog is Unity's distance fog (linear by default, set from `EnvironmentProfile`) plus two optional per-pixel layers that give it volume. Both PSX shaders share `Rendering/Shaders/PSXFog.hlsl`; the distance part still comes from the per-vertex fog factor, so with the extras off the result is identical to the old fog. `EnvironmentApplier` publishes the extras as global shader values.
+
+| Profile field | Global | Default | Effect |
+|---|---|---|---|
+| `heightFogDensity` | `_HexFogHeightDensity` | 0 (off) | Extra fog thickness at and below the base height, integrated over the view distance. |
+| `heightFogBase` | `_HexFogHeightBase` | 0 | World height (y) with full thickness. |
+| `heightFogFalloff` | `_HexFogHeightFalloff` | 0.5 | Thinning per metre above the base (exponential). Higher = a thinner layer. |
+| `noiseScale` | `_HexFogNoiseScale` | 0.1 | Noise frequency in 1/m (0.1 = banks about 10 m wide). |
+| `noiseStrength` | `_HexFogNoiseStrength` | 0 (off) | 0 = uniform fog, 1 = banks can clear completely. |
+| `windVelocity` | `_HexFogWind` | (0.3, 0, 0.1) | Drift of the banks in m/s. |
+
+The noise is two octaves of procedural 3D value noise in world space (no texture), scrolled by the wind over time. Turning fog off in the profile still disables all of it.
+
 ## PSX Post parameters (`M_PSXPost`)
 
 | Property | Default | Effect |

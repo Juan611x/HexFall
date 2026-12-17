@@ -200,6 +200,35 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void PublishesTheHeightAndNoiseFogToTheShaders()
+        {
+            _profile.heightFogDensity = 0.6f;
+            _profile.heightFogBase = 1.5f;
+            _profile.heightFogFalloff = 0.8f;
+            _profile.noiseScale = 0.15f;
+            _profile.noiseStrength = 0.7f;
+            _profile.windVelocity = new Vector3(0.4f, 0f, -0.2f);
+            EnvironmentApplier.Apply(_profile, Moon);
+
+            Assert.AreEqual(0.6f, Shader.GetGlobalFloat("_HexFogHeightDensity"), 0.0001f);
+            Assert.AreEqual(1.5f, Shader.GetGlobalFloat("_HexFogHeightBase"), 0.0001f);
+            Assert.AreEqual(0.8f, Shader.GetGlobalFloat("_HexFogHeightFalloff"), 0.0001f);
+            Assert.AreEqual(0.15f, Shader.GetGlobalFloat("_HexFogNoiseScale"), 0.0001f);
+            Assert.AreEqual(0.7f, Shader.GetGlobalFloat("_HexFogNoiseStrength"), 0.0001f);
+            Assert.AreEqual(new Vector4(0.4f, 0f, -0.2f, 0f), Shader.GetGlobalVector("_HexFogWind"));
+        }
+
+        [Test]
+        public void ANewProfileKeepsThePlainDistanceFog()
+        {
+            Assert.AreEqual(0f, _profile.heightFogDensity);
+            Assert.AreEqual(0f, _profile.noiseStrength);
+            EnvironmentApplier.Apply(_profile, Moon);
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_HexFogHeightDensity"));
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_HexFogNoiseStrength"));
+        }
+
+        [Test]
         public void MissingProfileChangesNothing()
         {
             RenderSettings.fogDensity = 0.123f;

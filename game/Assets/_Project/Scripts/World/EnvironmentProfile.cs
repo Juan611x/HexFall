@@ -37,5 +37,20 @@ namespace HexFall.World
         public float fogStart = 8f;
         public float fogEnd = 45f;
         public float fogDensity = 0.035f;
+
+        // The fields below add volume on top of the distance fog (read per pixel by PSXFog.hlsl).
+        // Their defaults are "off", so a profile that does not set them keeps the plain distance fog.
+        [Tooltip("Extra fog thickness at and below Height Fog Base. 0 = no height fog.")]
+        [Min(0f)] public float heightFogDensity;
+        [Tooltip("World height (y) where the height fog is at full thickness.")]
+        public float heightFogBase;
+        [Tooltip("How fast the height fog thins above its base (per metre). Higher = a thinner layer.")]
+        [Min(0f)] public float heightFogFalloff = 0.5f;
+        [Tooltip("Size of the drifting banks: noise frequency in 1/metres (0.1 = banks about 10 m wide).")]
+        [Min(0f)] public float noiseScale = 0.1f;
+        [Tooltip("How much the noise breaks the fog into banks. 0 = uniform fog, 1 = banks can clear completely.")]
+        [Range(0f, 1f)] public float noiseStrength;
+        [Tooltip("Wind in metres per second; the fog banks drift this way.")]
+        public Vector3 windVelocity = new Vector3(0.3f, 0f, 0.1f);
     }
 }

@@ -77,6 +77,7 @@ Shader "HexFall/PSX Lit"
             #pragma shader_feature_local_fragment _ALPHATEST_ON
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "PSXFog.hlsl"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
@@ -177,7 +178,7 @@ Shader "HexFall/PSX Lit"
                 // A bright band right under the cut line.
                 half dissolveGlow = step(_DissolveY - _DissolveEdge, input.positionWS.y);
                 color = lerp(color, _DissolveColor.rgb, dissolveGlow);
-                color = MixFog(color, input.fogFactor);
+                color = PSXMixFog(color, input.positionWS, input.fogFactor);
                 return half4(color, 1);
             }
             ENDHLSL
