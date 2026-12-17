@@ -22,11 +22,11 @@ import log_kit as kit  # noqa: E402
 NAME = "SM_HayPile"
 X0, X1 = -1.3, 1.3          # west edge ramps, east edge is the wall
 Z0, Z1 = -0.95, 0.95        # back edge is the wall, front edge ramps
-COLS, ROWS = 14, 10
+COLS, ROWS = 5, 4           # user (2026-12-17): far fewer polygons for the PSX look
 HEIGHT = 1.0
 RAMP_X = 1.35               # ramp length at the west edge (m)
 RAMP_Z = 1.25               # ramp length at the front edge (m)
-LUMPS = 13
+LUMPS = 6
 SEED = 931
 TILE = 1.0
 
@@ -39,7 +39,7 @@ def ramp(t):
 
 def build():
     rng = random.Random(SEED)
-    lumps = [(rng.uniform(X0 + 0.3, X1), rng.uniform(Z0 + 0.2, Z1 - 0.2), rng.uniform(0.22, 0.4), rng.uniform(0.22, 0.42) * rng.choice((1, 1, 1, -0.5)))
+    lumps = [(rng.uniform(X0 + 0.3, X1), rng.uniform(Z0 + 0.2, Z1 - 0.2), rng.uniform(0.38, 0.6), rng.uniform(0.2, 0.4) * rng.choice((1, 1, 1, -0.5)))
              for _ in range(LUMPS)]
 
     def surface(x, z):
