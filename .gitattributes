@@ -41,3 +41,6 @@
 # Keep documentation images out of LFS so they render on GitHub
 docs/**/*.png -filter -diff -merge binary
 docs/**/*.svg text eol=lf
+
+# Terrain data is serialized binary: never normalize line endings (eol conversion corrupts it)
+game/Assets/_Project/Art/Environment/Terrain/*.asset -text -diff merge=binary
