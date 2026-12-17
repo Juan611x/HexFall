@@ -106,8 +106,38 @@ namespace HexFall.UI.Tests
             WithScene(scene =>
             {
                 var lane = new Bounds(new Vector3(-17f, (WalkFloor + 8.6f) / 2f, 0f), new Vector3(2.98f, 8.6f - WalkFloor - 0.02f, 36.8f));
+                // The crouch gallery roof already fills the lane there; the guard sitting on top of it only
+                // stops the player climbing onto the roof, it takes no walkable space.
+                var roof = BoundsOf(scene, "Crouch_GalleryRoof");
                 foreach (var g in Guards(scene))
-                    Assert.IsFalse(g.bounds.Intersects(lane), $"{g.name} intrudes into the wall-walk lane.");
+                {
+                    var b = g.bounds;
+                    var onTheRoof = b.min.y >= roof.max.y - 0.001f
+                        && b.min.x >= roof.min.x - 0.001f && b.max.x <= roof.max.x + 0.001f
+                        && b.min.z >= roof.min.z - 0.001f && b.max.z <= roof.max.z + 0.001f;
+                    if (onTheRoof) continue;
+                    Assert.IsFalse(b.Intersects(lane), $"{g.name} intrudes into the wall-walk lane.");
+                }
+            });
+        }
+
+        [Test]
+        public void TheGalleryRoofIsCappedByAGuardSoItCannotBeClimbed()
+        {
+            WithScene(scene =>
+            {
+                var roof = BoundsOf(scene, "Crouch_GalleryRoof");
+                var cap = Guards(scene).FirstOrDefault(g =>
+                    g.bounds.min.y >= roof.max.y - 0.001f
+                    && g.bounds.min.x <= roof.min.x + 0.001f && g.bounds.max.x >= roof.max.x - 0.001f
+                    && g.bounds.min.z <= roof.min.z + 0.001f && g.bounds.max.z >= roof.max.z - 0.001f);
+                Assert.IsNotNull(cap, "No guard caps the crouch gallery roof.");
+                Assert.GreaterOrEqual(cap.bounds.max.y, roof.max.y + 3f, "The cap is too low to stop a climb or an air grab.");
+                // The crawl space under the roof stays free of guards.
+                foreach (var g in Guards(scene))
+                    Assert.IsFalse(g.bounds.Intersects(new Bounds(new Vector3(roof.center.x, (WalkFloor + roof.min.y) / 2f, roof.center.z),
+                        new Vector3(roof.size.x - 0.02f, roof.min.y - WalkFloor - 0.02f, roof.size.z - 0.02f))),
+                        $"{g.name} blocks the crawl space under the roof.");
             });
         }
 
