@@ -18,7 +18,9 @@ BOX = (3.0, 0.4, 4.0)
 BEAM_Z = (-1.7, -0.85, 0.0, 0.85, 1.7)
 BEAM_RADIUS = 0.09
 SLABS = 9
-GAP = 0.015
+GAP = 0.07
+SLAB_SEGMENTS = 6
+SLAB_WOBBLE = 0.03
 
 
 def main():
@@ -48,7 +50,7 @@ def main():
             materials["-x"] = kit.BARK
         if index == SLABS - 1:
             materials["+x"] = kit.BARK
-        kit.add_box(bm, (x, bottom, z0), (x + width, top, z1), rng, 0.008, materials, clamp_x=(-half_x, half_x))
+        kit.add_slab(bm, (x, bottom, z0), (x + width, top, z1), rng, SLAB_SEGMENTS, SLAB_WOBBLE, materials, clamp_x=(-half_x, half_x))
         x += width + GAP
 
     kit.finish("SM_LogRoof", bm, BOX)

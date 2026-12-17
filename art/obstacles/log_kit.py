@@ -97,6 +97,64 @@ def add_log(bm, p0, p1, radius, rng, sides=SIDES):
         _set_uvs(bm, face, uvs)
 
 
+def add_slab(bm, lo, hi, rng, segments, wobble, face_materials, clamp_x=None):
+    """Hand-hewn slab between two Unity-space corners, cut into segments along z and gently deformed.
+
+    Each cross-section ring gets a smooth, low-frequency lateral sway, a vertical bow, a slight twist and
+    an uneven width, so the slab is not perfectly straight. `wobble` is the peak offset in metres.
+    UVs come from the undeformed coordinates, so the grain still runs along z.
+    face_materials: dict with keys '+x', '-x', '+y', '-y', '+z', '-z' (defaults to PLANKS).
+    """
+    phase_sway, phase_bow, phase_twist, phase_width = (rng.uniform(0, 2 * math.pi) for _ in range(4))
+    sway_freq, bow_freq = rng.uniform(0.6, 1.1), rng.uniform(0.5, 0.9)
+    rings = []
+    for s in range(segments + 1):
+        t = s / segments
+        z = lo[2] + (hi[2] - lo[2]) * t
+        sway = wobble * math.sin(2 * math.pi * sway_freq * t + phase_sway)
+        bow = 0.6 * wobble * math.sin(2 * math.pi * bow_freq * t + phase_bow)
+        twist = 0.5 * wobble * math.sin(math.pi * t + phase_twist)
+        narrow = 0.5 * wobble * (1 + math.sin(2 * math.pi * 1.7 * t + phase_width))
+        ring = {}
+        for sx in (0, 1):
+            for sy in (0, 1):
+                x = (lo[0] + narrow / 2, hi[0] - narrow / 2)[sx] + sway
+                y = (lo[1], hi[1])[sy] + bow + (twist if sx else -twist) * sy
+                y = min(max(y, lo[1] - wobble), hi[1])
+                if clamp_x is not None:
+                    x = min(max(x, clamp_x[0]), clamp_x[1])
+                ring[(sx, sy)] = ((x, y, z), ((lo[0], hi[0])[sx], (lo[1], hi[1])[sy], z))
+        rings.append(ring)
+
+    def emit(name, keys):
+        verts = [bm.verts.new(to_blender(*key[0])) for key in keys]
+        face = bm.faces.new(verts)
+        material = face_materials.get(name, PLANKS)
+        face.material_index = material
+        face.smooth = False
+        uvs = []
+        for key in keys:
+            x, y, z = key[1]
+            if name in ("+y", "-y"):
+                u, v = x, z
+            elif name in ("+x", "-x"):
+                u, v = y, z
+            else:
+                u, v = x, y
+            scale = BARK_TILE_CIRCUMFERENCE if material == BARK else PLANK_TILE
+            uvs.append((u / scale, v / (BARK_TILE_LENGTH if material == BARK else PLANK_TILE)))
+        _set_uvs(bm, face, uvs)
+
+    for a, b in zip(rings, rings[1:]):
+        emit("-x", (a[(0, 0)], b[(0, 0)], b[(0, 1)], a[(0, 1)]))
+        emit("+x", (a[(1, 0)], a[(1, 1)], b[(1, 1)], b[(1, 0)]))
+        emit("-y", (a[(0, 0)], a[(1, 0)], b[(1, 0)], b[(0, 0)]))
+        emit("+y", (a[(0, 1)], b[(0, 1)], b[(1, 1)], a[(1, 1)]))
+    first, last = rings[0], rings[-1]
+    emit("-z", (first[(0, 0)], first[(0, 1)], first[(1, 1)], first[(1, 0)]))
+    emit("+z", (last[(0, 0)], last[(1, 0)], last[(1, 1)], last[(0, 1)]))
+
+
 def add_box(bm, lo, hi, rng, jitter, face_materials, clamp_x=None):
     """Rough-hewn box (flat faces, own vertices per face) between two Unity-space corners.
 
