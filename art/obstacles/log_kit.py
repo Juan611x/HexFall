@@ -54,7 +54,7 @@ def _set_uvs(bm, face, uvs):
         loop[layer].uv = uv
 
 
-def add_log(bm, p0, p1, radius, rng, sides=SIDES):
+def add_log(bm, p0, p1, radius, rng, sides=SIDES, bark=BARK, end=LOG_END):
     """Adds a closed log between two Unity-space points: smooth bark sides, flat log-end caps."""
     a0, a1 = to_blender(*p0), to_blender(*p1)
     axis = a1 - a0
@@ -76,7 +76,7 @@ def add_log(bm, p0, p1, radius, rng, sides=SIDES):
     for i in range(sides):
         j = (i + 1) % sides
         face = bm.faces.new((ring0[i], ring0[j], ring1[j], ring1[i]))
-        face.material_index = BARK
+        face.material_index = bark
         face.smooth = True
         u0 = u_offset + i * du
         _set_uvs(bm, face, ((u0, 0), (u0 + du, 0), (u0 + du, v_end), (u0, v_end)))
@@ -90,7 +90,7 @@ def add_log(bm, p0, p1, radius, rng, sides=SIDES):
             if edge is not None:
                 edge.smooth = False
         face = bm.faces.new(cap_ring)
-        face.material_index = LOG_END
+        face.material_index = end
         face.smooth = False
         uvs = []
         for vert in cap_ring:
