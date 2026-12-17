@@ -41,6 +41,14 @@ LAYER_X = [-HALF_X, -HALF_X + SKIN, HALF_X - SKIN, HALF_X]
 WEST, CORE, EAST = 0, 1, 2
 ALL = (WEST, CORE, EAST)
 
+# Rope posts (art/obstacles/build_rope_post.py) stand on both wall ends; their axes in model z (the wall sits at
+# world z -3.75: north post z 7.82, south post z -15.25). The wall stops inside the log (its end corners at
+# x +-0.25 stay under the 8-sided bark) and steps back further where the rope bands wrap, so the turns stay whole.
+POST_Z = (-11.5, 11.57)
+POST_INSIDE = 0.15            # end inside the log: hypot(0.25, 0.15) < 0.296 (bark flat distance)
+POST_ROPE_CLEAR = 0.28        # end clear of the rope: hypot(0.25, 0.28) > 0.37 (rope outer radius)
+POST_BANDS = ((0.22, 0.52), (2.33, 2.62))   # rope band heights (+ wobble margin)
+
 # Head-joint offsets per texture course (metres along u, mod 1), measured from the PNG mortar columns
 # (13.8, 55.6, 16.5, 63.3, 41, 39 px of 64 px per brick); near offsets share one lattice line.
 JOINT_OFFSET = {0: 0.235, 1: 0.869, 2: 0.235, 3: 0.989, 4: 0.625, 5: 0.625}
@@ -76,7 +84,8 @@ def brick(row, z):
 class Wall:
     def __init__(self):
         self.cuts = set()           # extra z lines (broken bricks)
-        self.removed = []           # (row, z0, z1, layers)
+        self.ylines = set()         # extra y lines (cuts that do not follow a course)
+        self.removed = []           # (y0, y1, z0, z1, layers)
 
     def remove(self, row, z, layers=ALL, part="full"):
         """Removes a brick (or half of it: part 'south' / 'north') from the given layers."""
@@ -88,10 +97,27 @@ class Wall:
             z0 = mid
         if part != "full":
             self.cuts.add(mid)
-        self.removed.append((row, z0, z1, tuple(layers)))
+        self.removed.append((ROW_Y[row], ROW_Y[row + 1], z0, z1, tuple(layers)))
 
     def remove_span(self, row, z0, z1):
-        self.removed.append((row, z0, z1, ALL))
+        self.removed.append((ROW_Y[row], ROW_Y[row + 1], z0, z1, ALL))
+
+    def remove_box(self, y0, y1, z0, z1):
+        """Removes everything in a y-z box through the whole thickness (a cut that ignores the bricks)."""
+        y0, y1 = max(0.0, y0), min(HEIGHT, y1)
+        z0, z1 = max(-HALF_Z, z0), min(HALF_Z, z1)
+        self.ylines.update((round(y0, 4), round(y1, 4)))
+        self.cuts.update((round(z0, 4), round(z1, 4)))
+        self.removed.append((y0, y1, z0, z1, ALL))
+
+    def seat_posts(self):
+        for z, end in ((POST_Z[0], -1), (POST_Z[1], +1)):
+            inside = z - end * POST_INSIDE
+            clear = z - end * POST_ROPE_CLEAR
+            span = lambda c: (c, HALF_Z) if end > 0 else (-HALF_Z, c)
+            self.remove_box(0.0, HEIGHT, *span(inside))
+            for y0, y1 in POST_BANDS:
+                self.remove_box(y0, y1, *span(clear))
 
     def crumble(self, end, extents):
         """Stepped corner: extents[i] is how far (m) row (top - i) is gone from the `end` (-1 south, +1 north).
@@ -144,6 +170,7 @@ def design():
     w.remove(4, 0.4); w.remove(3, 0.9, (WEST,)); w.remove(5, -6.2, ALL, "south")
     w.remove(3, -3.6); w.remove(4, -3.2, (EAST,)); w.remove(2, 6.6, ALL, "north")
     scatter(w, random.Random(1717))
+    w.seat_posts()
     return w
 
 
@@ -169,7 +196,7 @@ def lattice_z(w):
     zs = {-HALF_Z, HALF_Z} | set(w.cuts)
     for row in range(len(ROW_Y) - 1):
         zs.update(joints(row))
-    for _, z0, z1, _ in w.removed:
+    for _, _, z0, z1, _ in w.removed:
         zs.update((z0, z1))
     zs = sorted(round(z, 4) for z in zs)
     merged = [zs[0]]
@@ -186,13 +213,17 @@ def to_blender(x, y, z):
 def build():
     w = design()
     zs = lattice_z(w)
-    nx, ny, nz = len(LAYER_X) - 1, len(ROW_Y) - 1, len(zs) - 1
+    ys = sorted(set(ROW_Y) | w.ylines)
+    nx, ny, nz = len(LAYER_X) - 1, len(ys) - 1, len(zs) - 1
     filled = [[[True] * nz for _ in range(ny)] for _ in range(nx)]
-    for row, z0, z1, layers in w.removed:
-        for k in range(nz):
-            if zs[k] >= z0 - 0.005 and zs[k + 1] <= z1 + 0.005:
-                for layer in layers:
-                    filled[layer][row][k] = False
+    for y0, y1, z0, z1, layers in w.removed:
+        for j in range(ny):
+            if not (ys[j] >= y0 - 0.005 and ys[j + 1] <= y1 + 0.005):
+                continue
+            for k in range(nz):
+                if zs[k] >= z0 - 0.005 and zs[k + 1] <= z1 + 0.005:
+                    for layer in layers:
+                        filled[layer][j][k] = False
 
     def full(i, j, k):
         return 0 <= i < nx and 0 <= j < ny and 0 <= k < nz and filled[i][j][k]
@@ -204,7 +235,7 @@ def build():
     def vert(i, j, k):
         key = (i, j, k)
         if key not in verts:
-            verts[key] = bm.verts.new(to_blender(LAYER_X[i], ROW_Y[j], zs[k]))
+            verts[key] = bm.verts.new(to_blender(LAYER_X[i], ys[j], zs[k]))
         return verts[key]
 
     def uv(normal, x, y, z):
