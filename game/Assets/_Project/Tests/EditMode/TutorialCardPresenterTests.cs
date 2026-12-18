@@ -312,5 +312,52 @@ namespace HexFall.UI.Tests
             Assert.Throws<System.ArgumentNullException>(() => Bind(sequence, entries, null));
             Assert.Throws<System.ArgumentException>(() => Bind(sequence, entries.GetRange(0, 2), new FakeView()));
         }
+
+        [Test]
+        public void ADelayedCountedStepKeepsItsDoneCardForTheWholeWait()
+        {
+            var view = new FakeView();
+            var entries = Threes();
+            entries[0].endDelaySeconds = 2f;
+            var sequence = SequenceOf(entries);
+            using (var presenter = Bind(sequence, entries, view))
+            {
+                sequence.Start();
+                sequence.Raise(new TutorialSignal("a", 1f));
+                Assert.AreEqual(TutorialCardState.Done, view.Card.State);
+
+                presenter.Tick(1f);
+                presenter.Tick(0.9f);
+                Assert.AreEqual(TutorialCardState.Done, view.Card.State);
+                Assert.AreEqual("A", view.Card.Title);
+
+                presenter.Tick(0.2f);
+                Assert.AreEqual(TutorialCardState.Active, view.Card.State);
+                Assert.AreEqual("B", view.Card.Title);
+            }
+        }
+
+        [Test]
+        public void ADelayedInfoStepKeepsItsCardDuringTheWait()
+        {
+            var view = new FakeView();
+            var entries = Entries();
+            entries[1].endDelaySeconds = 2f;
+            var sequence = SequenceOf(entries);
+            using (var presenter = Bind(sequence, entries, view))
+            {
+                sequence.Start();
+                sequence.Raise(new TutorialSignal("jump", 2f));
+                presenter.Tick(1f);
+                Assert.IsTrue(sequence.IsWaiting);
+                Assert.AreEqual("WAIT", view.Card.Title);
+
+                presenter.Tick(1.5f);
+                Assert.AreEqual("WAIT", view.Card.Title);
+
+                presenter.Tick(0.5f);
+                Assert.AreEqual("LAND", view.Card.Title);
+            }
+        }
     }
 }

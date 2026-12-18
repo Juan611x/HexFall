@@ -56,6 +56,14 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void TheSuitDrawsBothFacesSoItsInsideIsVisible()
+        {
+            // The robe is a single-sided shell: from below or behind, back-face culling leaves a hole.
+            var material = AssetDatabase.LoadAssetAtPath<Material>(SuitMaterial);
+            Assert.AreEqual((float)UnityEngine.Rendering.CullMode.Off, material.GetFloat("_Cull"));
+        }
+
+        [Test]
         public void OtherMaterialsHaveNoMask()
         {
             var staff = AssetDatabase.LoadAssetAtPath<Material>(StaffMaterial);

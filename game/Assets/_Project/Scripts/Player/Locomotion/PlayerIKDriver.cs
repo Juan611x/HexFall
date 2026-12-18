@@ -159,7 +159,7 @@ namespace HexFall.Player.Locomotion
             var ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
             var best = ray.GetPoint(aimDistance);
             var bestDistance = aimDistance;
-            foreach (var hit in Physics.RaycastAll(ray, aimDistance, ~0, QueryTriggerInteraction.Ignore))
+            foreach (var hit in Physics.RaycastAll(ray, aimDistance, CollisionLayers.SpellHitMask, QueryTriggerInteraction.Ignore))
             {
                 if (hit.collider.transform.root == transform.root || hit.distance >= bestDistance) continue;
                 best = hit.point;

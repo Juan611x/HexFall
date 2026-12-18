@@ -1,0 +1,7 @@
+Fantozzi's Footsteps (Grass/Sand/Stone) by Fantozzi
+Source: https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+
+License: CC0 1.0 Universal (public domain), as stated on the OpenGameArt page.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Only the six sand footsteps (Fantozzi-SandL1..3.ogg, Fantozzi-SandR1..3.ogg) are stored here.

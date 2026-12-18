@@ -151,7 +151,11 @@ namespace HexFall.Net
         public void ShowHit(ParryGrade grade, int damage, HitInfo hit)
         {
             if (grade != ParryGrade.None && _shield != null) _shield.Deflect();
-            if (_feedback != null) _feedback.Show(hit, damage);
+            if (_feedback != null)
+            {
+                _feedback.Show(hit, damage);
+                if (grade != ParryGrade.None) _feedback.ShowShield(hit);
+            }
             // Only the human playing this wizard feels the hit. IsOwner is also true on the host for any server-owned
             // object (a bot), so it must be the local player object.
             if (IsLocalPlayer) LocalDamageFeed.Report(new LocalDamage(damage, grade, LocalDamage.OriginOf(hit), State.MaxHealth));

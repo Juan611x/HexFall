@@ -5,7 +5,8 @@
         "HexFall.Tutorial",
         "HexFall.Tutorial.Translators",
         "HexFall.Player",
-        "HexFall.UI"
+        "HexFall.UI",
+        "HexFall.World"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

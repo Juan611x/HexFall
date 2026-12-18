@@ -10,6 +10,7 @@ namespace HexFall.Player
     public class HitFeedback : MonoBehaviour
     {
         private HitShell _shell;
+        private HitShell _shieldShell;
         private HitRecoilDriver _recoil;
 
         public void Show(HitInfo hit, int taken)
@@ -20,6 +21,21 @@ namespace HexFall.Player
             if (_recoil == null) _recoil = GetComponent<HitRecoilDriver>();
             if (_recoil != null) _recoil.Kick(hit, taken);
             DamageFeed.Report(hit.Point, taken);
+        }
+
+        // A hit the shield blocked or parried: the shell plays on the shield at the impact point (the shield's own
+        // HitShell, on the MagicShield object), not on the body. Does nothing when the wizard has no shield shell.
+        public void ShowShield(HitInfo hit)
+        {
+            if (_shieldShell == null) _shieldShell = FindShieldShell();
+            if (_shieldShell != null) _shieldShell.Play(hit);
+        }
+
+        private HitShell FindShieldShell()
+        {
+            foreach (var shell in GetComponentsInChildren<HitShell>(true))
+                if (shell.Target == HitShell.ShellTarget.Shield) return shell;
+            return null;
         }
     }
 }

@@ -117,6 +117,8 @@ namespace HexFall.Player.Actions
 
         public bool RefillShield(float now) => _shield.Refill(now);
 
+        public void DrainShield(float now) => _shield.Drain(now);
+
         // Swaps the spell. A cast in progress is cancelled (its pending shots are dropped); the cooldown still
         // running carries over to the new spell.
         public void SetCaster(SpellCaster caster, float now)

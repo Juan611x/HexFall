@@ -2,10 +2,11 @@ using UnityEngine;
 
 namespace HexFall.Surfaces
 {
-    // Finds the surface under a collider hit; terrain support can plug in here later.
+    // Finds the surface under a collider hit; the point lets terrain resolvers sample painted layers.
     public interface ISurfaceResolver
     {
         SurfaceDefinition Resolve(Collider collider, int triangleIndex);
+        SurfaceDefinition Resolve(Collider collider, int triangleIndex, Vector3 point);
     }
 
     public static class SurfaceResolverExtensions
@@ -13,7 +14,7 @@ namespace HexFall.Surfaces
         // Adapter for physics queries that return a RaycastHit.
         public static SurfaceDefinition Resolve(this ISurfaceResolver resolver, RaycastHit hit)
         {
-            return resolver.Resolve(hit.collider, hit.triangleIndex);
+            return resolver.Resolve(hit.collider, hit.triangleIndex, hit.point);
         }
     }
 }

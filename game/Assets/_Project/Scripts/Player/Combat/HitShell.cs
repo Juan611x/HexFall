@@ -17,6 +17,10 @@ namespace HexFall.Player
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
         private static readonly int SeedId = Shader.PropertyToID("_Seed");
 
+        public enum ShellTarget { Body, Shield }
+
+        [Tooltip("Body wraps the wizard (or dummy) body; Shield wraps only the MagicShield sphere on this object.")]
+        [SerializeField] private ShellTarget target = ShellTarget.Body;
         [Min(1), SerializeField] private int slots = 3;
         [Tooltip("Seconds the shell takes to spread to its full size.")]
         [SerializeField] private float spreadSeconds = 0.15f;
@@ -40,6 +44,7 @@ namespace HexFall.Player
         private bool _built;
         private int _sequence;
 
+        public ShellTarget Target => target;
         public int SlotCount => _slots.Count;
         public int LastSlot { get; private set; } = -1;
 
@@ -150,23 +155,28 @@ namespace HexFall.Player
             shell.SetPropertyBlock(_block);
         }
 
-        // Mirrors the target's renderers once, one set per slot. Labels (TextMesh), disabled renderers and earlier
-        // shells are left out.
+        // Mirrors the target's renderers once, one set per slot. The body target wraps only what is the body: labels
+        // (TextMesh), disabled or inactive renderers, earlier shells and the effect visuals (shield, beam, charge orb)
+        // are left out, so an effect shown later never gets a shell of its own. The shield target wraps only the
+        // MagicShield sphere on this object, even while it is hidden (it is shown when the hit lands).
         private void Build()
         {
             if (_built) return;
             _built = true;
 
             var sources = new List<Renderer>();
-            foreach (var source in GetComponentsInChildren<Renderer>(true))
+            if (target == ShellTarget.Shield)
             {
-                if (!source.enabled || source.name.StartsWith(ShellPrefix)) continue;
-                if (source.GetComponent<TextMesh>() != null) continue;
-                if (source is SkinnedMeshRenderer skinned) { if (skinned.sharedMesh != null) sources.Add(source); }
-                else if (source is MeshRenderer)
+                var sphere = GetComponent<MagicShield>() != null ? GetComponent<Renderer>() : null;
+                if (sphere != null && HasMesh(sphere)) sources.Add(sphere);
+            }
+            else
+            {
+                foreach (var source in GetComponentsInChildren<Renderer>(true))
                 {
-                    var filter = source.GetComponent<MeshFilter>();
-                    if (filter != null && filter.sharedMesh != null) sources.Add(source);
+                    if (!source.enabled || !source.gameObject.activeInHierarchy || source.name.StartsWith(ShellPrefix)) continue;
+                    if (source.GetComponent<TextMesh>() != null || IsEffectVisual(source)) continue;
+                    if (HasMesh(source)) sources.Add(source);
                 }
             }
 
@@ -179,6 +189,20 @@ namespace HexFall.Player
                 _started.Add(0f);
             }
         }
+
+        private static bool HasMesh(Renderer source)
+        {
+            if (source is SkinnedMeshRenderer skinned) return skinned.sharedMesh != null;
+            if (!(source is MeshRenderer)) return false;
+            var filter = source.GetComponent<MeshFilter>();
+            return filter != null && filter.sharedMesh != null;
+        }
+
+        // Shield, spell beam and charge orb visuals come and go on their own; they are not the body.
+        private static bool IsEffectVisual(Renderer source) =>
+            source.GetComponentInParent<MagicShield>(true) != null
+            || source.GetComponentInParent<SpellBeam>(true) != null
+            || source.GetComponentInParent<Spells.ChargeOrb>(true) != null;
 
         private static Renderer Mirror(Renderer source, int slot)
         {

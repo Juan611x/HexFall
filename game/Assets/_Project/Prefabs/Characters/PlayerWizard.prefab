@@ -25542,6 +25542,7 @@ GameObject:
   - component: {fileID: 9130773155785985674}
   - component: {fileID: 7550887148289582307}
   - component: {fileID: 2486854249523818887}
+  - component: {fileID: 1939868602547629453}
   m_Layer: 8
   m_Name: MagicShield
   m_TagString: Untagged
@@ -25643,6 +25644,23 @@ MonoBehaviour:
   motes: {fileID: 8575418631798751924}
   burst: {fileID: 3108565900525345847}
   currents: {fileID: 5436987716391347405}
+--- !u!114 &1939868602547629453
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5461458434496943423}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7ab588302c0106a48ba48b92fb016cd5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.HitShell
+  target: 1
+  slots: 3
+  spreadSeconds: 0.15
+  holdSeconds: 0.25
+  fadeSeconds: 0.4
 --- !u!1 &5561976904038287106
 GameObject:
   m_ObjectHideFlags: 0
@@ -31624,6 +31642,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
       insertIndex: -1
       addedObject: {fileID: 9144390494730397291}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5375845396053495952}
   m_SourcePrefab: {fileID: 100100000, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}
 --- !u!1 &164397724255835422 stripped
 GameObject:
@@ -31746,6 +31767,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.PlayerVitals
   displayName: Wizard
   maxHealth: 100
+  healthFloor: 0
 --- !u!114 &3225114441506897997
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -31800,6 +31822,7 @@ MonoBehaviour:
     gravity: -15
     terminalVelocity: -53
     groundedStickSpeed: -2
+    groundSnapDistance: 0.45
     coyoteSeconds: 0.12
     jumpBufferSeconds: 0.1
     jumpCooldownSeconds: 0.2
@@ -31816,7 +31839,7 @@ MonoBehaviour:
     slideSteering: 0.25
     climb:
       climbMinHeight: 0.5
-      climbMaxHeight: 1.2
+      climbMaxHeight: 1.6
       standDepth: 0.5
       overMaxThickness: 0.6
       minHeadroom: 1.8
@@ -31841,7 +31864,7 @@ MonoBehaviour:
   groundedRadius: 0.28
   groundLayers:
     serializedVersion: 2
-    m_Bits: 1
+    m_Bits: 513
   capsuleResizeSpeed: 8
 --- !u!114 &7711523911463705737
 MonoBehaviour:
@@ -32149,6 +32172,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7ab588302c0106a48ba48b92fb016cd5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.HitShell
+  target: 0
   slots: 3
   spreadSeconds: 0.15
   holdSeconds: 0.25
@@ -32218,6 +32242,23 @@ MonoBehaviour:
   rightShoulder: {fileID: 0}
   damage: 15
   surfaceDepth: 0.12
+--- !u!114 &5375845396053495952
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 164397724255835422}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8366a21a7282084faedbb0003e48863, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.PlayerHurtVoice
+  clips:
+  - {fileID: 8300000, guid: 7500d69f0fd7aa745bb15de493a11658, type: 3}
+  - {fileID: 8300000, guid: c96f8098696f83d4b8a1fb6870a37dbf, type: 3}
+  volume: 0.8
+  quietSeconds: 0.5
 --- !u!4 &276115209326657620 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 963086819041503259, guid: b0a4d629df87a8240b7c7dffd2ed85b0, type: 3}

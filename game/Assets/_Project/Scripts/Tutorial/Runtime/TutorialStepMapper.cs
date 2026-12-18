@@ -32,10 +32,24 @@ namespace HexFall.Tutorial.Runtime
             for (var i = 0; i < steps.Length; i++)
             {
                 var entry = entries[i] ?? throw new ArgumentException("Entries must not contain null.", nameof(entries));
-                steps[i] = new TutorialStep(entry.id, entry.message ?? string.Empty, ToCondition(entry));
+                steps[i] = new TutorialStep(entry.id, entry.message ?? string.Empty, ToCondition(entry), ToActions(entry), entry.endDelaySeconds);
             }
 
             return steps;
+        }
+
+        // Trimmed, non-empty actions in authored order.
+        private static IReadOnlyList<string> ToActions(TutorialStepEntry entry)
+        {
+            var actions = new List<string>();
+            if (entry.enterActions == null) return actions;
+            foreach (var action in entry.enterActions)
+            {
+                var trimmed = action?.Trim();
+                if (!string.IsNullOrEmpty(trimmed)) actions.Add(trimmed);
+            }
+
+            return actions;
         }
 
         // Objectives win over a signal, which wins over the delay.

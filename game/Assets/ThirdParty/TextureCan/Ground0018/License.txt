@@ -1,0 +1,11 @@
+Dry Straw Grass / Hay Texture (Ground 0018) by TextureCan
+https://texturecan.com/details/190
+
+License: Creative Commons CC0 1.0 Universal (public domain dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+From https://texturecan.com/terms/ : "All the PBR textures, graphics and photos offered by
+TextureCan.com are under the Creative Commons CC0 1.0 Universe License." No credit or
+attribution is required; the textures may be redistributed together with projects and 3D assets.
+
+Only the color map (ground_0018_color_1k.jpg, original, unmodified) is included.

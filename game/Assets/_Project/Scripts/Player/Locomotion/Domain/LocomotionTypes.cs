@@ -60,6 +60,9 @@ namespace HexFall.Player.Locomotion
         public float gravity = -15f;
         public float terminalVelocity = -53f;
         public float groundedStickSpeed = -2f;
+        // How far below the feet a walking body is pulled back onto walkable ground after a move that
+        // left it (stairs and steep slopes). Keep it above a stair rise (0.25) plus a margin; 0 disables.
+        public float groundSnapDistance = 0.45f;
         public float coyoteSeconds = 0.12f;
         public float jumpBufferSeconds = 0.1f;
         public float jumpCooldownSeconds = 0.2f;

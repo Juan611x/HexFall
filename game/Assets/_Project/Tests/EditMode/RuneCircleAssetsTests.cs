@@ -90,6 +90,70 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(LoadMaterial("M_RuneCircle_Teleport").shader, material.shader);
         }
 
+        private const string ZoneMarkerTexture = Root + "/Textures/T_ZoneMarker_Circle.png";
+
+        [Test]
+        public void ZoneMarkerTextureImportsLikeTheRespawnOne()
+        {
+            LoadTexture(ZoneMarkerTexture);
+            var zone = (TextureImporter)AssetImporter.GetAtPath(ZoneMarkerTexture);
+            var respawn = (TextureImporter)AssetImporter.GetAtPath($"{Root}/Textures/T_RuneCircle_Respawn.png");
+            Assert.AreEqual(respawn.textureType, zone.textureType);
+            Assert.AreEqual(respawn.wrapMode, zone.wrapMode);
+            Assert.AreEqual(respawn.filterMode, zone.filterMode);
+            Assert.AreEqual(respawn.sRGBTexture, zone.sRGBTexture);
+            Assert.AreEqual(respawn.alphaSource, zone.alphaSource);
+            Assert.AreEqual(respawn.mipmapEnabled, zone.mipmapEnabled);
+            Assert.AreEqual(respawn.maxTextureSize, zone.maxTextureSize);
+            Assert.AreEqual(TextureWrapMode.Clamp, zone.wrapMode);
+        }
+
+        [Test]
+        public void ZoneMarkerTextureIsBlackAtItsEdges()
+        {
+            LoadTexture(ZoneMarkerTexture);
+            var source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            Assert.IsTrue(source.LoadImage(File.ReadAllBytes(Path.Combine(Directory.GetCurrentDirectory(), ZoneMarkerTexture))));
+            var pixels = source.GetPixels32();
+            int w = source.width, h = source.height, max = 0;
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                {
+                    if (x >= 4 && x < w - 4 && y >= 4 && y < h - 4) continue;
+                    var p = pixels[y * w + x];
+                    max = Mathf.Max(max, p.r, p.g, p.b);
+                }
+            Object.DestroyImmediate(source);
+            Assert.AreEqual(512, w);
+            Assert.LessOrEqual(max, 2, $"Bright pixel (max channel {max}) within 4px of the border.");
+        }
+
+        private const string StarTexturePath = Root + "/Textures/T_ZoneMarker_Star.png";
+
+        [Test]
+        public void ZoneMarkerStarTextureIsBlackAtItsEdgesAndBrightAtTheCentre()
+        {
+            LoadTexture(StarTexturePath);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(StarTexturePath);
+            Assert.AreEqual(TextureWrapMode.Clamp, importer.wrapMode);
+            var source = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            Assert.IsTrue(source.LoadImage(File.ReadAllBytes(Path.Combine(Directory.GetCurrentDirectory(), StarTexturePath))));
+            var pixels = source.GetPixels32();
+            int w = source.width, h = source.height, max = 0;
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++)
+                    if (x < 2 || x >= w - 2 || y < 2 || y >= h - 2)
+                    {
+                        var p = pixels[y * w + x];
+                        max = Mathf.Max(max, p.r, p.g, p.b);
+                    }
+            var centre = pixels[(h / 2) * w + w / 2];
+            Object.DestroyImmediate(source);
+            Assert.AreEqual(w, h);
+            Assert.LessOrEqual(max, 2, "Black border.");
+            Assert.GreaterOrEqual(centre.r, 240, "Bright core.");
+        }
+
         [TestCase("M_RuneSparks_Respawn")]
         [TestCase("M_RuneEmbers_Respawn")]
         public void RespawnParticlesAreWhiteNotTinted(string materialName)

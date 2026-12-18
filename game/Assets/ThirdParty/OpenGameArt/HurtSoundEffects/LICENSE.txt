@@ -1,0 +1,5 @@
+Hurt Sound Effects - EZduzziteh
+https://opengameart.org/content/hurt-sound-effects
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+Only hurt_02.mp3 and hurt_03.mp3 are imported; both are used unmodified.

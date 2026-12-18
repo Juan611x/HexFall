@@ -13,7 +13,7 @@ namespace HexFall.Player.Locomotion
         [Header("Ground check")]
         [SerializeField] private float groundedOffset = -0.14f;
         [SerializeField] private float groundedRadius = 0.28f;
-        [SerializeField] private LayerMask groundLayers = 1;
+        [SerializeField] private LayerMask groundLayers = 1 | (1 << CollisionLayers.PlayerBlocker);
         [Header("Capsule")]
         [Tooltip("Height change per second when crouching or standing up.")]
         [SerializeField] private float capsuleResizeSpeed = 8f;
@@ -25,6 +25,7 @@ namespace HexFall.Player.Locomotion
         private LedgeProbe _ledgeProbe;
         private float _feetOffset;
         private float _height;
+        private readonly RaycastHit[] _snapHits = new RaycastHit[8];
 
         // Raised after the body was placed discontinuously (rune circle, spawn placement) with its new pose,
         // so a network layer can teleport the synced transform instead of interpolating across the jump.
@@ -128,9 +129,40 @@ namespace HexFall.Player.Locomotion
             ApplyCapsule(deltaTime);
 
             if (Machine.Current == LocomotionStateId.Climb) FollowClimbPath();
-            else _controller.Move(Machine.Context.Velocity * deltaTime);
+            else
+            {
+                var wasGrounded = IsGrounded;
+                _controller.Move(Machine.Context.Velocity * deltaTime);
+                SnapToGround(wasGrounded);
+            }
             transform.rotation = Quaternion.Euler(0f, Machine.Context.FacingYaw, 0f);
         }
+
+        // Stairs and steep descents are steeper than the grounded stick speed follows, so the move leaves
+        // the surface; probe down and pull the body back on (see GroundSnap for the rules). The tick then
+        // counts as grounded, so the descent never turns into a Fall.
+        private void SnapToGround(bool wasGroundedAtStart)
+        {
+            var ctx = Machine.Context;
+            var grounded = _controller.isGrounded;
+            // Only cast when the rules could allow a snap: skips the cast on flat ground and in the air.
+            if (settings.groundSnapDistance <= 0f
+                || !GroundSnap.IsCandidate(Machine.Current, wasGroundedAtStart, grounded, ctx.Velocity.y)) return;
+
+            var drop = GroundSnap.Distance(Machine.Current, wasGroundedAtStart, grounded, ctx.Velocity.y,
+                ProbeGroundBelow(settings.groundSnapDistance), settings.groundSnapDistance, _controller.slopeLimit);
+            if (drop <= 0f) return;
+
+            var flags = _controller.Move(Vector3.down * drop);
+            if (!GroundSnap.Landed((flags & CollisionFlags.Below) != 0, _controller.isGrounded)) return;
+            Machine.MarkGrounded();
+            IsGrounded = true;
+        }
+
+        // The gap from the feet to the ground below and the slope found (see GroundSnapCaster).
+        private GroundSnapProbe ProbeGroundBelow(float maxDistance) =>
+            GroundSnapCaster.Probe(transform.TransformPoint(_controller.center), _controller.height, _controller.radius,
+                maxDistance, groundLayers, transform, _snapHits);
 
         // The ledge only matters when a jump press could start a climb (see ClimbEntry.ShouldProbe).
         // Skipping the casts otherwise keeps the probe off the hot path.

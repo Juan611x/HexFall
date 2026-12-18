@@ -5,7 +5,7 @@ namespace HexFall.Player
 {
     // The player's health. Offline, incoming hits go through the shield first (PlayerCombat), the rest is taken
     // from health, and the HUD is kept in sync. Until there is a death flow the wizard is simply restored to full
-    // health and shield charges when defeated.
+    // health and shield charges when defeated. With a health floor (the tutorial) the wizard is never defeated.
     // In a networked match the server owns health and shield (DD-024): the net layer switches this component to a
     // view with UseReplicatedState and feeds it the server's numbers through ApplyReplicated. A view never applies
     // damage or healing itself, so a client-side TakeHit can not double-apply a hit the server already resolved.
@@ -14,6 +14,8 @@ namespace HexFall.Player
     {
         [SerializeField] private string displayName = "Wizard";
         [SerializeField] private int maxHealth = 100;
+        [Tooltip("Offline only: damage never takes health below this (the tutorial uses it so the player can not die). 0 = no floor.")]
+        [SerializeField] private int healthFloor;
 
         private PlayerCombat _combat;
         private HitFeedback _feedback;
@@ -42,7 +44,7 @@ namespace HexFall.Player
         private void Awake()
         {
             _combat = GetComponent<PlayerCombat>();
-            _health = new Health(maxHealth);
+            _health = new Health(maxHealth, healthFloor);
         }
 
         private void Start()
@@ -84,7 +86,11 @@ namespace HexFall.Player
             // Offline only: every networked copy (server and host included) is a view and returned above, and shows
             // the hit from the server's hit message (NetworkVitals.ShowHit), so a hit is never shown twice.
             if (_feedback == null) _feedback = GetComponent<HitFeedback>();
-            if (_feedback != null) _feedback.Show(hit, result.Taken);
+            if (_feedback != null)
+            {
+                _feedback.Show(hit, result.Taken);
+                if (result.Grade != ParryGrade.None) _feedback.ShowShield(hit);
+            }
             LocalDamageFeed.Report(new LocalDamage(result.Taken, result.Grade, LocalDamage.OriginOf(hit), _health.Max));
             Debug.Log($"[Player] hit {hit.Damage}: {result.Grade}, took {result.Taken}, health {_health.Current}/{_health.Max}");
             if (_health.IsDead)
@@ -94,6 +100,26 @@ namespace HexFall.Player
                 _combat.RefillShield();
             }
             Push();
+        }
+
+        // Damage that skips the shield and parry and never defeats the wizard (health stays at 1 or above). Used by
+        // the tutorial. Ignored by a replicated view, like every local health change. So it does not go unnoticed it
+        // is shown as a projectile hit from a distance (StagedHit): body feedback and the local damage signal.
+        public void TakeUnblockableDamage(int amount)
+        {
+            if (_view) return;
+            var taken = _health.TakeNonLethal(amount);
+            if (taken > 0) ShowStagedHit(taken);
+            Push();
+        }
+
+        private void ShowStagedHit(int taken)
+        {
+            var shot = StagedHit.Of(transform.position, transform.forward, transform.right);
+            var hit = new HitInfo(taken, null, shot.Point, shot.Normal);
+            if (_feedback == null) _feedback = GetComponent<HitFeedback>();
+            if (_feedback != null) _feedback.Show(hit, taken);
+            LocalDamageFeed.Report(new LocalDamage(taken, ParryGrade.None, shot.Origin, _health.Max));
         }
 
         // Restores up to `amount` health. False when nothing was healed (already full).

@@ -55,23 +55,34 @@ namespace HexFall.Tutorial.Runtime
             _view.HideCard();
         }
 
-        // Info steps end quietly; a counted step is held on its done card, restarting any hold still running.
+        // Info cards end quietly; a counted card is held on its done card, restarting any hold still running.
         private void OnStepCompleted(TutorialStep step)
         {
+            // Only the last step of a card ends it; the steps before it hand over to the next entry's card.
             var index = IndexOf(step);
-            if (index < 0 || !TutorialCardBuilder.IsCounted(_entries[index])) return;
-            _doneCard = TutorialCardBuilder.DoneCard(_entries, _sequence, index);
-            _holdRemaining = _doneHoldSeconds;
+            var counted = index >= 0 && TutorialCardBuilder.CardEnd(_entries, index) == index && TutorialCardBuilder.IsCardCounted(_entries, index);
+            if (counted)
+            {
+                _doneCard = TutorialCardBuilder.DoneCard(_entries, _sequence, index);
+                _holdRemaining = _doneHoldSeconds;
+            }
+
+            if (step.EndDelaySeconds <= 0f) return;
+            // A step with an end delay raises no StepStarted next, so show its card now; IsWaiting is not set yet.
+            // An older done card must not linger over a step that has no done card of its own.
+            if (!counted) _doneCard = null;
+            Refresh(true);
         }
 
         private void OnStepStarted(TutorialStep step) => Refresh();
 
         private void OnFinished() => Refresh();
 
-        private void Refresh()
+        private void Refresh(bool completingWithDelay = false)
         {
             if (_disposed) return;
-            if (_holdRemaining > 0f && _doneCard != null)
+            // While the sequence waits out an end delay the completed step's card stays up, never the next one.
+            if ((_holdRemaining > 0f || completingWithDelay || _sequence.IsWaiting) && _doneCard != null)
             {
                 _view.ShowCard(_doneCard);
                 return;

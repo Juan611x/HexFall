@@ -44,6 +44,27 @@ namespace HexFall.UI.Tests
         {
             Assert.AreEqual(GroundMist.Anchor(new Vector3(3f, 0f, 4f), 0.5f), GroundMist.Anchor(new Vector3(3f, 30f, 4f), 0.5f));
         }
+
+        // Unity logs "Particle Orbital Velocity curves must all be in the same mode" when the linear and
+        // orbital velocity curves of an enabled velocity module disagree on their mode.
+        [Test]
+        public void NightMistVelocityCurvesShareOneMode()
+        {
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Project/Prefabs/Environment/Environment_Night.prefab");
+            Assert.IsNotNull(prefab, "Environment_Night prefab");
+            var mist = prefab.GetComponentInChildren<GroundMist>(true);
+            Assert.IsNotNull(mist, "GroundMist in Environment_Night");
+            var particles = mist.GetComponentInChildren<ParticleSystem>(true);
+            Assert.IsNotNull(particles, "mist particle system");
+            var v = particles.velocityOverLifetime;
+            Assert.IsTrue(v.enabled);
+            Assert.AreEqual(v.x.mode, v.y.mode, "x/y");
+            Assert.AreEqual(v.y.mode, v.z.mode, "y/z");
+            Assert.AreEqual(v.x.mode, v.orbitalX.mode, "linear and orbital x");
+            Assert.AreEqual(v.x.mode, v.orbitalY.mode, "linear and orbital y");
+            Assert.AreEqual(v.x.mode, v.orbitalZ.mode, "linear and orbital z");
+        }
     }
 
     public class EnvironmentApplierTests
@@ -176,6 +197,40 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(_profile.moonColor, Moon.color);
             Assert.AreEqual(0.3f, Moon.intensity, 0.0001f);
             Assert.AreEqual(0.8f, Moon.shadowStrength, 0.0001f);
+        }
+
+        [Test]
+        public void PublishesTheHeightAndNoiseFogToTheShaders()
+        {
+            _profile.heightFogDensity = 0.6f;
+            _profile.heightFogBase = 1.5f;
+            _profile.heightFogFalloff = 0.8f;
+            _profile.noiseScale = 0.15f;
+            _profile.noiseStrength = 0.7f;
+            _profile.windVelocity = new Vector3(0.4f, 0f, -0.2f);
+            _profile.heightFogColor = new Color(0.5f, 0.6f, 0.7f);
+            _profile.heightFogMaxOpacity = 0.65f;
+            EnvironmentApplier.Apply(_profile, Moon);
+
+            Assert.AreEqual(0.65f, Shader.GetGlobalFloat("_HexFogHeightMaxOpacity"), 0.0001f);
+            Assert.AreEqual(0.6f, Shader.GetGlobalFloat("_HexFogHeightDensity"), 0.0001f);
+            Assert.AreEqual(1.5f, Shader.GetGlobalFloat("_HexFogHeightBase"), 0.0001f);
+            Assert.AreEqual(0.8f, Shader.GetGlobalFloat("_HexFogHeightFalloff"), 0.0001f);
+            Assert.AreEqual(0.15f, Shader.GetGlobalFloat("_HexFogNoiseScale"), 0.0001f);
+            Assert.AreEqual(0.7f, Shader.GetGlobalFloat("_HexFogNoiseStrength"), 0.0001f);
+            Assert.AreEqual(new Vector4(0.4f, 0f, -0.2f, 0f), Shader.GetGlobalVector("_HexFogWind"));
+            Assert.AreEqual(new Vector4(0.5f, 0.6f, 0.7f, 1f), Shader.GetGlobalVector("_HexFogHeightColor"));
+        }
+
+        [Test]
+        public void ANewProfileKeepsThePlainDistanceFog()
+        {
+            Assert.AreEqual(0f, _profile.heightFogDensity);
+            Assert.AreEqual(0f, _profile.noiseStrength);
+            Assert.AreEqual(1f, _profile.heightFogMaxOpacity);
+            EnvironmentApplier.Apply(_profile, Moon);
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_HexFogHeightDensity"));
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_HexFogNoiseStrength"));
         }
 
         [Test]

@@ -367,7 +367,7 @@ namespace HexFall.Player
             var ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
             var best = ray.GetPoint(aimDistance);
             var bestDistance = aimDistance;
-            foreach (var hit in Physics.RaycastAll(ray, aimDistance, ~0, QueryTriggerInteraction.Ignore))
+            foreach (var hit in Physics.RaycastAll(ray, aimDistance, CollisionLayers.SpellHitMask, QueryTriggerInteraction.Ignore))
             {
                 if (hit.collider.transform.IsChildOf(transform) || hit.distance >= bestDistance) continue;
                 best = hit.point;
@@ -383,6 +383,9 @@ namespace HexFall.Player
 
         // Restores every shield charge. False when the shield was already full.
         public bool RefillShield() => Machine.RefillShield(Now);
+
+        // Empties the shield (the tutorial uses it so the refill pickup is not a no-op).
+        public void DrainShield() => Machine.DrainShield(Now);
 
         public HitResult ResolveHit(int damage) => Machine.ResolveHit(damage, Now);
     }

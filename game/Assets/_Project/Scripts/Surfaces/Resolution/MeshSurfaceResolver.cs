@@ -23,6 +23,12 @@ namespace HexFall.Surfaces
             textureByMaterial.Clear();
         }
 
+        // The mesh path does not need the hit point.
+        public SurfaceDefinition Resolve(Collider collider, int triangleIndex, Vector3 point)
+        {
+            return Resolve(collider, triangleIndex);
+        }
+
         public SurfaceDefinition Resolve(Collider collider, int triangleIndex)
         {
             if (collider == null) return registry.DefaultSurface;

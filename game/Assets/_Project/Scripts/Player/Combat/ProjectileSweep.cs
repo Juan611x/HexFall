@@ -13,7 +13,7 @@ namespace HexFall.Player
         {
             nearest = default;
             var found = false;
-            foreach (var hit in Physics.SphereCastAll(from, radius, direction, distance, ~0, QueryTriggerInteraction.Ignore))
+            foreach (var hit in Physics.SphereCastAll(from, radius, direction, distance, CollisionLayers.SpellHitMask, QueryTriggerInteraction.Ignore))
             {
                 if (OwnerFilter.Owns(owner, hit.collider.transform)) continue;
                 if (found && hit.distance >= nearest.distance) continue;
