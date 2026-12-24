@@ -18,6 +18,8 @@ namespace HexFall.UI.Tests
         private Action<string> _originalLoadMenu;
         private Action _originalFree;
         private int _frees;
+        // What happened on the way out, in order: unblocking locks the cursor again, so it must come first.
+        private readonly List<string> _wayOut = new List<string>();
 
         [SetUp]
         public void SetUp()
@@ -28,7 +30,13 @@ namespace HexFall.UI.Tests
             _originalLoadMenu = MatchConnection.LoadMenu;
             MatchConnection.LoadMenu = _loads.Add;
             _originalFree = CursorRelease.Free;
-            CursorRelease.Free = () => _frees++;
+            CursorRelease.Free = () =>
+            {
+                _frees++;
+                _wayOut.Add("free cursor");
+            };
+            LocalInputGate.Reset();
+            _wayOut.Clear();
         }
 
         [TearDown]
@@ -37,6 +45,7 @@ namespace HexFall.UI.Tests
             MatchConnection.LoadMenu = _originalLoadMenu;
             CursorRelease.Free = _originalFree;
             LocalPlayerName.Source = null;
+            LocalInputGate.Reset();
             MenuReturn.Clear();
             foreach (var go in _made) if (go != null) Object.DestroyImmediate(go);
             _made.Clear();
@@ -174,6 +183,65 @@ namespace HexFall.UI.Tests
             });
 
             CollectionAssert.AreEqual(new[] { MenuBootstrap.TutorialScene }, loads);
+        }
+
+        // A menu open on the way out: the gate is static, so nothing else would ever open it again.
+        private void BlockAsAnOpenMenuDoes()
+        {
+            LocalInputGate.SetBlocked(true);
+            LocalInputGate.BlockedChanged += blocked => _wayOut.Add(blocked ? "block" : "unblock");
+        }
+
+        private void AssertUnblockedBeforeTheCursorIsFreed()
+        {
+            Assert.IsFalse(LocalInputGate.Blocked);
+            CollectionAssert.AreEqual(new[] { "unblock", "free cursor" }, _wayOut);
+        }
+
+        [Test]
+        public void Leaving_a_match_with_a_menu_open_unblocks_the_input()
+        {
+            var connection = InMatch(new PlayerSession("Ash_Mage", true), out _);
+            BlockAsAnOpenMenuDoes();
+
+            connection.Leave();
+
+            AssertUnblockedBeforeTheCursorIsFreed();
+        }
+
+        [Test]
+        public void Losing_a_match_with_a_menu_open_unblocks_the_input()
+        {
+            var connection = InMatch(new PlayerSession("Ash_Mage", true), out var attempt);
+            BlockAsAnOpenMenuDoes();
+
+            attempt.OnTransportFailure();
+            Frame(connection);
+
+            AssertUnblockedBeforeTheCursorIsFreed();
+        }
+
+        [Test]
+        public void The_arena_exit_without_a_match_unblocks_the_input()
+        {
+            var exit = Make("Exit").AddComponent<MatchExit>();
+            BlockAsAnOpenMenuDoes();
+
+            exit.ReturnToLobby();
+
+            AssertUnblockedBeforeTheCursorIsFreed();
+        }
+
+        [Test]
+        public void The_tutorial_exit_unblocks_the_input()
+        {
+            var exit = Make("Exit").AddComponent<TutorialExit>();
+            exit.LoadMenu = _loads.Add;
+            BlockAsAnOpenMenuDoes();
+
+            exit.ReturnToLobby();
+
+            AssertUnblockedBeforeTheCursorIsFreed();
         }
 
         [Test]

@@ -25,7 +25,7 @@ namespace HexFall.Net
             // An arena started directly in the Editor: no menu launched it, so there is no session to hand back.
             var manager = NetworkManager.Singleton;
             if (manager != null && manager.IsListening) manager.Shutdown();
-            CursorRelease.Free();
+            CursorRelease.ForMenu();
             MatchConnection.LoadMenu(MatchConnection.MenuScene);
         }
     }

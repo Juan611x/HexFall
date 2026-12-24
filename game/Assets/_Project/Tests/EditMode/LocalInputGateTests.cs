@@ -170,6 +170,9 @@ namespace HexFall.UI.Tests
             Assert.IsFalse(_reader.ConsumeJumpPressed());
             Assert.IsFalse(_reader.ConsumeCrouchPressed());
 
+            // Released first: pressing a key that is still down raises nothing.
+            Release(Keyboard.spaceKey);
+            Release(Keyboard.cKey);
             Press(Keyboard.spaceKey);
             Press(Keyboard.cKey);
             LocalInputGate.SetBlocked(false);
@@ -403,6 +406,13 @@ namespace HexFall.UI.Tests
             Press(Keyboard.eKey);
 
             Assert.AreSame(baseSpell, combat.ActiveSpell);
+
+            // Positive control: with the gate open the very same press swaps.
+            LocalInputGate.SetBlocked(false);
+            Release(Keyboard.eKey);
+            Press(Keyboard.eKey);
+
+            Assert.AreSame(fire, combat.ActiveSpell);
         }
 
         [Test]

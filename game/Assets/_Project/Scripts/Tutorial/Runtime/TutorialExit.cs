@@ -18,7 +18,7 @@ namespace HexFall.Tutorial.Runtime
         {
             if (_left) return;
             _left = true;
-            CursorRelease.Free();
+            CursorRelease.ForMenu();
             LoadMenu(MenuBootstrap.MenuScene);
         }
     }

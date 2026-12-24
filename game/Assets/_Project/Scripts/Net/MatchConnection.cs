@@ -131,7 +131,7 @@ namespace HexFall.Net
             MenuReturn.Set(_player, notice);
             Finish();
             // The arena locks the cursor; the menu needs it.
-            CursorRelease.Free();
+            CursorRelease.ForMenu();
             LoadMenu(MenuScene);
         }
 
