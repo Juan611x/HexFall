@@ -1,15 +1,13 @@
 using NUnit.Framework;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace HexFall.UI.Tests
 {
-    // The menu as the menu scene mounts it: inside the shared screen layout, opened from the lobby.
+    // The menu as the menu scene mounts it: inside the shared screen layout, opened by its gear.
     public class LobbyOptionsMenuTests
     {
         private const string LayoutPath = "Assets/_Project/UI/Templates/ScreenLayout.uxml";
-        private const string LobbyPath = "Assets/_Project/UI/Screens/LobbyScreen.uxml";
 
         private sealed class SpyWizard : IWizardAnimator
         {
@@ -63,6 +61,7 @@ namespace HexFall.UI.Tests
         {
             Assert.AreEqual(enabled, Find("screen-content").enabledSelf, "screen");
             Assert.AreEqual(enabled, Find("back-button").enabledSelf, "back");
+            Assert.AreEqual(enabled, Find("settings-button").enabledSelf, "gear");
         }
 
         [Test]
@@ -74,8 +73,30 @@ namespace HexFall.UI.Tests
             Assert.AreSame(layout, options.parent);
             Assert.Greater(layout.IndexOf(options), layout.IndexOf(Find("screen-content")));
             Assert.Greater(layout.IndexOf(options), layout.IndexOf(Find("back-button")));
+            Assert.Greater(layout.IndexOf(options), layout.IndexOf(Find("settings-button")));
             Assert.Less(layout.IndexOf(options), layout.IndexOf(Find("scanlines")));
             Assert.AreEqual(PickingMode.Ignore, options.pickingMode, "a closed menu takes no clicks");
+        }
+
+        // The gear belongs to the layout, not to a screen, so every menu screen has it from the title on.
+        [Test]
+        public void The_gear_of_the_layout_opens_it()
+        {
+            Assert.AreEqual(DisplayStyle.Flex, Find("settings-button").style.display.value);
+
+            TestPanel.Press(Find("settings-button"));
+
+            Assert.IsTrue(_options.IsOpen);
+        }
+
+        [Test]
+        public void The_gear_is_hidden_until_there_is_a_menu_to_open()
+        {
+            _options.Dispose();
+            Assert.AreEqual(DisplayStyle.None, Find("settings-button").style.display.value);
+
+            using (var fresh = new TestPanel(LayoutPath))
+                Assert.AreEqual(DisplayStyle.None, fresh.Root.Q("settings-button").resolvedStyle.display);
         }
 
         [Test]
@@ -135,13 +156,12 @@ namespace HexFall.UI.Tests
         {
             var wizard = new SpyWizard();
             var reaction = new MenuClickCastReaction(wizard);
-            var lobby = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(LobbyPath).CloneTree();
             _options.Open();
 
             reaction.OnClick(Find("options-resume"));
             reaction.OnClick(Find("options-music-mute"));
             reaction.OnClick(Find("options-menu"));
-            reaction.OnClick(lobby.Q<Button>("settings-button"));
+            reaction.OnClick(Find("settings-button"));
 
             Assert.AreEqual(0, wizard.Casts);
         }

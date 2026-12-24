@@ -8,7 +8,6 @@ namespace HexFall.UI
         event Action CancelSearchRequested;
         event Action LeaderboardRequested;
         event Action HowToPlayRequested;
-        event Action SettingsRequested;
         event Action LogOutRequested;
 
         void ShowPlayer(PlayerSession player);

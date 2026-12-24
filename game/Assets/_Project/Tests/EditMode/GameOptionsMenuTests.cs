@@ -216,6 +216,50 @@ namespace HexFall.UI.Tests
             Assert.IsFalse(_menu.IsOpen);
         }
 
+        // Closing with Esc is no gesture a browser accepts, so the first key of play takes the cursor back.
+        [Test]
+        public void A_key_retries_a_refused_lock_without_opening_it()
+        {
+            Build();
+            GameCursor.Request(true);
+            _locked = false;
+
+            Tap(_keyboard.wKey);
+
+            Assert.IsTrue(_locked);
+            Assert.IsFalse(_menu.IsOpen);
+        }
+
+        [Test]
+        public void A_key_locks_nothing_when_the_game_wants_no_lock_or_the_menu_is_open()
+        {
+            Build();
+            Tap(_keyboard.wKey);
+            Assert.IsFalse(_locked);
+
+            OpenByEscape();
+            GameCursor.Request(true);
+            _locked = false;
+            Tap(_keyboard.wKey);
+
+            Assert.IsFalse(_locked);
+        }
+
+        [Test]
+        public void Escape_never_asks_for_the_lock_it_is_about_to_free()
+        {
+            Build();
+            GameCursor.Request(true);
+            _locked = false;
+            var asked = 0;
+            GameCursor.Write = locked => asked += locked ? 1 : 0;
+
+            Press(_keyboard.escapeKey);
+
+            Assert.AreEqual(0, asked);
+            Assert.IsTrue(_menu.IsOpen);
+        }
+
         [Test]
         public void A_click_locks_nothing_when_the_game_wants_no_lock_or_the_menu_is_open()
         {

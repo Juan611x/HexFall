@@ -11,7 +11,6 @@ namespace HexFall.UI.Tests
             public event Action CancelSearchRequested;
             public event Action LeaderboardRequested;
             public event Action HowToPlayRequested;
-            public event Action SettingsRequested;
             public event Action LogOutRequested;
 
             public PlayerSession Player;
@@ -30,7 +29,6 @@ namespace HexFall.UI.Tests
             public void RaiseCancel() => CancelSearchRequested?.Invoke();
             public void RaiseLeaderboard() => LeaderboardRequested?.Invoke();
             public void RaiseHowToPlay() => HowToPlayRequested?.Invoke();
-            public void RaiseSettings() => SettingsRequested?.Invoke();
             public void RaiseLogOut() => LogOutRequested?.Invoke();
         }
 
@@ -93,7 +91,6 @@ namespace HexFall.UI.Tests
         private SpyLauncher _launcher;
         private LobbyPresenter _presenter;
         private int _tutorialOpens;
-        private int _settingsOpens;
 
         [SetUp]
         public void SetUp()
@@ -107,9 +104,7 @@ namespace HexFall.UI.Tests
             _matchmaker = new FakeMatchmaker();
             _launcher = new SpyLauncher();
             _tutorialOpens = 0;
-            _settingsOpens = 0;
-            _presenter = new LobbyPresenter(_view, _router, _auth, _state, _matchmaker, _launcher, () => _tutorialOpens++,
-                openSettings: () => _settingsOpens++);
+            _presenter = new LobbyPresenter(_view, _router, _auth, _state, _matchmaker, _launcher, () => _tutorialOpens++);
         }
 
         [Test]
@@ -171,34 +166,11 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void LeaderboardHowToPlayAndSettingsDoNotNavigate()
+        public void LeaderboardAndHowToPlayDoNotNavigate()
         {
             _view.RaiseLeaderboard();
             _view.RaiseHowToPlay();
-            _view.RaiseSettings();
             Assert.AreEqual(ScreenId.Lobby, _router.Current);
-        }
-
-        [Test]
-        public void SettingsOpensTheOptionsWithoutDroppingARunningSearch()
-        {
-            _view.RaiseFind();
-
-            _view.RaiseSettings();
-
-            Assert.AreEqual(1, _settingsOpens);
-            Assert.IsTrue(_view.Searching);
-            Assert.AreEqual(0, _matchmaker.Cancels);
-        }
-
-        [Test]
-        public void SettingsAfterDisposeOpensNothing()
-        {
-            _presenter.Dispose();
-
-            _view.RaiseSettings();
-
-            Assert.AreEqual(0, _settingsOpens);
         }
 
         [Test]

@@ -267,14 +267,14 @@ namespace HexFall.UI
         {
             _presenter = id switch
             {
-                ScreenId.Title => new TitlePresenter(new TitleView(screen), _router),
+                ScreenId.Title => new TitlePresenter(new TitleView(screen), _router, () => _options?.Open()),
                 ScreenId.Login => new LoginPresenter(new LoginView(screen), _router, _auth, _session),
                 ScreenId.Register => new RegisterPresenter(new RegisterView(screen), _router, _auth, _session),
                 ScreenId.Verify => new VerifyPresenter(new VerifyView(screen), _router, _auth, _session),
                 ScreenId.ForgotPassword => new ForgotPasswordPresenter(new ForgotPasswordView(screen), _router, _auth, _session),
                 ScreenId.Guest => new GuestPresenter(new GuestView(screen), _router, _auth, _session, _guestNames, _names),
                 ScreenId.Lobby => new LobbyPresenter(new LobbyView(screen), _router, _auth, _session, _matchmaker, _launcher,
-                    () => OpenTutorial(_session.Current, SceneManager.LoadScene), TakeLobbyNotice(), () => _options?.Open()),
+                    () => OpenTutorial(_session.Current, SceneManager.LoadScene), TakeLobbyNotice()),
                 _ => null,
             };
         }

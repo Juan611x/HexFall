@@ -23,7 +23,7 @@ namespace HexFall.UI
         private OptionsMenuView _view;
         private OptionsMenuPresenter _menu;
         private InputAction _openPress;
-        private InputAction _click;
+        private InputAction _retryLock;
         private int _closedFrame = -1;
 
         internal OptionsContext Context
@@ -57,9 +57,10 @@ namespace HexFall.UI
             _openPress.AddBinding("<Gamepad>/start");
             _openPress.performed += OnOpenPressed;
             _openPress.Enable();
-            _click = new InputAction("RetryLock", InputActionType.Button, "<Mouse>/leftButton");
-            _click.performed += OnClick;
-            _click.Enable();
+            _retryLock = new InputAction("RetryLock", InputActionType.Button, "<Mouse>/leftButton");
+            _retryLock.AddBinding("<Keyboard>/anyKey");
+            _retryLock.performed += OnRetryLock;
+            _retryLock.Enable();
         }
 
         internal void TearDown()
@@ -67,8 +68,8 @@ namespace HexFall.UI
             if (_menu == null) return;
             _openPress.Disable();
             _openPress.Dispose();
-            _click.Disable();
-            _click.Dispose();
+            _retryLock.Disable();
+            _retryLock.Dispose();
             // The gate is static and would stay blocked for good. Closing opens it only if this menu was open, so
             // another blocker is left alone.
             _menu.Close();
@@ -99,9 +100,11 @@ namespace HexFall.UI
             }
         }
 
-        // A browser only grants a refused lock again on a user gesture.
-        private void OnClick(InputAction.CallbackContext press)
+        // A browser only grants a refused lock again on a user gesture, and Esc, which closes the menu, is not one:
+        // the next click or key is.
+        private void OnRetryLock(InputAction.CallbackContext press)
         {
+            if (press.control.device is Keyboard keyboard && keyboard.escapeKey.isPressed) return;
             if (!_menu.IsOpen && GameCursor.Wanted && !GameCursor.IsLocked) GameCursor.Request(true);
         }
 
