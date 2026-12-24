@@ -1,5 +1,6 @@
 using HexFall.Player.Actions;
 using HexFall.Player.Spells;
+using HexFall.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -146,6 +147,8 @@ namespace HexFall.Player
         // and a channel need.
         public void OnAttack(InputValue value)
         {
+            // The release is ignored too: a button let go behind a menu must not fire the charge. Step drops it.
+            if (LocalInputGate.Blocked) return;
             if (value.isPressed) StartAttackFromInput();
             else ReleaseAttack();
         }
@@ -198,7 +201,7 @@ namespace HexFall.Player
 
         public void OnParry(InputValue value)
         {
-            if (value.isPressed) Parry();
+            if (value.isPressed && !LocalInputGate.Blocked) Parry();
         }
 
         public bool Attack()
@@ -214,10 +217,11 @@ namespace HexFall.Player
         }
 
         // One frame of the machine. A hold (charge, channel) whose attack input is no longer held lost its
-        // release (focus lost, input disabled): it is dropped, not fired. Only casts started from the input count;
+        // release (focus lost, input disabled or blocked): it is dropped, not fired. Only casts started from the input count;
         // a scripted Attack() has no input to lose.
         internal void Step(float now, bool attackHeld)
         {
+            attackHeld &= !LocalInputGate.Blocked;
             if (!Machine.IsHolding) _inputCast = false;
             if (!Machine.HasPendingAttack) _inputPending = false;
             var lost = !attackHeld && Machine.IsHolding && _inputCast;
