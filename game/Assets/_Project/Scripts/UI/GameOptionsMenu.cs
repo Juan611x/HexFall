@@ -57,7 +57,8 @@ namespace HexFall.UI
             _openPress.AddBinding("<Gamepad>/start");
             _openPress.performed += OnOpenPressed;
             _openPress.Enable();
-            _retryLock = new InputAction("RetryLock", InputActionType.Button, "<Mouse>/leftButton");
+            // Pass-through: a button action would ignore a click while a key is held down.
+            _retryLock = new InputAction("RetryLock", InputActionType.PassThrough, "<Mouse>/leftButton");
             _retryLock.AddBinding("<Keyboard>/anyKey");
             _retryLock.performed += OnRetryLock;
             _retryLock.Enable();
@@ -104,6 +105,8 @@ namespace HexFall.UI
         // the next click or key is.
         private void OnRetryLock(InputAction.CallbackContext press)
         {
+            // A pass-through action also reports the release.
+            if (!press.ReadValueAsButton()) return;
             if (press.control.device is Keyboard keyboard && keyboard.escapeKey.isPressed) return;
             if (!_menu.IsOpen && GameCursor.Wanted && !GameCursor.IsLocked) GameCursor.Request(true);
         }

@@ -231,6 +231,34 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void A_click_retries_a_refused_lock_while_a_key_is_held()
+        {
+            Build();
+            Press(_keyboard.wKey);
+            GameCursor.Request(true);
+            _locked = false;
+
+            Tap(_mouse.leftButton);
+
+            Assert.IsTrue(_locked);
+        }
+
+        [Test]
+        public void Letting_go_of_a_key_or_the_button_asks_for_nothing()
+        {
+            Build();
+            Press(_keyboard.wKey);
+            Press(_mouse.leftButton);
+            GameCursor.Request(true);
+            _locked = false;
+
+            Release(_keyboard.wKey);
+            Release(_mouse.leftButton);
+
+            Assert.IsFalse(_locked);
+        }
+
+        [Test]
         public void A_key_locks_nothing_when_the_game_wants_no_lock_or_the_menu_is_open()
         {
             Build();
