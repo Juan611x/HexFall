@@ -24,7 +24,23 @@ namespace HexFall.World
         [SerializeField] private EnvironmentProfile profile;
         [SerializeField] private Light moonLight;
 
-        private void OnEnable() => Apply(profile, moonLight);
+        // The last one enabled, so a map that unloads late does not turn off the fog of the next one.
+        private static EnvironmentApplier _current;
+
+        private void OnEnable()
+        {
+            _current = this;
+            Apply(profile, moonLight);
+        }
+
+        // Unlike RenderSettings, shader globals outlive the scene: without this the ground fog would follow the
+        // player into scenes that have no environment, such as the menu.
+        private void OnDisable()
+        {
+            if (_current != this) return;
+            _current = null;
+            Shader.SetGlobalFloat(HeightDensity, 0f);
+        }
 
         private void OnValidate() => Apply(profile, moonLight);
 
