@@ -10,10 +10,10 @@ namespace HexFall.Net
     // that started the connection. It feeds the manager's events into a ConnectionAttempt and acts on the outcome:
     // a failed connection, or a server lost while the client waits in the lobby, reports back to the menu that is
     // still showing; a match lost once the arena began to load shuts the client down and brings the player back to
-    // the menu with a notice.
+    // the menu with a notice. Leaving by choice takes the same way back, with no notice.
     public sealed class MatchConnection : MonoBehaviour
     {
-        public const string MenuScene = "MainMenu";
+        public const string MenuScene = MenuBootstrap.MenuScene;
 
         // Loads the menu scene; replaced by tests, which must not leave the test scene.
         public static Action<string> LoadMenu = name => SceneManager.LoadScene(name);
@@ -70,6 +70,12 @@ namespace HexFall.Net
             Resolve();
         }
 
+        // The player chose to leave the match. Nothing happens once the connection has ended.
+        public void Leave()
+        {
+            if (!_finished) ReturnToMenu(null);
+        }
+
         public void Cancel()
         {
             _attempt.Cancel();
@@ -110,17 +116,23 @@ namespace HexFall.Net
                     break;
                 }
                 case ConnectionOutcome.Lost:
-                    MenuReturn.Set(_player, _attempt.Message);
-                    Finish();
-                    // The arena locks the cursor; the menu needs it.
-                    Cursor.lockState = CursorLockMode.None;
-                    Cursor.visible = true;
-                    LoadMenu(MenuScene);
+                    ReturnToMenu(_attempt.Message);
                     break;
                 case ConnectionOutcome.Cancelled:
                     Finish();
                     break;
             }
+        }
+
+        // Finish marks the connection ended and unsubscribes before it shuts down, so nothing our own shutdown
+        // raises can send the player back a second time.
+        private void ReturnToMenu(string notice)
+        {
+            MenuReturn.Set(_player, notice);
+            Finish();
+            // The arena locks the cursor; the menu needs it.
+            CursorRelease.ForMenu();
+            LoadMenu(MenuScene);
         }
 
         // Stops the client and removes its manager; the next match starts from a fresh one.
@@ -136,7 +148,8 @@ namespace HexFall.Net
                 _manager.Shutdown();
             }
 
-            Destroy(gameObject);
+            if (Application.isPlaying) Destroy(gameObject);
+            else DestroyImmediate(gameObject); // edit-mode tests
         }
     }
 }

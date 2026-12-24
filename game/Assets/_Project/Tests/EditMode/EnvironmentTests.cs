@@ -78,6 +78,7 @@ namespace HexFall.UI.Tests
         private AmbientMode _savedAmbientMode;
         private Color _savedSky, _savedEquator, _savedGround;
         private float _savedReflection;
+        private float _savedGroundFog;
         private Light _savedSun;
         private GameObject _lightObject;
         private EnvironmentProfile _profile;
@@ -98,6 +99,7 @@ namespace HexFall.UI.Tests
             _savedGround = RenderSettings.ambientGroundColor;
             _savedReflection = RenderSettings.reflectionIntensity;
             _savedSun = RenderSettings.sun;
+            _savedGroundFog = Shader.GetGlobalFloat("_HexFogHeightDensity");
 
             _lightObject = new GameObject("TestMoon", typeof(Light));
             _profile = ScriptableObject.CreateInstance<EnvironmentProfile>();
@@ -138,6 +140,7 @@ namespace HexFall.UI.Tests
             RenderSettings.ambientGroundColor = _savedGround;
             RenderSettings.reflectionIntensity = _savedReflection;
             RenderSettings.sun = _savedSun;
+            Shader.SetGlobalFloat("_HexFogHeightDensity", _savedGroundFog);
             Object.DestroyImmediate(_lightObject);
             Object.DestroyImmediate(_profile);
         }
@@ -231,6 +234,47 @@ namespace HexFall.UI.Tests
             EnvironmentApplier.Apply(_profile, Moon);
             Assert.AreEqual(0f, Shader.GetGlobalFloat("_HexFogHeightDensity"));
             Assert.AreEqual(0f, Shader.GetGlobalFloat("_HexFogNoiseStrength"));
+        }
+
+        [Test]
+        public void LeavingAMapTurnsItsGroundFogOff()
+        {
+            _profile.heightFogDensity = 0.6f;
+            var map = EnableApplier(_profile);
+            Assert.AreEqual(0.6f, Shader.GetGlobalFloat("_HexFogHeightDensity"), 0.0001f);
+
+            Object.DestroyImmediate(map);
+
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_HexFogHeightDensity"));
+        }
+
+        [Test]
+        public void LeavingAMapKeepsTheGroundFogOfTheNextOne()
+        {
+            var previous = EnableApplier(_profile);
+            _profile.heightFogDensity = 0.6f;
+            var next = EnableApplier(_profile);
+            try
+            {
+                Object.DestroyImmediate(previous);
+                Assert.AreEqual(0.6f, Shader.GetGlobalFloat("_HexFogHeightDensity"), 0.0001f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(next);
+            }
+        }
+
+        private static GameObject EnableApplier(EnvironmentProfile profile)
+        {
+            var map = new GameObject("TestEnvironment");
+            map.SetActive(false);
+            var applier = map.AddComponent<EnvironmentApplier>();
+            var serialized = new UnityEditor.SerializedObject(applier);
+            serialized.FindProperty("profile").objectReferenceValue = profile;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            map.SetActive(true);
+            return map;
         }
 
         [Test]

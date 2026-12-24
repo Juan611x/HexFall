@@ -88,6 +88,9 @@
 
 .hf-icon { width: 26px; height: 26px; }
 
+/* The options gear, in the same corner of every menu screen. */
+.hf-settings { position: absolute; right: 48px; top: 32px; width: 44px; height: 44px; }
+
 .hf-error { margin: 0; padding: 0; color: var(--hf-color-danger); font-size: 16px; white-space: normal; }
 
 .hf-help { font-size: 15px; margin: 6px 0 0 0; padding: 0; white-space: normal; color: var(--hf-color-text-muted); }
@@ -201,13 +204,12 @@
 }
 .lobby__stats { color: var(--hf-color-text-muted); font-size: 15px; }
 .lobby__card { flex-shrink: 0; }
-/* The shared SOUND trigger floats over the header (right: 96px, ~150px wide), so the region label
-   reserves that space in flow and shrinks with an ellipsis instead of sliding under it. */
-.lobby__right { flex-direction: row; align-items: center; flex-shrink: 1; min-width: 0; margin-left: 16px; }
+.lobby__right { flex-direction: row; align-items: center; flex-shrink: 1; min-width: 0; min-height: 44px; margin-left: 16px; }
 .lobby__region {
     flex-shrink: 1;
     min-width: 0;
-    margin-right: 168px;
+    /* Leaves the corner to the gear of the shared layout. */
+    margin-right: 66px;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -218,7 +220,6 @@
     color: var(--hf-color-text-soft);
     font-size: 16px;
 }
-.lobby__settings { width: 44px; height: 44px; }
 .lobby__main > * { margin-bottom: 18px; }
 .lobby__main > .hf-text--title { margin-bottom: 6px; }
 .hf-btn--big { height: 96px; font-size: 34px; }
@@ -234,6 +235,11 @@
 
 .hf-psx-ui .hf-help { font-size: 18px; }
 .hf-psx-ui .hf-rule__text { font-size: 18px; }
+
+/* The options menu over the menu screens: the frame rate sits above the gear, and the screen held back
+   behind it is only dimmed by the menu's own overlay. */
+#layout-root .options__fps { top: 6px; }
+#screen-content:disabled, #screen-content:disabled *, #back-button:disabled, #settings-button:disabled { opacity: 1; }
 
 /* Responsive layout: every screen is a flex column (optional header, main row, optional footer).
    Content columns scale with the panel scale mode (match height) and are capped by max-width,

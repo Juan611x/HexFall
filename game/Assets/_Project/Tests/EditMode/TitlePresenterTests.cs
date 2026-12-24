@@ -23,13 +23,15 @@ namespace HexFall.UI.Tests
         private FakeTitleView _view;
         private ScreenRouter _router;
         private TitlePresenter _presenter;
+        private int _settingsOpens;
 
         [SetUp]
         public void SetUp()
         {
+            _settingsOpens = 0;
             _view = new FakeTitleView();
             _router = new ScreenRouter(ScreenId.Title);
-            _presenter = new TitlePresenter(_view, _router);
+            _presenter = new TitlePresenter(_view, _router, () => _settingsOpens++);
         }
 
         [Test]
@@ -54,9 +56,10 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void SettingsRequestedDoesNotNavigate()
+        public void SettingsRequestedOpensTheOptionsWithoutNavigating()
         {
             _view.RaiseSettings();
+            Assert.AreEqual(1, _settingsOpens);
             Assert.AreEqual(ScreenId.Title, _router.Current);
         }
 
@@ -75,7 +78,9 @@ namespace HexFall.UI.Tests
             _view.RaiseLogin();
             _view.RaiseCreateAccount();
             _view.RaiseGuest();
+            _view.RaiseSettings();
 
+            Assert.AreEqual(0, _settingsOpens);
             Assert.AreEqual(ScreenId.Title, _router.Current);
         }
     }

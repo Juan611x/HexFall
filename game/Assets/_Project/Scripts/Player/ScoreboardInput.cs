@@ -42,10 +42,12 @@ namespace HexFall.Player
             _action.started += OnStarted;
             _action.canceled += OnCanceled;
             _action.Enable();
+            LocalInputGate.BlockedChanged += OnBlockedChanged;
         }
 
         public void StopListening()
         {
+            LocalInputGate.BlockedChanged -= OnBlockedChanged;
             if (_action != null)
             {
                 _action.started -= OnStarted;
@@ -65,9 +67,15 @@ namespace HexFall.Player
             _copy = null;
         }
 
-        private void OnStarted(InputAction.CallbackContext context) => Set(true);
+        private void OnStarted(InputAction.CallbackContext context) => Set(!LocalInputGate.Blocked);
 
         private void OnCanceled(InputAction.CallbackContext context) => Set(false);
+
+        // A menu opening over the standings puts them away.
+        private void OnBlockedChanged(bool blocked)
+        {
+            if (blocked) Set(false);
+        }
 
         private void Set(bool held)
         {

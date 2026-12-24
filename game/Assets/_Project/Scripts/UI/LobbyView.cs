@@ -21,7 +21,6 @@ namespace HexFall.UI
         public event Action CancelSearchRequested;
         public event Action LeaderboardRequested;
         public event Action HowToPlayRequested;
-        public event Action SettingsRequested;
         public event Action LogOutRequested;
 
         public LobbyView(VisualElement root)
@@ -39,7 +38,6 @@ namespace HexFall.UI
             root.Q<Button>("cancel-search-button").clicked += () => CancelSearchRequested?.Invoke();
             root.Q<Button>("leaderboard-button").clicked += () => LeaderboardRequested?.Invoke();
             root.Q<Button>("how-to-play-button").clicked += () => HowToPlayRequested?.Invoke();
-            root.Q<Button>("settings-button").clicked += () => SettingsRequested?.Invoke();
             root.Q<Button>("logout-button").clicked += () => LogOutRequested?.Invoke();
 
             _blinker = _blink.schedule.Execute(() => _blink.style.opacity = _blink.resolvedStyle.opacity > 0.5f ? 0.2f : 1f).Every(450);

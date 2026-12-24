@@ -5,7 +5,7 @@ using UnityEngine;
 namespace HexFall.World
 {
     // Fire-and-forget 3D one-shots for world objects (rune circles, pickups). The level is the base
-    // volume of the component times the effects level the player saved in the menu, like the wizard SFX.
+    // volume of the component times the player's effects level, like the wizard SFX.
     // Requested is raised before anything plays (with the unscaled volume) so tests need no audio device.
     public static class SpatialSfx
     {
@@ -14,8 +14,8 @@ namespace HexFall.World
         public const float DefaultMinDistance = 4f;
         public const float DefaultMaxDistance = 40f;
 
-        // The effects level the player saved in the menu's sound settings.
-        public static float EffectsLevel() => new SoundSettings(new PlayerPrefsSoundSettingsStore().Load()).EffectsMultiplier;
+        // The player's current effects level.
+        public static float EffectsLevel() => GameSettings.Sound.EffectsMultiplier;
 
         public static float Scaled(float volume, float effectsLevel) => Mathf.Clamp01(volume * effectsLevel);
 

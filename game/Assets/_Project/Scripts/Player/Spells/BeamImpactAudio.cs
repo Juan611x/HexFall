@@ -31,17 +31,24 @@ namespace HexFall.Player
             }
 
             transform.position = point;
-            if (Active && ReferenceEquals(clip, CurrentClip)) return;
+            if (Active && ReferenceEquals(clip, CurrentClip))
+            {
+                // A held beam keeps its loop, so a mixer change has to reach the source already playing.
+                ApplyVolume(volume);
+                return;
+            }
 
             Build();
             _source.clip = clip;
-            _source.volume = SpatialSfx.Scaled(volume, SpatialSfx.EffectsLevel());
+            ApplyVolume(volume);
             _source.time = BoltFlightAudio.StartOffset(clip.length, Random.value);
             if (Application.isPlaying) _source.Play();
             CurrentClip = clip;
             Active = true;
             Starts++;
         }
+
+        private void ApplyVolume(float volume) => _source.volume = SpatialSfx.Scaled(volume, SpatialSfx.EffectsLevel());
 
         public void Stop()
         {

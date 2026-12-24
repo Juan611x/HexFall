@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 namespace HexFall.UI
@@ -11,6 +12,9 @@ namespace HexFall.UI
     [RequireComponent(typeof(UIDocument))]
     public sealed class MenuBootstrap : MonoBehaviour
     {
+        public const string TutorialScene = "Tutorial";
+        public const string MenuScene = "MainMenu";
+
         [SerializeField] private VisualTreeAsset titleScreen;
         [SerializeField] private VisualTreeAsset loginScreen;
         [SerializeField] private VisualTreeAsset registerScreen;
@@ -36,9 +40,7 @@ namespace HexFall.UI
         private INameAvailability _names;
         private SessionState _session;
         private GuestNameGenerator _guestNames;
-        private SoundSettings _sound;
-        private SoundSettingsSaver _soundSaver;
-        private SoundMixerPresenter _mixer;
+        private LobbyOptionsMenu _options;
         private IMatchmaker _matchmaker;
         private IMatchLauncher _launcher;
         private Coroutine _starting;
@@ -48,13 +50,10 @@ namespace HexFall.UI
         {
             _root = GetComponent<UIDocument>().rootVisualElement;
             var root = _root;
-            var soundStore = new PlayerPrefsSoundSettingsStore();
-            _sound = new SoundSettings(soundStore.Load());
-            _soundSaver = new SoundSettingsSaver(_sound, soundStore);
             var canPlay = audioLibrary != null;
-            IMenuSfx menuSfx = canPlay && uiAudioSource != null ? new UnityMenuSfx(uiAudioSource, audioLibrary, () => _sound.EffectsMultiplier) : new SilentSfx();
+            IMenuSfx menuSfx = canPlay && uiAudioSource != null ? new UnityMenuSfx(uiAudioSource, audioLibrary, () => GameSettings.Sound.EffectsMultiplier) : new SilentSfx();
             ISpellSfx spellSfx = canPlay && spellAudioSource != null
-                ? new UnitySpellSfx(spellAudioSource, audioLibrary, new SpellPicker(new System.Random().Next), () => _sound.EffectsMultiplier)
+                ? new UnitySpellSfx(spellAudioSource, audioLibrary, new SpellPicker(new System.Random().Next), () => GameSettings.Sound.EffectsMultiplier)
                 : new SilentSfx();
             _soundReaction = new MenuSoundReaction(menuSfx);
             _castReaction = new MenuClickCastReaction(new SpellSoundWizardAnimator(new AnimatorWizardAnimator(wizardAnimator), spellSfx));
@@ -121,14 +120,14 @@ namespace HexFall.UI
             else if (_auth is FakeAuthService fake) _names = new FakeNameAvailability(fake);
             else _names = null;
 
-            // Coming back from a match that was lost, the player is still signed in (guests are never restored).
+            // Coming back from a match or the tutorial, the player is still signed in (guests are never restored).
             if (MenuReturn.TryTake(out var returning, out var notice))
             {
                 _starting = null;
                 _session.Current = returning;
                 _lobbyNotice = notice;
                 _router.ResetTo(ScreenId.Lobby);
-                CreateMixer();
+                CreateOptions();
                 yield break;
             }
 
@@ -149,11 +148,11 @@ namespace HexFall.UI
                 _host.ShowCurrent();
             }
 
-            CreateMixer();
+            CreateOptions();
         }
 
-        private void CreateMixer() =>
-            _mixer = new SoundMixerPresenter(new SoundMixerView(_root.Q<VisualElement>("sound-mixer")), _sound);
+        private void CreateOptions() => _options = new LobbyOptionsMenu(_root, GameSettings.Sound, GameSettings.Controls,
+            GameSettings.Display, new ScreenFullscreen());
 
         private static RuntimeConfig LoadLocalConfig()
         {
@@ -186,10 +185,8 @@ namespace HexFall.UI
             _root?.UnregisterCallback<PointerEnterEvent>(OnPanelPointerEnter, TrickleDown.TrickleDown);
             _root?.UnregisterCallback<KeyDownEvent>(OnPanelKeyDown, TrickleDown.TrickleDown);
             _root = null;
-            _mixer?.Dispose();
-            _mixer = null;
-            _soundSaver?.Dispose();
-            _soundSaver = null;
+            _options?.Dispose();
+            _options = null;
             _presenter?.Dispose();
             _presenter = null;
             _host?.Dispose();
@@ -201,6 +198,7 @@ namespace HexFall.UI
             var delta = Time.unscaledDeltaTime;
             (_presenter as ITickable)?.Tick(delta);
             _music?.Tick(delta);
+            _options?.Tick(delta);
         }
 
         private MenuMusicPlayer CreateMusic()
@@ -217,7 +215,12 @@ namespace HexFall.UI
                 new[] { audioLibrary.themeVolume, audioLibrary.ambientVolume },
                 audioLibrary.musicFadeInSeconds,
                 requireGesture,
-                () => _sound.MusicMultiplier);
+                // The theme is music; the forest layer is ambience.
+                new Func<float>[]
+                {
+                    () => GameSettings.Sound.MusicMultiplier,
+                    () => GameSettings.Sound.AmbienceMultiplier,
+                });
         }
 
         private void OnPanelKeyDown(KeyDownEvent evt) => _music?.OnUserGesture();
@@ -264,15 +267,24 @@ namespace HexFall.UI
         {
             _presenter = id switch
             {
-                ScreenId.Title => new TitlePresenter(new TitleView(screen), _router),
+                ScreenId.Title => new TitlePresenter(new TitleView(screen), _router, () => _options?.Open()),
                 ScreenId.Login => new LoginPresenter(new LoginView(screen), _router, _auth, _session),
                 ScreenId.Register => new RegisterPresenter(new RegisterView(screen), _router, _auth, _session),
                 ScreenId.Verify => new VerifyPresenter(new VerifyView(screen), _router, _auth, _session),
                 ScreenId.ForgotPassword => new ForgotPasswordPresenter(new ForgotPasswordView(screen), _router, _auth, _session),
                 ScreenId.Guest => new GuestPresenter(new GuestView(screen), _router, _auth, _session, _guestNames, _names),
-                ScreenId.Lobby => new LobbyPresenter(new LobbyView(screen), _router, _auth, _session, _matchmaker, _launcher, TakeLobbyNotice()),
+                ScreenId.Lobby => new LobbyPresenter(new LobbyView(screen), _router, _auth, _session, _matchmaker, _launcher,
+                    () => OpenTutorial(_session.Current, SceneManager.LoadScene), TakeLobbyNotice()),
                 _ => null,
             };
+        }
+
+        // The tutorial is another scene, so the session travels the way it does out of a match: the menu that loads
+        // afterwards finds it, and a guest is still signed in.
+        internal static void OpenTutorial(PlayerSession player, Action<string> load)
+        {
+            MenuReturn.Set(player, null);
+            load(TutorialScene);
         }
 
         // The notice from a lost match is shown once, the first time the lobby appears.

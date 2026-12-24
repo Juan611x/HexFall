@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HexFall.Player.Spells;
+using HexFall.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -55,7 +56,7 @@ namespace HexFall.Player
         // Interact input (Send Messages): only the press counts.
         public void OnInteract(InputValue value)
         {
-            if (value.isPressed) Interact();
+            if (value.isPressed && !LocalInputGate.Blocked) Interact();
         }
 
         // A pickup was touched: it only registers in reach (the prompt shows); swapping waits for Interact.
