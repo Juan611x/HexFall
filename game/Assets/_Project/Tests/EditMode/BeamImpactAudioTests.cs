@@ -15,7 +15,6 @@ namespace HexFall.UI.Tests
     public class BeamImpactAudioTests
     {
         private readonly List<Object> _made = new List<Object>();
-        private SoundSettingsState _savedSound;
         private AudioClip _enemy;
         private AudioClip _surface;
 
@@ -28,16 +27,15 @@ namespace HexFall.UI.Tests
         private static void Set(object target, string field, object value) =>
             target.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance).SetValue(target, value);
 
-        private static void SetEffectsLevel(int level) =>
-            new PlayerPrefsSoundSettingsStore().Save(new SoundSettingsState(false, SoundSettings.MaxLevel, false, level, false));
+        private static void SetEffectsLevel(int level) => GameSettings.Sound.SetLevel(SoundChannel.Effects, level);
 
         private AudioClip NewClip(string name) => Track(AudioClip.Create(name, 4800, 1, 48000, false));
 
         [SetUp]
         public void SetUp()
         {
-            _savedSound = new PlayerPrefsSoundSettingsStore().Load();
-            SetEffectsLevel(100);
+            // A replaced instance is never saved, so the player's own mix is left alone.
+            GameSettings.Replace(new SoundSettings(), null, null);
             _enemy = NewClip("enemyHit");
             _surface = NewClip("surfaceHit");
         }
@@ -45,7 +43,7 @@ namespace HexFall.UI.Tests
         [TearDown]
         public void TearDown()
         {
-            new PlayerPrefsSoundSettingsStore().Save(_savedSound);
+            GameSettings.Reload();
             foreach (var o in _made) if (o != null) Object.DestroyImmediate(o);
             _made.Clear();
         }

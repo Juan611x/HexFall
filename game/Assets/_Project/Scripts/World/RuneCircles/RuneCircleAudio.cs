@@ -1,8 +1,9 @@
+using HexFall.UI;
 using UnityEngine;
 
 namespace HexFall.World.RuneCircles
 {
-    // Layer 1 of a circle's sound: an optional ambient loop emitted by the circle itself (3D, effects
+    // Layer 1 of a circle's sound: an optional ambient loop emitted by the circle itself (3D, ambience
     // volume, linear rolloff so it is only heard close to the circle). With no clip the circle is silent.
     // The loop starts at a random point so several circles of one kind do not play in phase. The sound
     // each effect makes when the circle fires belongs to the effect (layer 2).
@@ -12,6 +13,8 @@ namespace HexFall.World.RuneCircles
         [Range(0f, 1f)] [SerializeField] private float ambientVolume = 0.5f;
         [SerializeField] private float minDistance = 1.5f;
         [SerializeField] private float maxDistance = 12f;
+
+        private AudioSource _source;
 
         public AudioClip AmbientClip => ambientClip;
         public float AmbientVolume => ambientVolume;
@@ -40,8 +43,17 @@ namespace HexFall.World.RuneCircles
             source.rolloffMode = AudioRolloffMode.Linear;
             source.minDistance = minDistance;
             source.maxDistance = maxDistance;
-            source.volume = SpatialSfx.Scaled(ambientVolume, SpatialSfx.EffectsLevel());
+            _source = source;
+            ApplyVolume();
             return source;
+        }
+
+        // The loop outlives mixer changes, so the level is read again every frame.
+        private void Update() => ApplyVolume();
+
+        private void ApplyVolume()
+        {
+            if (_source != null) _source.volume = SpatialSfx.Scaled(ambientVolume, GameSettings.Sound.AmbienceMultiplier);
         }
 
         private void Start()

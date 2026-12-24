@@ -109,7 +109,7 @@ namespace HexFall.UI.Tests
         // ---- looping sound ---------------------------------------------------------------------------------------
 
         [Test]
-        public void FireOrbAudio_sets_the_volume_from_the_effects_level()
+        public void FireOrbAudio_scales_its_base_volume_by_the_level()
         {
             var go = new GameObject("audio");
             _made.Add(go);
@@ -121,7 +121,7 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(SpatialSfx.Scaled(0.6f, 0.5f), source.volume, 1e-6f);
 
             audio.ApplyVolume(0f);
-            Assert.AreEqual(0f, source.volume, 1e-6f, "muted effects mute the fire");
+            Assert.AreEqual(0f, source.volume, 1e-6f, "a muted channel mutes the fire");
         }
 
         // ---- prefab ----------------------------------------------------------------------------------------------

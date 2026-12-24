@@ -39,8 +39,6 @@ namespace HexFall.UI
         private INameAvailability _names;
         private SessionState _session;
         private GuestNameGenerator _guestNames;
-        private SoundSettings _sound;
-        private SoundSettingsSaver _soundSaver;
         private SoundMixerPresenter _mixer;
         private IMatchmaker _matchmaker;
         private IMatchLauncher _launcher;
@@ -51,13 +49,10 @@ namespace HexFall.UI
         {
             _root = GetComponent<UIDocument>().rootVisualElement;
             var root = _root;
-            var soundStore = new PlayerPrefsSoundSettingsStore();
-            _sound = new SoundSettings(soundStore.Load());
-            _soundSaver = new SoundSettingsSaver(_sound, soundStore);
             var canPlay = audioLibrary != null;
-            IMenuSfx menuSfx = canPlay && uiAudioSource != null ? new UnityMenuSfx(uiAudioSource, audioLibrary, () => _sound.EffectsMultiplier) : new SilentSfx();
+            IMenuSfx menuSfx = canPlay && uiAudioSource != null ? new UnityMenuSfx(uiAudioSource, audioLibrary, () => GameSettings.Sound.EffectsMultiplier) : new SilentSfx();
             ISpellSfx spellSfx = canPlay && spellAudioSource != null
-                ? new UnitySpellSfx(spellAudioSource, audioLibrary, new SpellPicker(new System.Random().Next), () => _sound.EffectsMultiplier)
+                ? new UnitySpellSfx(spellAudioSource, audioLibrary, new SpellPicker(new System.Random().Next), () => GameSettings.Sound.EffectsMultiplier)
                 : new SilentSfx();
             _soundReaction = new MenuSoundReaction(menuSfx);
             _castReaction = new MenuClickCastReaction(new SpellSoundWizardAnimator(new AnimatorWizardAnimator(wizardAnimator), spellSfx));
@@ -156,7 +151,7 @@ namespace HexFall.UI
         }
 
         private void CreateMixer() =>
-            _mixer = new SoundMixerPresenter(new SoundMixerView(_root.Q<VisualElement>("sound-mixer")), _sound);
+            _mixer = new SoundMixerPresenter(new SoundMixerView(_root.Q<VisualElement>("sound-mixer")), GameSettings.Sound);
 
         private static RuntimeConfig LoadLocalConfig()
         {
@@ -191,8 +186,6 @@ namespace HexFall.UI
             _root = null;
             _mixer?.Dispose();
             _mixer = null;
-            _soundSaver?.Dispose();
-            _soundSaver = null;
             _presenter?.Dispose();
             _presenter = null;
             _host?.Dispose();
@@ -220,7 +213,12 @@ namespace HexFall.UI
                 new[] { audioLibrary.themeVolume, audioLibrary.ambientVolume },
                 audioLibrary.musicFadeInSeconds,
                 requireGesture,
-                () => _sound.MusicMultiplier);
+                // The theme is music; the forest layer is ambience.
+                new Func<float>[]
+                {
+                    () => GameSettings.Sound.MusicMultiplier,
+                    () => GameSettings.Sound.AmbienceMultiplier,
+                });
         }
 
         private void OnPanelKeyDown(KeyDownEvent evt) => _music?.OnUserGesture();

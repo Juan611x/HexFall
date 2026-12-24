@@ -15,25 +15,23 @@ namespace HexFall.UI.Tests
     public class BoltFlightAudioOneShotTests
     {
         private readonly List<Object> _made = new List<Object>();
-        private SoundSettingsState _savedSound;
 
         [SetUp]
         public void SetUp()
         {
-            _savedSound = new PlayerPrefsSoundSettingsStore().Load();
-            SetEffectsLevel(100);
+            // A replaced instance is never saved, so the player's own mix is left alone.
+            GameSettings.Replace(new SoundSettings(), null, null);
         }
 
         [TearDown]
         public void TearDown()
         {
-            new PlayerPrefsSoundSettingsStore().Save(_savedSound);
+            GameSettings.Reload();
             foreach (var o in _made) if (o != null) Object.DestroyImmediate(o);
             _made.Clear();
         }
 
-        private static void SetEffectsLevel(int level) =>
-            new PlayerPrefsSoundSettingsStore().Save(new SoundSettingsState(false, SoundSettings.MaxLevel, false, level, false));
+        private static void SetEffectsLevel(int level) => GameSettings.Sound.SetLevel(SoundChannel.Effects, level);
 
         private T Track<T>(T o) where T : Object
         {

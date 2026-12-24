@@ -51,6 +51,7 @@ namespace HexFall.UI.Tests
         public void TearDown()
         {
             SpatialSfx.Requested -= OnRequested;
+            GameSettings.Reload();
             foreach (var o in _spawned) if (o != null) Object.DestroyImmediate(o);
             _spawned.Clear();
         }
@@ -173,6 +174,9 @@ namespace HexFall.UI.Tests
             var audio = NewObject(Vector3.zero).AddComponent<RuneCircleAudio>();
             var clip = NewClip("ambient");
             audio.ConfigureAmbient(clip, 0.5f);
+            var sound = new SoundSettings();
+            sound.SetLevel(SoundChannel.Ambience, 60);
+            GameSettings.Replace(sound, null, null);
 
             var source = audio.Build();
 
@@ -182,7 +186,7 @@ namespace HexFall.UI.Tests
             Assert.IsFalse(source.playOnAwake);
             Assert.AreEqual(1f, source.spatialBlend, 0.0001f);
             Assert.Greater(source.maxDistance, source.minDistance);
-            Assert.AreEqual(0.5f * SpatialSfx.EffectsLevel(), source.volume, 0.0001f);
+            Assert.AreEqual(0.3f, source.volume, 0.0001f);
         }
 
         private static GameObject Load(string name)

@@ -18,14 +18,13 @@ namespace HexFall.UI.Tests
         private readonly List<Object> _made = new List<Object>();
         private readonly List<(AudioClip clip, Vector3 position, float volume)> _requests =
             new List<(AudioClip, Vector3, float)>();
-        private SoundSettingsState _savedSound;
 
         [SetUp]
         public void SetUp()
         {
             _requests.Clear();
-            _savedSound = new PlayerPrefsSoundSettingsStore().Load();
-            SetEffectsLevel(100);
+            // A replaced instance is never saved, so the player's own mix is left alone.
+            GameSettings.Replace(new SoundSettings(), null, null);
             SpatialSfx.Requested += OnRequested;
         }
 
@@ -33,7 +32,7 @@ namespace HexFall.UI.Tests
         public void TearDown()
         {
             SpatialSfx.Requested -= OnRequested;
-            new PlayerPrefsSoundSettingsStore().Save(_savedSound);
+            GameSettings.Reload();
             BoltPool.Clear();
             foreach (var o in _made) if (o != null) Object.DestroyImmediate(o);
             _made.Clear();
@@ -41,8 +40,7 @@ namespace HexFall.UI.Tests
 
         private void OnRequested(AudioClip clip, Vector3 position, float volume) => _requests.Add((clip, position, volume));
 
-        private static void SetEffectsLevel(int level) =>
-            new PlayerPrefsSoundSettingsStore().Save(new SoundSettingsState(false, SoundSettings.MaxLevel, false, level, false));
+        private static void SetEffectsLevel(int level) => GameSettings.Sound.SetLevel(SoundChannel.Effects, level);
 
         private T Track<T>(T o) where T : Object
         {

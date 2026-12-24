@@ -3,7 +3,7 @@ using UnityEngine;
 namespace HexFall.UI
 {
     // Background music for gameplay maps: a single looping track that fades in when the map starts and
-    // follows the music level the player saved in the menu's sound settings. Reuses MenuMusicPlayer.
+    // follows the player's music level, live. Reuses MenuMusicPlayer.
     // No gesture gate: maps are reached from the menu, so the browser has already unlocked audio.
     [RequireComponent(typeof(AudioSource))]
     public class MapMusic : MonoBehaviour
@@ -12,7 +12,6 @@ namespace HexFall.UI
         [SerializeField, Min(0f)] private float fadeInSeconds = 3f;
 
         private MenuMusicPlayer _player;
-        private SoundSettings _sound;
 
         private void OnEnable()
         {
@@ -20,8 +19,7 @@ namespace HexFall.UI
             source.loop = true;
             source.playOnAwake = false;
             source.volume = 0f;
-            _sound = new SoundSettings(new PlayerPrefsSoundSettingsStore().Load());
-            _player = new MenuMusicPlayer(new UnityMusicLayers(source), new[] { volume }, fadeInSeconds, false, () => _sound.MusicMultiplier);
+            _player = new MenuMusicPlayer(new UnityMusicLayers(source), new[] { volume }, fadeInSeconds, false, () => GameSettings.Sound.MusicMultiplier);
             _player.Begin();
         }
 
