@@ -140,11 +140,12 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void TriggerIsSilentWhenBothChannelsAreMuted()
+        public void TriggerIsSilentOnlyWhenNoChannelCanBeHeard()
         {
             _view.RaiseChannelMute(SoundChannel.Music);
-            Assert.IsFalse(_view.Last.IsSilent);
             _view.RaiseChannelMute(SoundChannel.Effects);
+            Assert.IsFalse(_view.Last.IsSilent);
+            _settings.SetChannelMuted(SoundChannel.Ambience, true);
             Assert.IsTrue(_view.Last.IsSilent);
         }
 

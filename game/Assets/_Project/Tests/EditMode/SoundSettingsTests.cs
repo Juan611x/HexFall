@@ -25,6 +25,10 @@ namespace HexFall.UI.Tests
             Assert.IsFalse(_settings.IsChannelMuted(SoundChannel.Effects));
             Assert.AreEqual(1f, _settings.MusicMultiplier, 1e-5f);
             Assert.AreEqual(1f, _settings.EffectsMultiplier, 1e-5f);
+            Assert.AreEqual(100, _settings.MasterLevel);
+            Assert.AreEqual(100, _settings.GetLevel(SoundChannel.Ambience));
+            Assert.IsFalse(_settings.IsChannelMuted(SoundChannel.Ambience));
+            Assert.AreEqual(1f, _settings.AmbienceMultiplier, 1e-5f);
             Assert.IsFalse(_settings.IsSilent);
         }
 
@@ -139,12 +143,127 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
-        public void SilentWhenBothChannelsAreMuted()
+        public void SilentOnlyWhenEveryChannelIsMuted()
         {
             _settings.SetChannelMuted(SoundChannel.Music, true);
-            Assert.IsFalse(_settings.IsSilent);
             _settings.SetChannelMuted(SoundChannel.Effects, true);
+            Assert.IsFalse(_settings.IsSilent);
+            _settings.SetChannelMuted(SoundChannel.Ambience, true);
             Assert.IsTrue(_settings.IsSilent);
+        }
+
+        [Test]
+        public void SilentWhenTheMasterLevelIsZero()
+        {
+            _settings.SetMasterLevel(0);
+            Assert.IsTrue(_settings.IsSilent);
+        }
+
+        [Test]
+        public void SilentWhenEveryChannelIsMutedOrAtZero()
+        {
+            _settings.SetLevel(SoundChannel.Music, 0);
+            _settings.SetLevel(SoundChannel.Effects, 0);
+            Assert.IsFalse(_settings.IsSilent);
+            _settings.SetChannelMuted(SoundChannel.Ambience, true);
+            Assert.IsTrue(_settings.IsSilent);
+        }
+
+        [TestCase(-20, 0)]
+        [TestCase(250, 100)]
+        [TestCase(72, 70)]
+        [TestCase(73, 75)]
+        public void SetMasterLevelClampsAndSnapsToSteps(int requested, int expected)
+        {
+            _settings.SetMasterLevel(requested);
+            Assert.AreEqual(expected, _settings.MasterLevel);
+        }
+
+        [Test]
+        public void MasterLevelScalesEveryChannel()
+        {
+            _settings.SetLevel(SoundChannel.Music, 80);
+            _settings.SetLevel(SoundChannel.Effects, 60);
+            _settings.SetLevel(SoundChannel.Ambience, 40);
+            _settings.SetMasterLevel(50);
+            Assert.AreEqual(0.4f, _settings.MusicMultiplier, 1e-5f);
+            Assert.AreEqual(0.3f, _settings.EffectsMultiplier, 1e-5f);
+            Assert.AreEqual(0.2f, _settings.AmbienceMultiplier, 1e-5f);
+            Assert.AreEqual(80, _settings.GetLevel(SoundChannel.Music));
+        }
+
+        [Test]
+        public void SetMasterLevelUnmutesMasterAndNotifiesOnce()
+        {
+            _settings.SetMasterMuted(true);
+            _changes = 0;
+            _settings.SetMasterLevel(100);
+            Assert.IsFalse(_settings.MasterMuted);
+            Assert.AreEqual(1, _changes);
+        }
+
+        [Test]
+        public void SetMasterLevelToTheCurrentValueDoesNotNotify()
+        {
+            _settings.SetMasterLevel(100);
+            Assert.AreEqual(0, _changes);
+        }
+
+        [Test]
+        public void MasterMuteSilencesAmbienceToo()
+        {
+            _settings.SetMasterMuted(true);
+            Assert.AreEqual(0f, _settings.AmbienceMultiplier);
+            Assert.IsTrue(_settings.IsChannelEffectivelyMuted(SoundChannel.Ambience));
+        }
+
+        [Test]
+        public void MutedAmbienceKeepsItsLevelAndLeavesTheOthersAlone()
+        {
+            _settings.SetLevel(SoundChannel.Ambience, 45);
+            _settings.SetChannelMuted(SoundChannel.Ambience, true);
+            Assert.AreEqual(0f, _settings.AmbienceMultiplier);
+            Assert.AreEqual(45, _settings.GetLevel(SoundChannel.Ambience));
+            Assert.AreEqual(1f, _settings.MusicMultiplier, 1e-5f);
+            Assert.AreEqual(1f, _settings.EffectsMultiplier, 1e-5f);
+        }
+
+        [Test]
+        public void SetAmbienceLevelUnmutesIt()
+        {
+            _settings.SetChannelMuted(SoundChannel.Ambience, true);
+            _settings.SetLevel(SoundChannel.Ambience, 25);
+            Assert.IsFalse(_settings.IsChannelMuted(SoundChannel.Ambience));
+            Assert.AreEqual(0.25f, _settings.AmbienceMultiplier, 1e-5f);
+        }
+
+        [Test]
+        public void ResetToDefaultsRestoresEverythingAndNotifiesOnce()
+        {
+            _settings.SetMasterLevel(50);
+            _settings.SetMasterMuted(true);
+            _settings.SetLevel(SoundChannel.Music, 10);
+            _settings.SetChannelMuted(SoundChannel.Effects, true);
+            _settings.SetLevel(SoundChannel.Ambience, 20);
+            _changes = 0;
+
+            _settings.ResetToDefaults();
+
+            Assert.AreEqual(1, _changes);
+            Assert.AreEqual(100, _settings.MasterLevel);
+            Assert.IsFalse(_settings.MasterMuted);
+            foreach (SoundChannel channel in System.Enum.GetValues(typeof(SoundChannel)))
+            {
+                Assert.AreEqual(100, _settings.GetLevel(channel), channel.ToString());
+                Assert.IsFalse(_settings.IsChannelMuted(channel), channel.ToString());
+            }
+        }
+
+        [Test]
+        public void ResetToDefaultsOnDefaultsDoesNotNotify()
+        {
+            _settings.ResetToDefaults();
+            Assert.AreEqual(0, _changes);
         }
 
         [Test]
@@ -152,6 +271,9 @@ namespace HexFall.UI.Tests
         {
             _settings.SetLevel(SoundChannel.Music, 35);
             _settings.SetChannelMuted(SoundChannel.Effects, true);
+            _settings.SetMasterLevel(65);
+            _settings.SetLevel(SoundChannel.Ambience, 15);
+            _settings.SetChannelMuted(SoundChannel.Ambience, true);
             _settings.SetMasterMuted(true);
 
             var copy = new SoundSettings(_settings.ToState());
@@ -159,16 +281,21 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(35, copy.GetLevel(SoundChannel.Music));
             Assert.IsTrue(copy.IsChannelMuted(SoundChannel.Effects));
             Assert.IsTrue(copy.MasterMuted);
+            Assert.AreEqual(65, copy.MasterLevel);
+            Assert.AreEqual(15, copy.GetLevel(SoundChannel.Ambience));
+            Assert.IsTrue(copy.IsChannelMuted(SoundChannel.Ambience));
         }
 
         [Test]
         public void LoadedStateIsClampedAndSnapped()
         {
-            var state = new SoundSettingsState(false, 900, false, -5, true);
+            var state = new SoundSettingsState(false, 900, false, -5, true, masterLevel: 103, ambienceLevel: 42);
             var settings = new SoundSettings(state);
             Assert.AreEqual(100, settings.GetLevel(SoundChannel.Music));
             Assert.AreEqual(0, settings.GetLevel(SoundChannel.Effects));
             Assert.IsTrue(settings.IsChannelMuted(SoundChannel.Effects));
+            Assert.AreEqual(100, settings.MasterLevel);
+            Assert.AreEqual(40, settings.GetLevel(SoundChannel.Ambience));
         }
 
         [Test]
