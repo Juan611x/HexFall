@@ -13,6 +13,7 @@ namespace HexFall.UI
     public sealed class MenuBootstrap : MonoBehaviour
     {
         public const string TutorialScene = "Tutorial";
+        public const string MenuScene = "MainMenu";
 
         [SerializeField] private VisualTreeAsset titleScreen;
         [SerializeField] private VisualTreeAsset loginScreen;
@@ -119,7 +120,7 @@ namespace HexFall.UI
             else if (_auth is FakeAuthService fake) _names = new FakeNameAvailability(fake);
             else _names = null;
 
-            // Coming back from a match that was lost, the player is still signed in (guests are never restored).
+            // Coming back from a match or the tutorial, the player is still signed in (guests are never restored).
             if (MenuReturn.TryTake(out var returning, out var notice))
             {
                 _starting = null;
@@ -271,12 +272,19 @@ namespace HexFall.UI
                 ScreenId.Verify => new VerifyPresenter(new VerifyView(screen), _router, _auth, _session),
                 ScreenId.ForgotPassword => new ForgotPasswordPresenter(new ForgotPasswordView(screen), _router, _auth, _session),
                 ScreenId.Guest => new GuestPresenter(new GuestView(screen), _router, _auth, _session, _guestNames, _names),
-                ScreenId.Lobby => new LobbyPresenter(new LobbyView(screen), _router, _auth, _session, _matchmaker, _launcher, OpenTutorial, TakeLobbyNotice()),
+                ScreenId.Lobby => new LobbyPresenter(new LobbyView(screen), _router, _auth, _session, _matchmaker, _launcher,
+                    () => OpenTutorial(_session.Current, SceneManager.LoadScene), TakeLobbyNotice()),
                 _ => null,
             };
         }
 
-        private static void OpenTutorial() => SceneManager.LoadScene(TutorialScene);
+        // The tutorial is another scene, so the session travels the way it does out of a match: the menu that loads
+        // afterwards finds it, and a guest is still signed in.
+        internal static void OpenTutorial(PlayerSession player, Action<string> load)
+        {
+            MenuReturn.Set(player, null);
+            load(TutorialScene);
+        }
 
         // The notice from a lost match is shown once, the first time the lobby appears.
         private string TakeLobbyNotice()
