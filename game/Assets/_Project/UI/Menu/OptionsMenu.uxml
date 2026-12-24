@@ -1,0 +1,165 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:hf="HexFall.UI">
+    <!-- The one options menu (lobby, match, tutorial). OptionsMenuView drives it; layout follows the 1280x720 mockups. -->
+    <Style src="OptionsMenu.uss" />
+    <ui:VisualElement name="options-root" class="hf-root hf-fill options-root" picking-mode="Ignore">
+        <ui:VisualElement name="options-menu" class="hf-fill hf-no-cast options" style="display: none;">
+            <ui:VisualElement name="options-panel" class="options__panel">
+                <ui:VisualElement name="options-banner" class="options__banner">
+                    <ui:VisualElement class="options__banner-mark" />
+                    <ui:Label name="options-banner-text" class="options__banner-text" />
+                </ui:VisualElement>
+                <ui:VisualElement class="options__body">
+                    <ui:VisualElement class="options__side">
+                        <ui:VisualElement>
+                            <ui:Label text="Options" class="options__title" />
+                            <ui:Button name="options-tab-sound" text="SOUND" class="hf-btn options__tab" />
+                            <ui:Button name="options-tab-controls" text="CONTROLS" class="hf-btn options__tab" />
+                            <ui:Button name="options-tab-display" text="DISPLAY" class="hf-btn options__tab" />
+                        </ui:VisualElement>
+                        <ui:VisualElement>
+                            <ui:Button name="options-resume" text="RESUME" class="hf-btn hf-btn--primary options__action" />
+                            <ui:Button name="options-leave" text="RETURN TO LOBBY" class="hf-btn hf-btn--secondary options__action options__action--leave" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="options__content">
+                        <ui:VisualElement name="options-page-sound" class="options__page">
+                            <ui:Label text="Sound" class="options__heading" />
+                        <ui:VisualElement name="options-master" class="options__row options__channel">
+                            <ui:Button name="options-master-mute" tooltip="Mute master" class="hf-btn options__mute">
+                                <hf:IconElement name="options-master-mute-icon" kind="Speaker" class="options__mute-icon" />
+                            </ui:Button>
+                            <ui:Label text="Master" class="options__label options__label--channel" />
+                            <ui:Slider name="options-master-slider" low-value="0" high-value="100" value="100" class="options__slider" />
+                            <ui:Label name="options-master-value" text="100%" class="options__value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="options-music" class="options__row options__channel">
+                            <ui:Button name="options-music-mute" tooltip="Mute music" class="hf-btn options__mute">
+                                <hf:IconElement name="options-music-mute-icon" kind="Speaker" class="options__mute-icon" />
+                            </ui:Button>
+                            <ui:Label text="Music" class="options__label options__label--channel" />
+                            <ui:Slider name="options-music-slider" low-value="0" high-value="100" value="100" class="options__slider" />
+                            <ui:Label name="options-music-value" text="100%" class="options__value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="options-effects" class="options__row options__channel">
+                            <ui:Button name="options-effects-mute" tooltip="Mute effects" class="hf-btn options__mute">
+                                <hf:IconElement name="options-effects-mute-icon" kind="Speaker" class="options__mute-icon" />
+                            </ui:Button>
+                            <ui:Label text="Effects" class="options__label options__label--channel" />
+                            <ui:Slider name="options-effects-slider" low-value="0" high-value="100" value="100" class="options__slider" />
+                            <ui:Label name="options-effects-value" text="100%" class="options__value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="options-ambience" class="options__row options__channel">
+                            <ui:Button name="options-ambience-mute" tooltip="Mute ambience" class="hf-btn options__mute">
+                                <hf:IconElement name="options-ambience-mute-icon" kind="Speaker" class="options__mute-icon" />
+                            </ui:Button>
+                            <ui:Label text="Ambience" class="options__label options__label--channel" />
+                            <ui:Slider name="options-ambience-slider" low-value="0" high-value="100" value="100" class="options__slider" />
+                            <ui:Label name="options-ambience-value" text="100%" class="options__value" />
+                        </ui:VisualElement>
+                            <ui:Label text="Master scales the other three. Ambience is wind, fire and night sounds." class="options__hint" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="options-page-controls" class="options__page options__page--controls" style="display: none;">
+                            <ui:Label text="Controls" class="options__heading" />
+                        <ui:VisualElement class="options__row">
+                            <ui:Label text="Mouse sensitivity" class="options__label" />
+                            <ui:Slider name="options-sensitivity-slider" low-value="0.1" high-value="3" value="1" class="options__slider" />
+                            <ui:Label name="options-sensitivity-value" text="1.0x" class="options__value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="options__row">
+                            <ui:Label text="Invert Y axis" class="options__label" />
+                            <ui:Button name="options-invert" class="hf-btn options__switch">
+                                <ui:VisualElement class="options__switch-track" picking-mode="Ignore">
+                                    <ui:VisualElement class="options__switch-knob" picking-mode="Ignore" />
+                                </ui:VisualElement>
+                                <ui:Label text="Off" picking-mode="Ignore" class="options__switch-text" />
+                            </ui:Button>
+                        </ui:VisualElement>
+                            <ui:Label text="Keys" class="options__subheading" />
+                            <ui:VisualElement name="options-keys" class="options__keys">
+                            <ui:VisualElement class="options__key-row">
+                                <ui:Label text="Move" class="options__key-name" />
+                                <ui:Label text="W A S D" class="options__key" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options__key-row">
+                                <ui:Label text="Cast" class="options__key-name" />
+                                <ui:Label text="Left click" class="options__key" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options__key-row">
+                                <ui:Label text="Jump / climb" class="options__key-name" />
+                                <ui:Label text="Space" class="options__key" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options__key-row">
+                                <ui:Label text="Shield" class="options__key-name" />
+                                <ui:Label text="Right click" class="options__key" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options__key-row">
+                                <ui:Label text="Run" class="options__key-name" />
+                                <ui:Label text="Shift" class="options__key" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options__key-row">
+                                <ui:Label text="Interact" class="options__key-name" />
+                                <ui:Label text="E" class="options__key" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options__key-row">
+                                <ui:Label text="Crouch / slide" class="options__key-name" />
+                                <ui:Label text="C" class="options__key" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options__key-row">
+                                <ui:Label text="Standings" class="options__key-name" />
+                                <ui:Label text="Tab" class="options__key" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options__key-row">
+                                <ui:Label text="Look" class="options__key-name" />
+                                <ui:Label text="Mouse" class="options__key" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options__key-row">
+                                <ui:Label text="Options" class="options__key-name" />
+                                <ui:Label text="Esc" class="options__key" />
+                            </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement name="options-page-display" class="options__page" style="display: none;">
+                            <ui:Label text="Display" class="options__heading" />
+                        <ui:VisualElement class="options__row">
+                            <ui:Label text="Fullscreen" class="options__label" />
+                            <ui:Button name="options-fullscreen" class="hf-btn options__switch">
+                                <ui:VisualElement class="options__switch-track" picking-mode="Ignore">
+                                    <ui:VisualElement class="options__switch-knob" picking-mode="Ignore" />
+                                </ui:VisualElement>
+                                <ui:Label text="Off" picking-mode="Ignore" class="options__switch-text" />
+                            </ui:Button>
+                        </ui:VisualElement>
+                        <ui:VisualElement class="options__row">
+                            <ui:Label text="Field of view" class="options__label" />
+                            <ui:Slider name="options-fov-slider" low-value="35" high-value="65" value="40" class="options__slider" />
+                            <ui:Label name="options-fov-value" text="40&#176;" class="options__value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="options__row">
+                            <ui:Label text="Show FPS" class="options__label" />
+                            <ui:Button name="options-show-fps" class="hf-btn options__switch">
+                                <ui:VisualElement class="options__switch-track" picking-mode="Ignore">
+                                    <ui:VisualElement class="options__switch-knob" picking-mode="Ignore" />
+                                </ui:VisualElement>
+                                <ui:Label text="Off" picking-mode="Ignore" class="options__switch-text" />
+                            </ui:Button>
+                        </ui:VisualElement>
+                            <ui:Label text="In the browser, Esc also leaves fullscreen. Turn it back on here." class="options__hint" />
+                        </ui:VisualElement>
+                        <ui:Button name="options-reset" text="RESET THIS SECTION" class="hf-btn hf-btn--ghost options__reset" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="options-confirm" class="hf-fill options__confirm" style="display: none;">
+                <ui:VisualElement class="options__card">
+                    <ui:Label name="options-confirm-title" class="options__card-title" />
+                    <ui:Label name="options-confirm-text" class="options__card-text" />
+                    <ui:VisualElement class="options__card-actions">
+                        <ui:Button name="options-stay" text="KEEP PLAYING" class="hf-btn hf-btn--primary options__choice" />
+                        <ui:Button name="options-confirm-leave" text="LEAVE" class="hf-btn options__choice options__choice--leave" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <hf:FpsCounterElement name="options-fps" class="options__fps" picking-mode="Ignore" style="display: none;" />
+    </ui:VisualElement>
+</ui:UXML>

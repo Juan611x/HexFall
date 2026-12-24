@@ -1,0 +1,256 @@
+/* The options menu. Buttons start from .hf-btn (Theme.uss), so overrides here use two classes. */
+.options {
+    justify-content: center;
+    align-items: center;
+    padding-bottom: 4px;
+    background-color: rgba(7, 6, 12, 0.68);
+}
+
+.options__panel {
+    width: 920px;
+    height: 604px;
+    flex-shrink: 0;
+    background-color: rgba(17, 14, 30, 0.96);
+    border-width: 2px 2px 8px 2px;
+    border-color: rgb(75, 67, 112) rgb(75, 67, 112) rgb(0, 0, 0) rgb(75, 67, 112);
+}
+
+.options__banner {
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+    height: 48px;
+    padding: 0 24px;
+    background-color: rgb(43, 33, 16);
+    border-bottom-width: 2px;
+    border-bottom-color: var(--hf-color-border);
+}
+.options__banner-mark { width: 12px; height: 12px; margin-right: 12px; background-color: rgb(252, 211, 77); }
+.options__banner-text { margin: 0; padding: 0; font-size: 18px; color: rgb(252, 211, 77); }
+
+.options__body { flex-grow: 1; min-height: 0; flex-direction: row; }
+
+.options__side {
+    width: 250px;
+    flex-shrink: 0;
+    justify-content: space-between;
+    padding: 24px 20px;
+    background-color: rgba(10, 8, 20, 0.6);
+    border-right-width: 2px;
+    border-right-color: var(--hf-color-border);
+}
+.options__title {
+    margin: 0 0 22px 0;
+    padding: 0;
+    -unity-font-definition: var(--hf-font-display-bold);
+    font-size: 34px;
+    color: var(--hf-color-text);
+    text-shadow: 3px 3px 0 var(--hf-color-shadow);
+}
+
+.options .options__tab {
+    height: 52px;
+    margin-bottom: 8px;
+    padding: 0 10px 0 10px;
+    font-size: 18px;
+    -unity-font-definition: var(--hf-font-ui);
+    -unity-text-align: middle-left;
+    color: var(--hf-color-text-soft);
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+}
+.options .options__tab:hover { background-color: rgb(30, 24, 54); }
+.options .options__tab:focus { border-color: var(--hf-color-accent); }
+.options .options__tab--on {
+    -unity-font-definition: var(--hf-font-ui-bold);
+    color: rgb(255, 255, 255);
+    background-color: var(--hf-color-secondary);
+    border-color: var(--hf-color-accent);
+}
+
+.options .options__action { height: 52px; font-size: 18px; padding-left: 10px; padding-right: 10px; }
+.options .options__action--leave { margin-top: 16px; }
+
+.options__content {
+    flex-grow: 1;
+    min-width: 0;
+    justify-content: space-between;
+    padding: 28px 32px 22px 32px;
+}
+.options__heading {
+    margin: 0 0 22px 0;
+    padding: 0;
+    -unity-font-definition: var(--hf-font-ui-bold);
+    font-size: 24px;
+    color: var(--hf-color-label);
+}
+.options__hint { margin: 0; padding: 0; font-size: 16px; white-space: normal; color: rgb(168, 162, 200); }
+
+.options__row { flex-direction: row; align-items: center; flex-shrink: 0; min-height: 44px; margin-bottom: 22px; }
+.options__label { width: 170px; flex-shrink: 0; margin: 0 18px 0 0; padding: 0; font-size: 19px; color: rgb(236, 232, 255); }
+.options__label--channel { width: 106px; }
+.options__value {
+    width: 60px;
+    flex-shrink: 0;
+    margin: 0 0 0 18px;
+    padding: 0;
+    -unity-font-definition: var(--hf-font-ui-bold);
+    -unity-text-align: middle-right;
+    font-size: 18px;
+    color: var(--hf-color-text);
+}
+
+.options .options__mute {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    margin-right: 18px;
+    padding: 0 0 3px 0;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--hf-color-secondary);
+    color: var(--hf-color-text-soft);
+}
+.options .options__mute:hover { background-color: var(--hf-color-secondary-hover); }
+.options .options__mute--on { background-color: var(--hf-color-primary); color: rgb(255, 255, 255); }
+.options__mute-icon { width: 24px; height: 24px; }
+
+.options__slider { flex-grow: 1; flex-basis: 0; margin: 0; height: 28px; }
+.options__slider .unity-base-slider__drag-container { height: 28px; }
+.options__slider .unity-base-slider__tracker {
+    top: 7px;
+    margin-top: 0;
+    height: 14px;
+    background-color: rgb(30, 24, 54);
+    border-width: 2px;
+    border-color: var(--hf-color-shadow);
+    border-radius: 0;
+}
+.options__fill { position: absolute; left: 0; top: 0; bottom: 0; background-color: var(--hf-color-primary); }
+.options__slider .unity-base-slider__dragger {
+    width: 16px;
+    height: 28px;
+    top: 0;
+    margin: 0;
+    background-color: var(--hf-color-accent);
+    border-width: 2px;
+    border-color: var(--hf-color-shadow);
+    border-radius: 0;
+}
+.options__slider:focus .unity-base-slider__dragger { border-color: rgb(255, 255, 255); }
+.options__channel--off .options__slider { opacity: 0.5; }
+.options__channel--off .options__fill { background-color: rgb(75, 67, 112); }
+
+.options .options__switch {
+    flex-direction: row;
+    align-items: center;
+    height: 44px;
+    padding: 0 6px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    margin-left: -6px;
+}
+.options .options__switch:focus { border-color: var(--hf-color-accent); }
+.options__switch-track {
+    width: 60px;
+    height: 28px;
+    margin-right: 12px;
+    background-color: rgb(30, 24, 54);
+    border-width: 2px;
+    border-color: var(--hf-color-shadow);
+}
+.options__switch-knob {
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 22px;
+    height: 20px;
+    background-color: var(--hf-color-text-muted);
+}
+.options__switch--on .options__switch-track { background-color: var(--hf-color-primary); }
+.options__switch--on .options__switch-knob { left: 32px; background-color: var(--hf-color-accent); }
+.options__switch-text { margin: 0; padding: 0; font-size: 18px; color: var(--hf-color-text); }
+
+/* The controls page is the tallest: tighter rows, then the key list in two columns. */
+.options__page--controls .options__heading { margin-bottom: 12px; }
+.options__page--controls .options__row { margin-bottom: 12px; }
+.options__subheading {
+    margin: 4px 0 12px 0;
+    padding: 14px 0 0 0;
+    border-top-width: 2px;
+    border-top-color: var(--hf-color-border);
+    font-size: 18px;
+    color: rgb(168, 162, 200);
+}
+.options__keys { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+.options__key-row {
+    width: 47%;
+    height: 33px;
+    margin-bottom: 9px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+.options__key-name { margin: 0; padding: 0; font-size: 17px; color: rgb(236, 232, 255); }
+.options__key {
+    min-width: 32px;
+    height: 30px;
+    margin: 0;
+    padding: 0 9px;
+    -unity-font-definition: var(--hf-font-ui-bold);
+    -unity-text-align: middle-center;
+    font-size: 16px;
+    color: rgb(236, 232, 255);
+    background-color: rgb(60, 53, 100);
+    border-width: 1px 1px 4px 1px;
+    border-color: rgb(5, 4, 10);
+}
+
+.options .options__reset {
+    align-self: flex-end;
+    flex-shrink: 0;
+    height: 44px;
+    padding: 0 18px;
+    font-size: 16px;
+    -unity-font-definition: var(--hf-font-ui);
+}
+
+/* Disabled only so the confirmation cannot be passed; its own overlay does the dimming. */
+.options .options__panel:disabled, .options .options__panel .unity-disabled { opacity: 1; }
+
+.options__confirm { justify-content: center; align-items: center; background-color: rgba(7, 6, 12, 0.72); }
+.options__card {
+    width: 480px;
+    padding: 28px;
+    background-color: rgb(17, 14, 30);
+    border-width: 2px 2px 8px 2px;
+    border-color: rgb(139, 127, 208) rgb(139, 127, 208) rgb(0, 0, 0) rgb(139, 127, 208);
+}
+.options__card-title {
+    margin: 0 0 16px 0;
+    padding: 0;
+    -unity-font-definition: var(--hf-font-ui-bold);
+    font-size: 28px;
+    color: var(--hf-color-text);
+}
+.options__card-text { margin: 0 0 24px 0; padding: 0; font-size: 18px; white-space: normal; color: var(--hf-color-text-soft); }
+.options__card-actions { flex-direction: row; }
+.options .options__choice { flex-grow: 1; flex-basis: 0; height: 52px; font-size: 18px; }
+.options .options__choice--leave { margin-left: 16px; background-color: rgb(127, 29, 29); }
+.options .options__choice--leave:hover { background-color: rgb(153, 40, 40); }
+
+.options__fps {
+    position: absolute;
+    right: 24px;
+    top: 20px;
+    margin: 0;
+    padding: 0;
+    -unity-font-definition: var(--hf-font-ui-bold);
+    font-size: 18px;
+    color: var(--hf-color-accent);
+    text-shadow: 2px 2px 0 var(--hf-color-shadow);
+}
+
+.hf-psx-ui .options__hint { font-size: 18px; }
