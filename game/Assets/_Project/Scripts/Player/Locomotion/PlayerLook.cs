@@ -1,3 +1,4 @@
+using HexFall.UI;
 using UnityEngine;
 
 namespace HexFall.Player.Locomotion
@@ -37,8 +38,15 @@ namespace HexFall.Player.Locomotion
         {
             if (cameraTarget == null) return;
 
-            var multiplier = _input.IsMouseLook ? 1f : Time.deltaTime * gamepadSensitivity;
-            (_yaw, _pitch) = LookAngles.Apply(_yaw, _pitch, _input.Look, multiplier, bottomClamp, topClamp);
+            Turn(_input.Look, _input.IsMouseLook, Time.deltaTime);
+        }
+
+        internal void Turn(Vector2 look, bool isMouse, float deltaTime)
+        {
+            var controls = GameSettings.Controls;
+            var (delta, multiplier) = LookAngles.Tune(look, isMouse, deltaTime, gamepadSensitivity,
+                controls.MouseSensitivity, controls.InvertY);
+            (_yaw, _pitch) = LookAngles.Apply(_yaw, _pitch, delta, multiplier, bottomClamp, topClamp);
             cameraTarget.rotation = Quaternion.Euler(_pitch, _yaw, 0f);
         }
     }

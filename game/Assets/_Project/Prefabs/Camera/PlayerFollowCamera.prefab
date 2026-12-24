@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 2530037587297771882}
   - component: {fileID: 791615724799046637}
   - component: {fileID: 8926135583398175074}
+  - component: {fileID: 5608532388618321209}
   m_Layer: 0
   m_Name: PlayerFollowCamera
   m_TagString: Untagged
@@ -214,3 +215,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: HexFall.Player::HexFall.Player.Locomotion.DamageCameraShake
   minAmplitude: 0.15
   maxAmplitude: 1.2
+--- !u!114 &5608532388618321209
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2656012612036284321}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e217c44737306454e8519c5055c19d05, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HexFall.Player::HexFall.Player.Locomotion.CameraFieldOfView
