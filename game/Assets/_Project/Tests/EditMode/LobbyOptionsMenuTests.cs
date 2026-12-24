@@ -28,6 +28,7 @@ namespace HexFall.UI.Tests
         private SoundSettings _sound;
         private DisplaySettings _display;
         private LobbyOptionsMenu _options;
+        private int _frame;
 
         [SetUp]
         public void SetUp()
@@ -38,7 +39,7 @@ namespace HexFall.UI.Tests
             _display = new DisplaySettings();
             _options = new LobbyOptionsMenu(_root, _sound, new ControlSettings(), _display, new Windowed())
             {
-                Frame = () => 0
+                Frame = () => _frame
             };
         }
 
@@ -116,6 +117,7 @@ namespace HexFall.UI.Tests
         public void Escape_closes_it()
         {
             _options.Open();
+            _frame++;
 
             var target = (VisualElement)_root.focusController.focusedElement;
             using (var down = KeyDownEvent.GetPooled('\0', KeyCode.Escape, EventModifiers.None))

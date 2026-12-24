@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using HexFall.Player;
 using HexFall.Player.Locomotion;
+using HexFall.UI;
 using Unity.Cinemachine;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -56,10 +57,7 @@ namespace HexFall.Net
             var reader = GetComponent<PlayerInputReader>();
             if (reader != null) reader.ControlsCursor = control.Looks;
             if (PlayerControlRules.ReleasesCursor(_hadControl, control))
-            {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-            }
+                GameCursor.Request(false);
             _hadControl = control.Looks;
 
             // A look-only control (dead or rising owner) keeps the look chain alive: PlayerLook turns only the

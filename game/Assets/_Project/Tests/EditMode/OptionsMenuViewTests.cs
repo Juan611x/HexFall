@@ -371,6 +371,7 @@ namespace HexFall.UI.Tests
             _view.Render(State());
             (_root.focusController.focusedElement as VisualElement)?.Blur();
 
+            _frame++;
             // One press of Esc raises both a key and a cancel event in the same frame.
             SendKey(KeyCode.Escape);
             SendCancel();
@@ -381,10 +382,28 @@ namespace HexFall.UI.Tests
             CollectionAssert.AreEqual(new[] { "back", "back" }, _raised);
         }
 
+        // The press of Esc that opened the menu reaches the panel in that same frame.
+        [Test]
+        public void Escape_in_the_frame_the_menu_opened_asks_nothing()
+        {
+            _view.Render(State());
+
+            SendKey(KeyCode.Escape);
+            SendCancel();
+            CollectionAssert.IsEmpty(_raised);
+
+            _frame++;
+            // Rendering an already open menu again does not use up the frame.
+            _view.Render(State());
+            SendKey(KeyCode.Escape);
+            CollectionAssert.AreEqual(new[] { "back" }, _raised);
+        }
+
         [Test]
         public void Other_keys_and_a_closed_menu_ask_nothing()
         {
             _view.Render(State());
+            _frame++;
             SendKey(KeyCode.A);
             CollectionAssert.IsEmpty(_raised);
 
@@ -400,6 +419,7 @@ namespace HexFall.UI.Tests
         public void A_disposed_view_stops_listening_to_the_panel()
         {
             _view.Render(State());
+            _frame++;
 
             _view.Dispose();
             SendKey(KeyCode.Escape);

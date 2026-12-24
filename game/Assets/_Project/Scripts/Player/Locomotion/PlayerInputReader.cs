@@ -130,8 +130,7 @@ namespace HexFall.Player.Locomotion
                 return;
             }
 
-            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = !locked;
+            GameCursor.Request(locked);
         }
     }
 }

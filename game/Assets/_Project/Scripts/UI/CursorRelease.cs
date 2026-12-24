@@ -1,5 +1,4 @@
 using System;
-using UnityEngine;
 
 namespace HexFall.UI
 {
@@ -7,7 +6,7 @@ namespace HexFall.UI
     public static class CursorRelease
     {
         // Replaced by tests: the Editor does not lock or free the cursor outside play mode.
-        public static Action Free = FreeCursor;
+        public static Action Free = () => GameCursor.Request(false);
 
         // Every way out of a game ends here. A menu may still be open over it, and the gate is static: it is opened
         // first because opening it locks the cursor again.
@@ -15,12 +14,6 @@ namespace HexFall.UI
         {
             LocalInputGate.SetBlocked(false);
             Free();
-        }
-
-        private static void FreeCursor()
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
         }
     }
 }

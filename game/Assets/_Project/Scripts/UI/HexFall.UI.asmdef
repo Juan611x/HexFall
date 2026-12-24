@@ -2,7 +2,8 @@
     "name": "HexFall.UI",
     "rootNamespace": "HexFall.UI",
     "references": [
-        "Unity.RenderPipelines.Universal.Runtime"
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

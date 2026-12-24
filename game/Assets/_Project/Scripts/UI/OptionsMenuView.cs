@@ -164,7 +164,13 @@ namespace HexFall.UI
             _open = state.IsOpen;
             _confirming = state.ConfirmOpen;
 
-            if (opened) Listen(_menu.panel?.visualTree);
+            if (opened)
+            {
+                Listen(_menu.panel?.visualTree);
+                // The press that opened the menu (Esc, in a game) is still on its way through the panel.
+                _backFrame = Frame();
+            }
+
             if (closed)
             {
                 Listen(null);

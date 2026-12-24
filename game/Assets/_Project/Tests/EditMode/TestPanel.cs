@@ -29,6 +29,9 @@ namespace HexFall.UI.Tests
 
         public VisualElement Root { get; }
 
+        // The object the UIDocument is on, for components that sit next to it.
+        public GameObject Host => _host;
+
         // What Enter or a gamepad does to the focused button; it raises the same click a pointer does.
         public static void Press(VisualElement button)
         {
