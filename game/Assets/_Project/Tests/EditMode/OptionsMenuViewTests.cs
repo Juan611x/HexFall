@@ -295,6 +295,56 @@ namespace HexFall.UI.Tests
             Assert.AreEqual((slider.value - slider.lowValue) / (slider.highValue - slider.lowValue) * 100f, fill, 0.01f);
         }
 
+        [TestCase("options-master-slider", 50f, "master 45", "master 50")]
+        [TestCase("options-music-slider", 50f, "Music 45", "Music 50")]
+        [TestCase("options-sensitivity-slider", 1f, "sensitivity 9", "sensitivity 10")]
+        [TestCase("options-fov-slider", 50f, "fov 49", "fov 50")]
+        public void Left_and_right_move_a_slider_one_whole_step(string name, float start, string left, string right)
+        {
+            _view.Render(State());
+            var slider = (Slider)Find(name);
+            slider.SetValueWithoutNotify(start);
+            slider.Focus();
+
+            SendMove(NavigationMoveEvent.Direction.Left);
+            SendMove(NavigationMoveEvent.Direction.Right);
+
+            CollectionAssert.AreEqual(new[] { left, right }, _raised);
+            Assert.AreEqual(start, slider.value, 0.001f);
+            Assert.AreSame(slider, _root.focusController.focusedElement, "the focus stays on the slider");
+        }
+
+        [Test]
+        public void A_slider_stops_at_its_ends()
+        {
+            _view.Render(State());
+            var slider = (Slider)Find("options-master-slider");
+            slider.SetValueWithoutNotify(100f);
+            slider.Focus();
+
+            SendMove(NavigationMoveEvent.Direction.Right);
+
+            Assert.AreEqual(100f, slider.value);
+            CollectionAssert.IsEmpty(_raised);
+        }
+
+        // With a page size, a click on the track only moves one page towards the pointer.
+        [TestCase("options-master-slider")]
+        [TestCase("options-sensitivity-slider")]
+        [TestCase("options-fov-slider")]
+        public void A_click_on_the_track_jumps_to_the_pointer(string name) =>
+            Assert.AreEqual(0f, ((Slider)Find(name)).pageSize);
+
+        private void SendMove(NavigationMoveEvent.Direction direction)
+        {
+            var target = (VisualElement)_root.focusController.focusedElement;
+            using (var move = NavigationMoveEvent.GetPooled(direction))
+            {
+                move.target = target;
+                target.SendEvent(move);
+            }
+        }
+
         private void SendKey(KeyCode key)
         {
             var target = _root.focusController.focusedElement as VisualElement ?? _root.panel.visualTree;

@@ -260,7 +260,8 @@ namespace HexFall.UI
             {
                 _slider = slider;
                 _step = step;
-                _slider.pageSize = step;
+                // No page size: a click on the track jumps to the pointer instead of moving one page.
+                _slider.pageSize = 0f;
                 _fill = new VisualElement { pickingMode = PickingMode.Ignore };
                 _fill.AddToClassList("options__fill");
                 _slider.Q<VisualElement>(className: "unity-base-slider__tracker").Add(_fill);
@@ -270,6 +271,17 @@ namespace HexFall.UI
                     Show(snapped);
                     changed(snapped);
                 });
+                _slider.RegisterCallback<NavigationMoveEvent>(OnMove, TrickleDown.TrickleDown);
+            }
+
+            // The slider's own key step is about 1% of its range, which snaps back to the same value.
+            private void OnMove(NavigationMoveEvent evt)
+            {
+                if (evt.direction != NavigationMoveEvent.Direction.Left &&
+                    evt.direction != NavigationMoveEvent.Direction.Right) return;
+                evt.StopImmediatePropagation();
+                _slider.focusController?.IgnoreEvent(evt);
+                _slider.value += evt.direction == NavigationMoveEvent.Direction.Right ? _step : -_step;
             }
 
             public void Show(float value)
