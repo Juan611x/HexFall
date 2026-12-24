@@ -2,22 +2,6 @@ using System;
 
 namespace HexFall.UI
 {
-    public readonly struct SoundChannelState
-    {
-        public SoundChannelState(int level, bool muted, bool dimmed, string valueText)
-        {
-            Level = level;
-            Muted = muted;
-            Dimmed = dimmed;
-            ValueText = valueText;
-        }
-
-        public int Level { get; }
-        public bool Muted { get; }
-        public bool Dimmed { get; }
-        public string ValueText { get; }
-    }
-
     public readonly struct SoundMixerState
     {
         public SoundMixerState(bool isOpen, bool masterMuted, string masterLabel, bool isSilent, SoundChannelState music, SoundChannelState effects)
