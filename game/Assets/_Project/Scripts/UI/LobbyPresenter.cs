@@ -10,6 +10,7 @@ namespace HexFall.UI
         private readonly SessionState _session;
         private readonly IMatchmaker _matchmaker;
         private readonly IMatchLauncher _launcher;
+        private readonly Action _openTutorial;
         private readonly MatchSearchTimer _timer = new MatchSearchTimer();
         private string _shownTime;
         // Identifies the running search; 0 when idle. Answers from an older search are ignored.
@@ -18,7 +19,7 @@ namespace HexFall.UI
         private bool _launched;
 
         public LobbyPresenter(ILobbyView view, ScreenRouter router, IAuthService auth, SessionState session,
-            IMatchmaker matchmaker, IMatchLauncher launcher, string notice = null)
+            IMatchmaker matchmaker, IMatchLauncher launcher, Action openTutorial, string notice = null)
         {
             _view = view;
             _router = router;
@@ -26,8 +27,10 @@ namespace HexFall.UI
             _session = session;
             _matchmaker = matchmaker;
             _launcher = launcher;
+            _openTutorial = openTutorial;
             _view.FindMatchRequested += OnFindMatch;
             _view.CancelSearchRequested += OnCancel;
+            _view.HowToPlayRequested += OnHowToPlay;
             _view.LogOutRequested += OnLogOut;
 
             _view.ShowPlayer(_session.Current);
@@ -40,6 +43,7 @@ namespace HexFall.UI
             StopSearch();
             _view.FindMatchRequested -= OnFindMatch;
             _view.CancelSearchRequested -= OnCancel;
+            _view.HowToPlayRequested -= OnHowToPlay;
             _view.LogOutRequested -= OnLogOut;
         }
 
@@ -107,6 +111,13 @@ namespace HexFall.UI
             _search = 0;
             if (_launched) _launcher.Cancel();
             else _matchmaker.Cancel();
+        }
+
+        // The tutorial replaces the menu, so a running search is abandoned first.
+        private void OnHowToPlay()
+        {
+            OnCancel();
+            _openTutorial();
         }
 
         private void OnLogOut()

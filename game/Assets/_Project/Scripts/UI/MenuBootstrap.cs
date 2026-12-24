@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 namespace HexFall.UI
@@ -11,6 +12,8 @@ namespace HexFall.UI
     [RequireComponent(typeof(UIDocument))]
     public sealed class MenuBootstrap : MonoBehaviour
     {
+        public const string TutorialScene = "Tutorial";
+
         [SerializeField] private VisualTreeAsset titleScreen;
         [SerializeField] private VisualTreeAsset loginScreen;
         [SerializeField] private VisualTreeAsset registerScreen;
@@ -270,10 +273,12 @@ namespace HexFall.UI
                 ScreenId.Verify => new VerifyPresenter(new VerifyView(screen), _router, _auth, _session),
                 ScreenId.ForgotPassword => new ForgotPasswordPresenter(new ForgotPasswordView(screen), _router, _auth, _session),
                 ScreenId.Guest => new GuestPresenter(new GuestView(screen), _router, _auth, _session, _guestNames, _names),
-                ScreenId.Lobby => new LobbyPresenter(new LobbyView(screen), _router, _auth, _session, _matchmaker, _launcher, TakeLobbyNotice()),
+                ScreenId.Lobby => new LobbyPresenter(new LobbyView(screen), _router, _auth, _session, _matchmaker, _launcher, OpenTutorial, TakeLobbyNotice()),
                 _ => null,
             };
         }
+
+        private static void OpenTutorial() => SceneManager.LoadScene(TutorialScene);
 
         // The notice from a lost match is shown once, the first time the lobby appears.
         private string TakeLobbyNotice()

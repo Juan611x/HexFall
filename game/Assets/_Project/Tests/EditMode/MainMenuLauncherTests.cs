@@ -15,6 +15,14 @@ namespace HexFall.UI.Tests
         private const string ManagerPrefabPath = "Assets/_Project/Prefabs/Net/NetworkManager.prefab";
 
         [Test]
+        public void The_tutorial_scene_the_menu_opens_is_in_the_build()
+        {
+            var enabled = EditorBuildSettings.scenes.Where(s => s.enabled)
+                .Select(s => System.IO.Path.GetFileNameWithoutExtension(s.path)).ToList();
+            CollectionAssert.Contains(enabled, MenuBootstrap.TutorialScene);
+        }
+
+        [Test]
         public void The_menu_object_carries_the_network_launcher_with_the_manager_prefab()
         {
             var scene = SceneManager.GetSceneByPath(MenuPath);

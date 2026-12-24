@@ -92,6 +92,7 @@ namespace HexFall.UI.Tests
         private FakeMatchmaker _matchmaker;
         private SpyLauncher _launcher;
         private LobbyPresenter _presenter;
+        private int _tutorialOpens;
 
         [SetUp]
         public void SetUp()
@@ -104,7 +105,8 @@ namespace HexFall.UI.Tests
             _auth = new SpyAuth();
             _matchmaker = new FakeMatchmaker();
             _launcher = new SpyLauncher();
-            _presenter = new LobbyPresenter(_view, _router, _auth, _state, _matchmaker, _launcher);
+            _tutorialOpens = 0;
+            _presenter = new LobbyPresenter(_view, _router, _auth, _state, _matchmaker, _launcher, () => _tutorialOpens++);
         }
 
         [Test]
@@ -172,6 +174,31 @@ namespace HexFall.UI.Tests
             _view.RaiseHowToPlay();
             _view.RaiseSettings();
             Assert.AreEqual(ScreenId.Lobby, _router.Current);
+        }
+
+        [Test]
+        public void HowToPlayOpensTheTutorial()
+        {
+            _view.RaiseHowToPlay();
+            Assert.AreEqual(1, _tutorialOpens);
+        }
+
+        [Test]
+        public void HowToPlayWhileSearchingCancelsTheSearch()
+        {
+            _view.RaiseFind();
+            _view.RaiseHowToPlay();
+            Assert.AreEqual(1, _matchmaker.Cancels);
+            Assert.IsFalse(_view.Searching);
+            Assert.AreEqual(1, _tutorialOpens);
+        }
+
+        [Test]
+        public void HowToPlayAfterDisposeDoesNotOpenTheTutorial()
+        {
+            _presenter.Dispose();
+            _view.RaiseHowToPlay();
+            Assert.AreEqual(0, _tutorialOpens);
         }
 
         [Test]
@@ -350,7 +377,7 @@ namespace HexFall.UI.Tests
         {
             _presenter.Dispose();
             _view = new FakeLobbyView();
-            _presenter = new LobbyPresenter(_view, _router, _auth, _state, _matchmaker, _launcher, "Disconnected from the match server.");
+            _presenter = new LobbyPresenter(_view, _router, _auth, _state, _matchmaker, _launcher, () => _tutorialOpens++, "Disconnected from the match server.");
             Assert.AreEqual("Disconnected from the match server.", _view.Error);
             Assert.IsFalse(_view.Searching);
         }
