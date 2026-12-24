@@ -5,6 +5,9 @@ namespace HexFall.UI.Tests
     public class SoundSettingsTests
     {
         private SoundSettings _settings;
+
+        private bool Silent =>
+            _settings.MusicMultiplier <= 0f && _settings.EffectsMultiplier <= 0f && _settings.AmbienceMultiplier <= 0f;
         private int _changes;
 
         [SetUp]
@@ -29,7 +32,7 @@ namespace HexFall.UI.Tests
             Assert.AreEqual(100, _settings.GetLevel(SoundChannel.Ambience));
             Assert.IsFalse(_settings.IsChannelMuted(SoundChannel.Ambience));
             Assert.AreEqual(1f, _settings.AmbienceMultiplier, 1e-5f);
-            Assert.IsFalse(_settings.IsSilent);
+            Assert.IsFalse(Silent);
         }
 
         [Test]
@@ -139,7 +142,7 @@ namespace HexFall.UI.Tests
         public void SilentWhenMasterIsMuted()
         {
             _settings.SetMasterMuted(true);
-            Assert.IsTrue(_settings.IsSilent);
+            Assert.IsTrue(Silent);
         }
 
         [Test]
@@ -147,16 +150,16 @@ namespace HexFall.UI.Tests
         {
             _settings.SetChannelMuted(SoundChannel.Music, true);
             _settings.SetChannelMuted(SoundChannel.Effects, true);
-            Assert.IsFalse(_settings.IsSilent);
+            Assert.IsFalse(Silent);
             _settings.SetChannelMuted(SoundChannel.Ambience, true);
-            Assert.IsTrue(_settings.IsSilent);
+            Assert.IsTrue(Silent);
         }
 
         [Test]
         public void SilentWhenTheMasterLevelIsZero()
         {
             _settings.SetMasterLevel(0);
-            Assert.IsTrue(_settings.IsSilent);
+            Assert.IsTrue(Silent);
         }
 
         [Test]
@@ -164,9 +167,9 @@ namespace HexFall.UI.Tests
         {
             _settings.SetLevel(SoundChannel.Music, 0);
             _settings.SetLevel(SoundChannel.Effects, 0);
-            Assert.IsFalse(_settings.IsSilent);
+            Assert.IsFalse(Silent);
             _settings.SetChannelMuted(SoundChannel.Ambience, true);
-            Assert.IsTrue(_settings.IsSilent);
+            Assert.IsTrue(Silent);
         }
 
         [TestCase(-20, 0)]
@@ -303,7 +306,7 @@ namespace HexFall.UI.Tests
         {
             var settings = new SoundSettings(SoundSettingsState.Default);
             Assert.AreEqual(100, settings.GetLevel(SoundChannel.Music));
-            Assert.IsFalse(settings.IsSilent);
+            Assert.AreEqual(1f, settings.MusicMultiplier, 1e-5f);
         }
     }
 

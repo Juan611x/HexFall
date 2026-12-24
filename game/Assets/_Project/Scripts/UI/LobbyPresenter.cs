@@ -11,6 +11,7 @@ namespace HexFall.UI
         private readonly IMatchmaker _matchmaker;
         private readonly IMatchLauncher _launcher;
         private readonly Action _openTutorial;
+        private readonly Action _openSettings;
         private readonly MatchSearchTimer _timer = new MatchSearchTimer();
         private string _shownTime;
         // Identifies the running search; 0 when idle. Answers from an older search are ignored.
@@ -19,7 +20,8 @@ namespace HexFall.UI
         private bool _launched;
 
         public LobbyPresenter(ILobbyView view, ScreenRouter router, IAuthService auth, SessionState session,
-            IMatchmaker matchmaker, IMatchLauncher launcher, Action openTutorial, string notice = null)
+            IMatchmaker matchmaker, IMatchLauncher launcher, Action openTutorial, string notice = null,
+            Action openSettings = null)
         {
             _view = view;
             _router = router;
@@ -28,9 +30,11 @@ namespace HexFall.UI
             _matchmaker = matchmaker;
             _launcher = launcher;
             _openTutorial = openTutorial;
+            _openSettings = openSettings;
             _view.FindMatchRequested += OnFindMatch;
             _view.CancelSearchRequested += OnCancel;
             _view.HowToPlayRequested += OnHowToPlay;
+            _view.SettingsRequested += OnSettings;
             _view.LogOutRequested += OnLogOut;
 
             _view.ShowPlayer(_session.Current);
@@ -44,6 +48,7 @@ namespace HexFall.UI
             _view.FindMatchRequested -= OnFindMatch;
             _view.CancelSearchRequested -= OnCancel;
             _view.HowToPlayRequested -= OnHowToPlay;
+            _view.SettingsRequested -= OnSettings;
             _view.LogOutRequested -= OnLogOut;
         }
 
@@ -119,6 +124,9 @@ namespace HexFall.UI
             OnCancel();
             _openTutorial();
         }
+
+        // The options open over the lobby, so a running search goes on behind them.
+        private void OnSettings() => _openSettings?.Invoke();
 
         private void OnLogOut()
         {

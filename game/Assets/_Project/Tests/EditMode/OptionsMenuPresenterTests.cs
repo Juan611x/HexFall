@@ -286,8 +286,9 @@ namespace HexFall.UI.Tests
             Assert.IsFalse(state.Effects.Muted);
             Assert.IsFalse(state.Ambience.Muted);
 
+            _sound.SetLevel(SoundChannel.Music, 30);
             _view.MuteMaster();
-            Assert.AreEqual("100%", _view.Last.Music.ValueText);
+            Assert.AreEqual("30%", _view.Last.Music.ValueText, "unmuting gives each channel its own level back");
         }
 
         [Test]

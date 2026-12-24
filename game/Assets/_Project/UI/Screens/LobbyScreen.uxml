@@ -16,7 +16,7 @@
             </ui:VisualElement>
             <ui:VisualElement class="lobby__right" picking-mode="Ignore">
                 <ui:Label text="Server: Ireland (eu-west-1)" class="lobby__region" />
-                <ui:Button name="settings-button" tooltip="Settings" class="hf-icon-btn hf-icon-btn--square lobby__settings">
+                <ui:Button name="settings-button" tooltip="Settings" class="hf-icon-btn hf-icon-btn--square lobby__settings hf-no-cast">
                     <hf:IconElement kind="Gear" class="hf-icon" />
                 </ui:Button>
             </ui:VisualElement>

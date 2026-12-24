@@ -64,8 +64,6 @@ namespace HexFall.UI
 
         public float AmbienceMultiplier => Multiplier(SoundChannel.Ambience);
 
-        public bool IsSilent => MusicMultiplier <= 0f && EffectsMultiplier <= 0f && AmbienceMultiplier <= 0f;
-
         public int GetLevel(SoundChannel channel) => _levels[(int)channel];
 
         public bool IsChannelMuted(SoundChannel channel) => _muted[(int)channel];

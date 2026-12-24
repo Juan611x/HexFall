@@ -40,7 +40,7 @@ namespace HexFall.UI
         private INameAvailability _names;
         private SessionState _session;
         private GuestNameGenerator _guestNames;
-        private SoundMixerPresenter _mixer;
+        private LobbyOptionsMenu _options;
         private IMatchmaker _matchmaker;
         private IMatchLauncher _launcher;
         private Coroutine _starting;
@@ -127,7 +127,7 @@ namespace HexFall.UI
                 _session.Current = returning;
                 _lobbyNotice = notice;
                 _router.ResetTo(ScreenId.Lobby);
-                CreateMixer();
+                CreateOptions();
                 yield break;
             }
 
@@ -148,11 +148,11 @@ namespace HexFall.UI
                 _host.ShowCurrent();
             }
 
-            CreateMixer();
+            CreateOptions();
         }
 
-        private void CreateMixer() =>
-            _mixer = new SoundMixerPresenter(new SoundMixerView(_root.Q<VisualElement>("sound-mixer")), GameSettings.Sound);
+        private void CreateOptions() => _options = new LobbyOptionsMenu(_root, GameSettings.Sound, GameSettings.Controls,
+            GameSettings.Display, new ScreenFullscreen());
 
         private static RuntimeConfig LoadLocalConfig()
         {
@@ -185,8 +185,8 @@ namespace HexFall.UI
             _root?.UnregisterCallback<PointerEnterEvent>(OnPanelPointerEnter, TrickleDown.TrickleDown);
             _root?.UnregisterCallback<KeyDownEvent>(OnPanelKeyDown, TrickleDown.TrickleDown);
             _root = null;
-            _mixer?.Dispose();
-            _mixer = null;
+            _options?.Dispose();
+            _options = null;
             _presenter?.Dispose();
             _presenter = null;
             _host?.Dispose();
@@ -198,6 +198,7 @@ namespace HexFall.UI
             var delta = Time.unscaledDeltaTime;
             (_presenter as ITickable)?.Tick(delta);
             _music?.Tick(delta);
+            _options?.Tick(delta);
         }
 
         private MenuMusicPlayer CreateMusic()
@@ -273,7 +274,7 @@ namespace HexFall.UI
                 ScreenId.ForgotPassword => new ForgotPasswordPresenter(new ForgotPasswordView(screen), _router, _auth, _session),
                 ScreenId.Guest => new GuestPresenter(new GuestView(screen), _router, _auth, _session, _guestNames, _names),
                 ScreenId.Lobby => new LobbyPresenter(new LobbyView(screen), _router, _auth, _session, _matchmaker, _launcher,
-                    () => OpenTutorial(_session.Current, SceneManager.LoadScene), TakeLobbyNotice()),
+                    () => OpenTutorial(_session.Current, SceneManager.LoadScene), TakeLobbyNotice(), () => _options?.Open()),
                 _ => null,
             };
         }
