@@ -1,0 +1,45 @@
+/* The loading screen. The circle art is 210 px, drawn at twice its size with point filtering. */
+.loading {
+    align-items: center;
+    padding-top: 40px;
+    background-color: rgb(7, 6, 12);
+}
+
+.loading__circle { width: 420px; height: 420px; flex-shrink: 0; }
+.loading__unlit { opacity: 0.16; background-image: url("T_LoadingRunes.png"); }
+.loading__lit { --hf-rune-texture: url("T_LoadingRunes.png"); }
+.loading__emblem {
+    position: absolute;
+    left: 154px;
+    top: 154px;
+    width: 112px;
+    height: 112px;
+    background-image: url("project://database/Assets/_Project/UI/Textures/T_LogoEmblem.png");
+}
+
+.loading__title {
+    margin: 20px 0 0 0;
+    padding: 0;
+    -unity-font-definition: var(--hf-font-display-bold);
+    font-size: 44px;
+    color: var(--hf-color-text);
+    text-shadow: 3px 3px 0 var(--hf-color-shadow);
+}
+.loading__status { margin: 8px 0 0 0; padding: 0; font-size: 20px; color: var(--hf-color-label); }
+
+.loading__tip {
+    position: absolute;
+    left: 160px;
+    right: 160px;
+    bottom: 44px;
+    flex-direction: row;
+    justify-content: center;
+}
+.loading__tip-mark {
+    margin: 0 10px 0 0;
+    padding: 0;
+    -unity-font-definition: var(--hf-font-ui-bold);
+    font-size: 18px;
+    color: var(--hf-color-accent);
+}
+.loading__tip-text { margin: 0; padding: 0; font-size: 18px; color: var(--hf-color-text-soft); }

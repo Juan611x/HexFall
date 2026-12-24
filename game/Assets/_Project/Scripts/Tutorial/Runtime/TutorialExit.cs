@@ -1,7 +1,6 @@
 using System;
 using HexFall.UI;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace HexFall.Tutorial.Runtime
 {
@@ -10,7 +9,7 @@ namespace HexFall.Tutorial.Runtime
     public sealed class TutorialExit : MonoBehaviour, IGameExit
     {
         // Loads the menu scene; replaced by tests, which must not leave the test scene.
-        internal Action<string> LoadMenu = name => SceneManager.LoadScene(name);
+        internal Action<string> LoadMenu = SceneTransition.Load;
 
         private bool _left;
 

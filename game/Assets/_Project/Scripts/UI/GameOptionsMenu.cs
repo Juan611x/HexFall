@@ -84,7 +84,7 @@ namespace HexFall.UI
         {
             if (_menu == null) return;
             _menu.Tick(deltaSeconds);
-            if (_watcher.Tick(GameCursor.Wanted, GameCursor.IsLocked, deltaSeconds)) _menu.Open();
+            if (_watcher.Tick(GameCursor.Wanted, GameCursor.IsLocked, deltaSeconds)) Open();
         }
 
         private void OnOpenPressed(InputAction.CallbackContext press)
@@ -97,8 +97,14 @@ namespace HexFall.UI
             // The press that just closed the menu through the panel must not open it again.
             else if (Frame() != _closedFrame)
             {
-                _menu.Open();
+                Open();
             }
+        }
+
+        // Not behind the loading screen, where nobody would see it.
+        private void Open()
+        {
+            if (!SceneTransition.HoldsInput) _menu.Open();
         }
 
         // A browser only grants a refused lock again on a user gesture, and Esc, which closes the menu, is not one:

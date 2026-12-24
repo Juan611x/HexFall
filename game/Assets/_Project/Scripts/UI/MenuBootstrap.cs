@@ -81,6 +81,7 @@ namespace HexFall.UI
             _host.ScreenShown += OnScreenShown;
             _host.ScreenHidden += OnScreenHidden;
             // Screens need the auth service, which depends on config.json, so the first screen waits for it.
+            SceneTransition.WaitFor(() => _presenter != null);
             _starting = StartCoroutine(LoadConfigThenShow());
         }
 
@@ -274,7 +275,7 @@ namespace HexFall.UI
                 ScreenId.ForgotPassword => new ForgotPasswordPresenter(new ForgotPasswordView(screen), _router, _auth, _session),
                 ScreenId.Guest => new GuestPresenter(new GuestView(screen), _router, _auth, _session, _guestNames, _names),
                 ScreenId.Lobby => new LobbyPresenter(new LobbyView(screen), _router, _auth, _session, _matchmaker, _launcher,
-                    () => OpenTutorial(_session.Current, SceneManager.LoadScene), TakeLobbyNotice()),
+                    () => OpenTutorial(_session.Current, SceneTransition.Load), TakeLobbyNotice()),
                 _ => null,
             };
         }
