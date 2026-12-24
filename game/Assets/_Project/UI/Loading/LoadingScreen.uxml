@@ -1,0 +1,20 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:hf="HexFall.UI">
+    <!-- The screen between scenes. LoadingScreenView drives it; layout follows the 1280x720 mockups. -->
+    <Style src="LoadingScreen.uss" />
+    <ui:VisualElement name="loading-root" class="hf-root hf-fill" picking-mode="Ignore">
+        <!-- Picks the pointer, so nothing behind it can be clicked. -->
+        <ui:VisualElement name="loading-screen" class="hf-fill hf-no-cast loading" style="display: none;">
+            <ui:VisualElement class="loading__circle" picking-mode="Ignore">
+                <ui:VisualElement class="hf-fill loading__unlit" picking-mode="Ignore" />
+                <hf:RuneProgressElement name="loading-progress" class="hf-fill loading__lit" />
+                <ui:VisualElement class="loading__emblem" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="loading-title" class="loading__title" picking-mode="Ignore" />
+            <ui:Label name="loading-status" class="loading__status" picking-mode="Ignore" />
+            <ui:VisualElement class="loading__tip" picking-mode="Ignore">
+                <ui:Label text="Tip" class="loading__tip-mark" picking-mode="Ignore" />
+                <ui:Label name="loading-tip" class="loading__tip-text" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

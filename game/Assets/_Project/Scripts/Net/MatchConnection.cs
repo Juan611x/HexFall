@@ -15,8 +15,8 @@ namespace HexFall.Net
     {
         public const string MenuScene = MenuBootstrap.MenuScene;
 
-        // Loads the menu scene; replaced by tests, which must not leave the test scene.
-        public static Action<string> LoadMenu = name => SceneManager.LoadScene(name);
+        // Loads the menu scene. The client is shut down by then, so the arena is not worth fading out. Replaced by tests.
+        public static Action<string> LoadMenu = SceneTransition.Cut;
 
         private ConnectionAttempt _attempt;
         private NetworkManager _manager;
