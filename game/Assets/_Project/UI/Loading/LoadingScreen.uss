@@ -1,25 +1,25 @@
-/* The loading screen. The circle art is 210 px, drawn at twice its size with point filtering. */
+/* The loading screen. The circle art is 184 px, its glow fading out inside it, drawn at twice its size with point filtering. */
 .loading {
     align-items: center;
-    padding-top: 40px;
+    padding-top: 80px;
     background-color: rgb(7, 6, 12);
 }
 
-.loading__circle { width: 420px; height: 420px; flex-shrink: 0; }
+.loading__circle { width: 368px; height: 368px; flex-shrink: 0; }
 .loading__unlit { opacity: 0.16; background-image: url("T_LoadingRunes.png"); }
 .loading__lit { --hf-rune-texture: url("T_LoadingRunes.png"); }
 .loading--waiting .loading__lit { --hf-rune-texture: url("T_LoadingRunesReady.png"); }
 .loading__emblem {
     position: absolute;
-    left: 154px;
-    top: 154px;
-    width: 112px;
-    height: 112px;
+    left: 142px;
+    top: 142px;
+    width: 84px;
+    height: 84px;
     background-image: url("project://database/Assets/_Project/UI/Textures/T_LogoEmblem.png");
 }
 
 .loading__title {
-    margin: 20px 0 0 0;
+    margin: 4px 0 0 0;
     padding: 0;
     -unity-font-definition: var(--hf-font-display-bold);
     font-size: 44px;
