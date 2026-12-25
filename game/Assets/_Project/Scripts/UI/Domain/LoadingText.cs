@@ -3,6 +3,8 @@ namespace HexFall.UI
     // What the loading screen says for each destination.
     public readonly struct LoadingText
     {
+        public const string WaitingForOthers = "Waiting for the other players…";
+
         // They repeat what the tutorial teaches.
         public static readonly string[] Tips =
         {

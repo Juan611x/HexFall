@@ -1,3 +1,4 @@
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace HexFall.UI
@@ -5,6 +6,12 @@ namespace HexFall.UI
     // The loading screen's elements.
     internal sealed class LoadingScreenView
     {
+        private const string WaitingClass = "loading--waiting";
+        // The full circle breathes while the player waits, in visible steps like the rest of the game's art.
+        private const float PulseSeconds = 3.6f;
+        private const float PulseDepth = 0.28f;
+        private const int PulseSteps = 6;
+
         private readonly VisualElement _screen;
         private readonly RuneProgressElement _circle;
         private readonly Label _title;
@@ -25,6 +32,16 @@ namespace HexFall.UI
             _title.text = text.Title;
             _status.text = text.Status;
             _tip.text = tip;
+            _screen.RemoveFromClassList(WaitingClass);
+            _circle.style.opacity = 1f;
+        }
+
+        public void WaitForOthers(float seconds)
+        {
+            _screen.AddToClassList(WaitingClass);
+            _status.text = LoadingText.WaitingForOthers;
+            var wave = 0.5f - 0.5f * Mathf.Cos(seconds / PulseSeconds * 2f * Mathf.PI);
+            _circle.style.opacity = 1f - PulseDepth * Mathf.Round(wave * PulseSteps) / PulseSteps;
         }
 
         public void Draw(bool visible, float opacity, float progress)

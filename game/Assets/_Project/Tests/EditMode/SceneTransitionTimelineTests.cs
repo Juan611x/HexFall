@@ -70,6 +70,15 @@ namespace HexFall.UI.Tests
         }
 
         [Test]
+        public void The_circle_is_full_while_only_others_are_missing()
+        {
+            var timeline = Loading();
+            for (var i = 0; i < 100; i++) timeline.Tick(Step, 1f, false, true);
+            Assert.AreEqual(TransitionPhase.Loading, timeline.Phase);
+            Assert.AreEqual(1f, timeline.Progress);
+        }
+
+        [Test]
         public void Progress_follows_the_load_smoothly_and_never_goes_back()
         {
             var timeline = Loading();
