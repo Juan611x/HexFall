@@ -15,6 +15,9 @@ namespace HexFall.Net
     {
         public const string MenuScene = MenuBootstrap.MenuScene;
 
+        // On top of the server's own limit for the slowest client, for the spawn to arrive.
+        private const float SpawnGraceSeconds = 10f;
+
         // Loads the menu scene. The client is shut down by then, so the arena is not worth fading out. Replaced by tests.
         public static Action<string> LoadMenu = SceneTransition.Cut;
 
@@ -61,7 +64,12 @@ namespace HexFall.Net
         {
             if (_finished || clientId != _manager.LocalClientId || sceneName != MatchScenes.Arena) return;
             _attempt.OnArenaLoading();
+            SceneTransition.Follow(sceneName, () => SceneTransition.ProgressOf(operation), HasWizard,
+                _manager.NetworkConfig.LoadSceneTimeOut + SpawnGraceSeconds);
         }
+
+        // The server spawns the wizards once every client has the arena, or has run out of time.
+        private bool HasWizard() => _manager != null && _manager.LocalClient?.PlayerObject != null;
 
         // `StartClient` returned false: nothing was started.
         public void StartFailed()

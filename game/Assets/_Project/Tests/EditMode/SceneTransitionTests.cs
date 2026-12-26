@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using HexFall.Net;
 using HexFall.Tutorial.Runtime;
 using NUnit.Framework;
+using Unity.Netcode;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -288,6 +289,158 @@ namespace HexFall.UI.Tests
                     SceneTransition.Load("MainMenu");
                     Press(keyboard.escapeKey);
                     Assert.IsFalse(menu.IsOpen);
+                }
+                finally
+                {
+                    menu.TearDown();
+                }
+            }
+        }
+
+        // The arena: Netcode owns the load, the screen only follows it.
+        private bool _spawned;
+
+        private void Follow(float limitSeconds = 60f)
+        {
+            _spawned = false;
+            SceneTransition.Follow(MatchScenes.Arena, () => _loaded, () => _spawned, limitSeconds);
+        }
+
+        [Test]
+        public void Following_a_load_without_a_transition_does_nothing()
+        {
+            Follow();
+            Assert.IsFalse(SceneTransition.IsBusy);
+            Assert.IsEmpty(_direct);
+        }
+
+        [Test]
+        public void Following_a_load_covers_at_once_and_starts_none()
+        {
+            Build();
+            Follow();
+            Assert.AreEqual(1f, Screen.style.opacity.value);
+            Assert.AreEqual("The Arena", Text("loading-title"));
+            Assert.AreEqual("Opening the arena…", Text("loading-status"));
+            Assert.IsTrue(LocalInputGate.Blocked);
+            Run(1f);
+            Assert.IsEmpty(_started);
+        }
+
+        [Test]
+        public void A_loaded_arena_waits_for_the_others_until_the_wizard_is_in()
+        {
+            Build();
+            var circle = _panel.Root.Q<RuneProgressElement>("loading-progress");
+            Follow();
+            _loaded = 0.5f;
+            Run(1f);
+            Assert.IsFalse(Screen.ClassListContains("loading--waiting"));
+
+            _loaded = 1f;
+            Run(20f);
+            Assert.IsTrue(Screen.ClassListContains("loading--waiting"));
+            Assert.AreEqual("Waiting for the other players…", Text("loading-status"));
+            Assert.AreEqual(1f, circle.Value);
+            Assert.AreEqual(1f, Screen.style.opacity.value);
+
+            _spawned = true;
+            _transition.Tick(Step);
+            _transition.Tick(Step);
+            Assert.IsFalse(LocalInputGate.Blocked, "a wizard in the arena can be hit");
+            Run(1f);
+            Assert.IsFalse(SceneTransition.IsBusy);
+        }
+
+        [Test]
+        public void An_arena_whose_wizard_never_comes_is_shown_after_its_own_limit()
+        {
+            Build();
+            Follow(30f);
+            _loaded = 1f;
+            Run(25f);
+            Assert.IsTrue(SceneTransition.HoldsInput);
+            Run(10f);
+            Assert.IsFalse(SceneTransition.IsBusy);
+        }
+
+        [Test]
+        public void A_match_lost_while_waiting_goes_to_the_menu_still_covered()
+        {
+            Build();
+            Follow();
+            _loaded = 1f;
+            Run(2f);
+
+            SceneTransition.Cut(MenuBootstrap.MenuScene);
+            Assert.AreEqual("Returning to the lobby…", Text("loading-status"));
+            Assert.IsFalse(Screen.ClassListContains("loading--waiting"));
+            Run(0.2f);
+
+            CollectionAssert.AreEqual(new[] { MenuBootstrap.MenuScene }, _started);
+            Assert.AreEqual(1f, Screen.style.opacity.value);
+            Run(20f);
+            Assert.IsFalse(Screen.ClassListContains("loading--waiting"));
+            _loaded = 1f;
+            Run(2f);
+            Assert.IsFalse(SceneTransition.IsBusy, "the menu does not wait for a wizard");
+        }
+
+        [Test]
+        public void The_client_entering_the_arena_is_followed_until_it_has_a_wizard()
+        {
+            Build();
+            var host = new GameObject("Manager");
+            try
+            {
+                var manager = host.AddComponent<NetworkManager>();
+                var attempt = new ConnectionAttempt(3f);
+                var connection = MatchConnection.Attach(manager, new PlayerSession("Ash_Mage", true), attempt, _ => { });
+
+                connection.OnSceneLoad(manager.LocalClientId, MatchScenes.Waiting, LoadSceneMode.Additive, null);
+                Assert.IsFalse(SceneTransition.IsBusy);
+
+                connection.OnSceneLoad(manager.LocalClientId, MatchScenes.Arena, LoadSceneMode.Single, null);
+                Run(5f);
+                Assert.AreEqual("Waiting for the other players…", Text("loading-status"));
+                Assert.IsTrue(SceneTransition.HoldsInput);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        [Test]
+        public void A_lock_the_game_lets_go_behind_the_screen_does_not_open_the_options()
+        {
+            var locked = false;
+            GameCursor.Write = value => locked = value;
+            GameCursor.ReadLocked = () => locked;
+            Build();
+            using (var game = new TestPanel("Assets/_Project/UI/Menu/OptionsMenu.uxml"))
+            {
+                var menu = game.Host.AddComponent<GameOptionsMenu>();
+                menu.Frame = () => 1;
+                menu.Build();
+                // What the wizard's input reader does with the gate.
+                LocalInputGate.BlockedChanged += blocked => GameCursor.Request(!blocked);
+                GameCursor.Request(true);
+                try
+                {
+                    menu.Tick(1f);
+                    SceneTransition.Cut("Tutorial");
+                    menu.Tick(1f);
+                    Run(0.1f);
+                    _loaded = 1f;
+                    Run(3f);
+                    Assert.IsTrue(locked, "the new scene takes it again");
+                    menu.Tick(1f);
+                    Assert.IsFalse(menu.IsOpen);
+
+                    locked = false;
+                    menu.Tick(0.1f);
+                    Assert.IsTrue(menu.IsOpen, "a real loss after the reveal still counts");
                 }
                 finally
                 {

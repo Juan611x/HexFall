@@ -25,7 +25,7 @@ namespace HexFall.UI
         public const float FillPerSecond = 2.5f;
         // Activating a scene freezes a frame; counting all of it would skip the fades and the minimum.
         public const float LongestStep = 0.1f;
-        // A full circle means ready, so a load that is not stops short of it.
+        // A full circle means this side is ready, so a load that is not stops short of it.
         private const float NotReadyLimit = 0.95f;
 
         private float _coveredFor;
@@ -43,7 +43,8 @@ namespace HexFall.UI
             Phase = Opacity >= 1f ? TransitionPhase.Loading : TransitionPhase.Covering;
         }
 
-        public void Tick(float deltaSeconds, float loaded, bool ready)
+        // `onOthers`: everything here is ready and only other players are missing.
+        public void Tick(float deltaSeconds, float loaded, bool ready, bool onOthers = false)
         {
             var delta = Math.Min(Math.Max(deltaSeconds, 0f), LongestStep);
             switch (Phase)
@@ -54,7 +55,7 @@ namespace HexFall.UI
                     break;
                 case TransitionPhase.Loading:
                     _coveredFor += delta;
-                    var target = ready ? 1f : Math.Min(loaded, NotReadyLimit);
+                    var target = ready || onOthers ? 1f : Math.Min(loaded, NotReadyLimit);
                     if (target > Progress) Progress = Math.Min(target, Progress + delta * FillPerSecond);
                     if (ready && Progress >= 1f && _coveredFor >= MinimumSeconds) Phase = TransitionPhase.Revealing;
                     break;

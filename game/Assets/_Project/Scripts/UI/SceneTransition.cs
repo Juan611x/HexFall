@@ -33,6 +33,8 @@ namespace HexFall.UI
         private Func<float> _progress;
         private int _coveredTicks;
         private float _waited;
+        private float _waitLimit;
+        private bool _following;
         private bool _holdsInput;
 
         public static bool IsBusy => _current != null && _current._timeline.Phase != TransitionPhase.Idle;
@@ -51,6 +53,13 @@ namespace HexFall.UI
         public static void WaitFor(Func<bool> ready)
         {
             if (_current != null && _current._progress != null) _current._waits.Add(ready);
+        }
+
+        // For a load someone else started (Netcode's arena): covers at once and follows it. Once loaded it says it
+        // waits for the others until `ready`, or until the limit. The next scene asked for still takes over.
+        public static void Follow(string scene, Func<float> progress, Func<bool> ready, float limitSeconds)
+        {
+            if (_current != null) _current.BeginFollowing(scene, progress, ready, limitSeconds);
         }
 
         private static void Go(string scene, bool cut)
@@ -100,13 +109,17 @@ namespace HexFall.UI
 
             var loaded = 0f;
             var ready = false;
+            var onOthers = false;
             if (_timeline.Phase == TransitionPhase.Loading)
             {
                 loaded = Advance();
-                ready = _next == null && loaded >= 1f && IsReady(deltaSeconds);
+                var settled = _next == null && loaded >= 1f;
+                ready = settled && IsReady(deltaSeconds);
+                onOthers = settled && !ready && _following;
             }
 
-            _timeline.Tick(deltaSeconds, loaded, ready);
+            if (onOthers) _view.WaitForOthers(_waited);
+            _timeline.Tick(deltaSeconds, loaded, ready, onOthers);
             if (_timeline.Phase == TransitionPhase.Revealing) ReleaseInput();
             Draw();
         }
@@ -114,9 +127,7 @@ namespace HexFall.UI
         private void Begin(string scene, bool cut)
         {
             _next = scene;
-            _view.Describe(LoadingText.For(scene), LoadingText.Tips[PickTip(LoadingText.Tips.Length)]);
-            _holdsInput = true;
-            LocalInputGate.SetBlocked(true);
+            Announce(scene);
 
             // A load cannot be stopped: the new one follows it, still covered.
             if (_timeline.Phase != TransitionPhase.Loading)
@@ -129,6 +140,33 @@ namespace HexFall.UI
             Draw();
         }
 
+        private void BeginFollowing(string scene, Func<float> progress, Func<bool> ready, float limitSeconds)
+        {
+            _next = null;
+            Announce(scene);
+            Attend(progress, limitSeconds, true);
+            _waits.Add(ready);
+            _timeline.Begin(true);
+            Draw();
+        }
+
+        private void Announce(string scene)
+        {
+            _view.Describe(LoadingText.For(scene), LoadingText.Tips[PickTip(LoadingText.Tips.Length)]);
+            _holdsInput = true;
+            LocalInputGate.SetBlocked(true);
+        }
+
+        // Takes a load as the current one; nothing asked of the one before counts.
+        private void Attend(Func<float> progress, float limitSeconds, bool following)
+        {
+            _progress = progress;
+            _waits.Clear();
+            _waited = 0f;
+            _waitLimit = limitSeconds;
+            _following = following;
+        }
+
         // Starts the load that is due and returns how far the current one is.
         private float Advance()
         {
@@ -138,11 +176,9 @@ namespace HexFall.UI
 
             var scene = _next;
             _next = null;
-            _waits.Clear();
-            _waited = 0f;
             // Only after a load that another one follows; the circle starts over with it.
             if (_progress != null) _timeline.Begin(true);
-            _progress = StartLoad(scene);
+            Attend(StartLoad(scene), ReadyLimitSeconds, false);
             return _progress();
         }
 
@@ -151,7 +187,7 @@ namespace HexFall.UI
             var pending = _waits.Exists(wait => !wait());
             if (!pending) return true;
             _waited += Mathf.Min(deltaSeconds, SceneTransitionTimeline.LongestStep);
-            return _waited >= ReadyLimitSeconds;
+            return _waited >= _waitLimit;
         }
 
         private void ReleaseInput()
@@ -168,10 +204,13 @@ namespace HexFall.UI
         private static Func<float> StartSceneLoad(string scene)
         {
             var operation = SceneManager.LoadSceneAsync(scene);
-            // Not in the build (Unity logs it): nothing to wait for, so the player is not left behind the screen.
-            if (operation == null) return () => 1f;
-            return () => operation.isDone ? 1f : Mathf.Min(operation.progress, 0.99f);
+            return () => ProgressOf(operation);
         }
+
+        // 1 only once the scene is active. No operation (a scene that is not in the build, which Unity logs) counts as
+        // loaded, so the player is not left behind the screen.
+        public static float ProgressOf(AsyncOperation operation) =>
+            operation == null || operation.isDone ? 1f : Mathf.Min(operation.progress, 0.99f);
 
         // Runs on every play session, because statics survive it when domain reload is disabled.
         // Not named Reset: Unity calls that one on the component when it is added.
